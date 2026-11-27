@@ -2,6 +2,9 @@
 //! CLOS_MASKDUMP = file:x: write (u64 board, f64 visit, u8 mask) for every expanded board TABLE answers (kind 0) with visit >= 2^-x;
 //! the mask is TABLE's allowed set on the canonical board (bit d = move d of Tables::mv).
 //! CLOS_HOLD = keys[,keys...]: sorted u64 key files; prints the decision visit mass (kind 0, expanded) whose board each file holds.
+//! CLOS_AFTER = dir,dir,... (new data agent 2026-11-27, the sqX small store): tables the player asks after TABLE. Where TABLE gives no
+//! advice the first of them that advises plays its whole allowed set (kind 5, counted after the earlier tables). Without it such a
+//! board is free, as before.
 //! Base: repr_closurec TABLE POOL N (data agent 2026-11-25): the eps-set closure of repr_closurep for a table that the player asks
 //! after others. CLOS_FIRST = dir,dir,...: the tables the player asks before TABLE, in its order (runs/player.conf UMASK).
 //! At each board: won (TABLE's target or dup cascade) stops; a board TABLE does not locate is out (the stage ends);
@@ -28,6 +31,7 @@ fn cuts(name: &str, hist: &[(u64, f64)]) {
 fn main() {
     let a: Vec<String> = std::env::args().collect(); let um = UMask::open(&a[1]); let t = Tables::new();
     let first: Vec<UMask> = std::env::var("CLOS_FIRST").ok().map_or(Vec::new(), |v| v.split(',').filter(|x| !x.is_empty()).map(UMask::open).collect());
+    let after: Vec<UMask> = std::env::var("CLOS_AFTER").ok().map_or(Vec::new(), |v| v.split(',').filter(|x| !x.is_empty()).map(UMask::open).collect());
     let pool: Vec<u64> = std::fs::read(&a[2]).unwrap().chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).filter(|&b| b != 0).collect();
     let n: usize = a[3].parse().unwrap(); let (dup, target) = (um.t.dup, um.t.target);
     let mut dumpf = std::env::var("CLOS_DUMP").ok().map(|f| std::io::BufWriter::new(std::fs::File::create(f).unwrap()));
@@ -36,7 +40,7 @@ fn main() {
     let t0 = std::time::Instant::now(); let mut lay: BTreeMap<u64, Vec<(u64, f64, f64)>> = BTreeMap::new();
     let n = n.min(pool.len()); let w0 = 1.0 / n as f64; for &b in pool.iter().take(n) { let c = canon(b); lay.entry(tsum(c)).or_default().push((c, w0, w0)); }
     let mut hneed = vec![(0u64, 0f64); 16 * 200]; let mut hdec = vec![(0u64, 0f64); 16 * 200]; let mut tm = [0f64; 6]; let mut cnt = [0u64; 6]; let mut fl = (0u64, 0f64); let mut peak = 0usize; let mut nd = 0u64;
-    let mut first_adv = vec![(0u64, 0f64); first.len()];
+    let mut first_adv = vec![(0u64, 0f64); first.len() + after.len()];
     let mut mdump = std::env::var("CLOS_MASKDUMP").ok().map(|v| { let (f, x) = v.rsplit_once(':').unwrap(); (std::io::BufWriter::new(std::fs::File::create(f).unwrap()), 2f64.powf(-x.parse::<f64>().unwrap())) }); let mut nmd = 0u64;
     let hold: Vec<Vec<u64>> = std::env::var("CLOS_HOLD").ok().map_or(Vec::new(), |v| v.split(',').map(|f| { let k: Vec<u64> = std::fs::read(f).unwrap().chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect(); assert!(k.windows(2).all(|w| w[0] < w[1]), "CLOS_HOLD keys must be sorted"); k }).collect()); let mut hcov = vec![0f64; hold.len()];
     let merge3 = |v: Vec<(u64, f64, f64)>| { let mut m: Vec<(u64, f64, f64)> = Vec::with_capacity(v.len()); for (b, w, q) in v { if let Some(l) = m.last_mut() { if l.0 == b { l.1 += w; l.2 += q; continue; } } m.push((b, w, q)); } m };
@@ -46,6 +50,7 @@ fn main() {
         if um.t.locate(b).is_none() { return (2, af, 0, 0, 0); }
         for (fi, f) in first.iter().enumerate() { if let Some(adv) = f.advise(b, |d| t.mv(b, d).0) { let mut k = 0; for d in 0..4 { if adv[d] { af[k] = t.mv(b, d).0; k += 1; } } return (5, af, k, fi, 0); } }
         if let Some(adv) = um.advise(b, |d| t.mv(b, d).0) { let mut k = 0; let mut mk = 0u8; for d in 0..4 { if adv[d] { af[k] = t.mv(b, d).0; k += 1; mk |= 1 << d; } } return (0, af, k, 0, mk); }
+        for (fi, f) in after.iter().enumerate() { if let Some(adv) = f.advise(b, |d| t.mv(b, d).0) { let mut k = 0; for d in 0..4 { if adv[d] { af[k] = t.mv(b, d).0; k += 1; } } return (5, af, k, first.len() + fi, 0); } }
         let mut k = 0; for d in 0..4 { let y = t.mv(b, d).0; if y != b { af[k] = y; k += 1; } } if k == 0 { (4, af, 0, 0, 0) } else { (1, af, k, 0, 0) } };
     while let Some((&s, _)) = lay.iter().next() {
         let mut v = lay.remove(&s).unwrap(); v.par_sort_unstable_by_key(|x| x.0); let m = merge3(v);
