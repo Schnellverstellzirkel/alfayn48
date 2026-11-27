@@ -625,9 +625,34 @@ fn inlist(a: &[String]) {
     println!("{} holds {h} of {n} boards of {} ({:.4}); by tile sum: {}", a[2], a[3], h as f64 / n.max(1) as f64, band.iter().filter(|(_, v)| v.1 > 0 || v.0 > 200).map(|(k, v)| format!("{k}: {:.3} of {}", v.1 as f64 / v.0 as f64, v.0)).collect::<Vec<_>>().join(", "));
 }
 
+/// dropstat ruledump MASK LO HI OUT -- TRACE.tr ... (Lean 2026-11-27): for a rule fit. Every traced board with LO <= tile sum < HI
+/// that the table holds, turned into the table's frame: 16-byte records (u64 turned board, u16 family, u16 arrangement, u8 legal moves,
+/// u8 moves that stay inside the list or make the target, u8 the table's allowed moves, u8 game number mod 256); bits 0..3 = left,
+/// right, up, down on the turned board.
+fn ruledump(a: &[String]) {
+    use g2048::blku::{doubled_t, tile_sum}; use g2048::blkt::fsym; use std::io::Write;
+    let u = UMask::open(&a[2]); let t = Tables::new(); let (lo, hi): (u64, u64) = (a[3].parse().unwrap(), a[4].parse().unwrap()); let k = a.iter().position(|x| x == "--").unwrap();
+    let has = |b: u64, v: u64| (0..16).any(|i| (b >> (4 * i)) & 15 == v);
+    let mut o = std::io::BufWriter::new(std::fs::File::create(&a[5]).unwrap()); let (mut n, mut ng) = (0u64, 0u64);
+    for tr in &a[k + 1..] {
+        let d: Vec<u64> = std::fs::read(tr).unwrap().chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect(); let mut cur: Vec<u64> = Vec::new();
+        for &x in &d { if x != 0 { cur.push(x); continue; } ng += 1;
+            for w in cur.chunks_exact(2) { let b = w[0]; let s = tile_sum(b); if s < lo || s >= hi { continue; } let r = u.t.reg_of(s);
+                let Some((_, f, _, j, _, turn)) = u.t.locate(b) else { continue; }; let tb = if turn == 0 { b } else { fsym(b, turn) };
+                let (mut l, mut im) = (0u8, 0u8);
+                for dd in 0..4 { let y = t.mv(tb, dd).0; if y == tb { continue; } l |= 1 << dd;
+                    if has(y, u.t.target) || (u.t.dup > 0 && doubled_t(y, u.t.dup, u.t.target)) { im |= 1 << dd; }
+                    else if let Some((f2, _, _)) = u.t.find(y, r) { if u.t.layer(f2, s).is_some() { im |= 1 << dd; } } }
+                let m = u.advise(tb, |dd| t.mv(tb, dd).0).map_or(l, |mm| (0..4).fold(0u8, |acc, dd| acc | ((mm[dd] as u8) << dd)));
+                o.write_all(&tb.to_le_bytes()).unwrap(); o.write_all(&(f as u16).to_le_bytes()).unwrap(); o.write_all(&(j as u16).to_le_bytes()).unwrap(); o.write_all(&[l, im, m, (ng % 256) as u8]).unwrap(); n += 1; }
+            cur.clear(); } }
+    println!("{}: {n} records from {ng} games into {}", a[2], a[5]);
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     if a.get(1).map_or(false, |x| x == "maskplay") { return maskplay(&a); }
+    if a.get(1).map_or(false, |x| x == "ruledump") { return ruledump(&a); }
     if a.get(1).map_or(false, |x| x == "inlist") { return inlist(&a); }
     if a.get(1).map_or(false, |x| x == "rulecov") { return rulecov(&a); }
     if a.get(1).map_or(false, |x| x == "mcheck") { return mcheck(&a); }
