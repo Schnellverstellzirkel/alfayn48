@@ -4294,3 +4294,16 @@ Source: our boards without a 16384 from tile sum 14336 in 8,000 base games from 
 | from 15360 with st11k's ring (8 tiles may move) or a narrow ring (4 tiles) | | 55,130 or 31,561 | 6.0e12 or 4.7e12 | about 300 GB | does not fit |
 
 For comparison st13c has 420 arrangements and 3.07e10 states, st12i 476 and 4.2e10, st11k 15,769 with its ring and 1.5e11. The board holds no parked large tile at this carry, so the chain has more layouts; a ring must be cut to the most seen arrangements to fit.
+
+Prediction, written before the solve (coordinator's order, from measured analogues in JOURNAL 2026-11-15 and 11-16):
+
+| table | pairs | deaths in the stage, without and with | paired reach | paired win |
+|---|---|---|---|---|
+| st13c, carry at 24576, from the boards at 23552 | 16,224 | 1.98% and 1.33% (reach 25600) | +0.65 +- 0.14 | +0.43 +- 0.19 |
+| st12a, carry at 28672, from the boards at 27648 | 7,940 | 2.15% and 1.41% (reach 29696) | +0.74 +- 0.20 | +0.63 +- 0.19 |
+| st12i over st12a, from 26880 | 9,930 | | +0.13 +- 0.08 | +0.16 +- 0.07 |
+| st14a, carry at 16384, from the boards at 15360 (the same table as this one, solved 11-15 on fewer games: 2.33e10 states; deleted 11-16) | 6,078 | 1.25% and 1.02% (reach 16896) | +0.23 +- 0.18 | -0.87 +- 0.57 |
+
+st14a was closed on its win line, whose error was three times that of the later squeezes; inside a stack of four squeeze tables it read -0.49 +- 0.25 on reaching 24064. Its own stage read was positive and never tested with enough pairs. The later squeezes cut a third of their stage's deaths; st14a cut 18% (a third is within one error). Today 1.04% of the games end without the 16384 from 15360. Prediction: +0.2 to +0.35 points on making the 16384 from 15360 (central +0.25); on the win at most that times the 0.77 win rate from there, about +0.2, if the saved games are average afterwards.
+
+Test, written before the solve: paired play from our real entries at 15360 with --stoptile 14 (the game stops when the 16384 stands), live player against live player plus the table. Entries: the first board at 15360 without a 16384 of each of the 28,000 base games (about 27,770), two seeds each, about 55,500 pairs. The st14a test gives a paired sd of 14.0 points a pair on the stage outcome (0.18 at 6,078 pairs), so the expected error is 0.06 points and the central prediction reads at 4 errors. Then both arms continue to the end from their own first board with the 16384, on the pairs whose stage outcome or 16384 board differs. The st14a test gives 44 points a pair on the win, so 55,500 pairs give an error of 0.19: the win line can confirm a sign, not a size of +0.2. Tech A's death boards at this carry are probed in the solve as gate boards.

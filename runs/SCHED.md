@@ -275,3 +275,5 @@ Ideas:
 
 - scratchpad sched/audit/outwatch.py runs detached (pid in outwatch.pid, log outwatch.log). The agents' shells, Claude Code and the daemon share one cgroup scope, and every planner job has its own. The scope's CPU less Claude Code's and the daemon's is the CPU of commands run without qrun. One line per 15 s window with 4 s of CPU or more, with the commands. Stop it by its PID at a user pause.
 - scratchpad sched/audit/outside.py lists the Bash calls of the day that ran a program without qrun (from the transcripts, wall time only).
+- Model run with two long 2-core data closures already running at 20:00: the pair runs one arm after the other (arm 1 waits 52 minutes) and the store is built 50 minutes later. A queued card client that waits for cores also holds a CPU job back through the GPU-first memory rule, whatever the values (seen in the model: arm 1, value 59, behind a value 55 client). Not changed.
+- With sq8y (10 GB, floor 1.5) beside two card clients and one more job of 1 to 2 GB, the model reaches 3.6 GB available: the 4 GB guard stops every start. So sq8y beside the headline is only safe with nothing else above about 1 GB running.
