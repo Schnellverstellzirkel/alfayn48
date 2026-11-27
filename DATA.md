@@ -710,3 +710,46 @@ Lean sized d8's frame (THEORY 11.37): cascade 3.4e9 states, endgame 2.1e10, last
 ### Folders to delete
 
 Stand-in test outputs of the store pipeline, about 410 MB, safe to delete: S/opt3/u8xstore/t2 and S/opt3/u8xstore/t2_dest. A safety check refused my removal on 2026-11-27. S/opt3/u8xstore/t3, t4 and test_logs are small test outputs too.
+
+## 25. New data agent, 2026-11-27 evening: exact luck, arrival dictionaries, the armed set
+
+S is the session scratchpad, M is /mnt/steamlibrary/g2048math. My files are in S/data2. Ideas: IDEAS_1125.md, "Data representation, 2026-11-27 (new agent)", 17 ideas.
+
+### Exact luck (the bold line)
+
+The idea: inside a table stage the result is nearly a known number once the arrival board is known, because the table's exact value of that board is calibrated on real play. So "result minus exact arrival value" is a luck column of the whole late stage.
+
+First read, no new compute. Sample: the 20,000 old-live games from empty (conf a81d905e0877, seeds 1 to 5, M/traces/base). Values: sq8y's exact value of the arrival board at 32640 (my predecessor's dense probe re-solve, M/chain/sq8y_probe_vals.txt and entry32640_sq8y.txt).
+
+| estimator | rate | error | variance ratio to plain |
+|---|---|---|---|
+| plain | 75.69 | 0.303 | 1.00 |
+| luck bands (luckfit --line) | 75.85 | 0.226 | 1.81 |
+| exact column alone | 75.74 | 0.209 | 2.11 |
+| luck bands + exact column | 75.80 | 0.174 | 3.05 |
+
+- On the 50,948 ring entries the value is calibrated in every band (0.8645 against 0.8618 real; bands 0 to 0.3: 0.148 against 0.147; 0.3 to 0.6: 0.489 against 0.471; 0.6 to 0.8: 0.706 against 0.688; 0.8 to 0.85: 0.824 against 0.822; 0.85 to 0.9: 0.893 against 0.892). Its variance is 0.0074 against 0.119 for the win flag.
+- The column's mean is not zero. It is the regret of real play against the table after the arrival: -0.0027 +- 0.0015 at 32640 (50,948 games). So the column is for paired reads of arms that play the same conf from the arrival sum on. For arms that differ after the arrival it would subtract the effect under test. For an absolute headline give the read with and without it.
+- Arrivals are few in kind. At 31744: 53,427 arrivals, 1,982 distinct boards up to turns, top 10 boards 50.7%, top 100 82.2%; nine tenths of the games hold 98.50% of the arrivals of the last tenth. At 32640: 50,948 arrivals, 3,436 distinct, top 100 71.6%; 96.09% held out. So the value store for this column is a dictionary, not a table.
+- Tools: runs/xvcol.py (make: dictionary from probe files, keyed by the least of the 8 turns; col: X.xv beside X.out for luckfit --pair --common .xv). M/xv/xv32640_sq8y.npz holds 397,126 boards. With the probe file's border boards, 17,547 of the 17,549 arrivals at 32640 of the five base runs are in it.
+- Residual variance after the 32640 column is mostly "did the game reach 32640" (between-group 0.038 of 0.058). Reach-only bound of the variance when the arrival value is known from sum X on: 32640 0.080, 31744 0.047, 30720 0.032, 28672 0.025, 16384 0.008 (plain 0.18).
+
+Per-spawn form. With a value for every board, each spawn has luck V(board that came) less the mean over the spawns, mean zero for any V (Lemma 137). Two tools:
+- src/bin/repr_closurev.rs: values on a mask closure by one backward pass, with bounds lo and hi (a board under the floor counts 0 and 1). First fact: from few arrivals the floor eats the whole value (6 arrivals at 2^-20: 0.9992 of the visit mass falls under the floor and hi - lo is 1). Paths only stay above the floor when thousands of arrivals merge, so the bounds are only tight on a cut like D. That run is queued (valD.sh).
+- src/bin/repr_xluck.rs: per-spawn luck of a tracex trace from such a value file.
+- src/bin/repr_winluck.rs: per-spawn luck inside the carry windows of THEORY 11.42. A window board has 8 different tiles of 64 and more, a spawn never changes them, so `blk 4 6 8 --probe` values every board a spawn can give.
+
+### Armed set (one waiter per job)
+
+- S/opt3/u8xstore/u8xstore5.sh: the u8x stores, after the pair's read if it is 0 or above. It is u8xstore4.sh with the /mnt floor at 30 GB (was 50, which left 12 GB of room; a cut stops itself at its floor plus 1) and with the job function renamed mkcut. In u8xstore4.sh the function was named cut, so every "| cut -c" of the script called it; the tiny end-to-end run in the short lane showed the empty md5.
+- S/opt3/opt3u/handoff2.sh: option 3 pricing after the pair's read (unchanged).
+- S/data2/after_pair.sh: after the pair's read it queues the replay test of msmiss.sh (59.5), valD.sh (58) and sqxstore.sh (57).
+
+### sqX small store
+
+- sqX starts at tile sum 32740 and its entries are at 32640. A closure of sqX alone dies as free play before sqX speaks. repr_closurem now takes CLOS_AFTER (tables asked after the table), and the sqX closure asks sq8y and uni8q after it.
+- First signal, 50 entries at floor 2^-16: sqX's set differs from sq8y's answer on 890 of 31,991 boards where sqX advises (2.8%). Script S/data2/sqxstore.sh builds the exact store and tech A's spec store and replays both against ring1.out.
+
+### macroxue's tables (coordinator's question, 18:00)
+
+Facts in section 12. Added today: the key space is 21,767,823,360 slots, 3.4e9 computed, 58 bits on disk per computed slot. A table of this kind (five tiles fixed, 11 free cells with tiles to 512) in our layered form is 5.2e10 states for one placement, largest layer 1.8e8; the unit "make a 512 beside five walls" with tiles to 256 is 1.5e10 states at G = 9. With four fixed tiles and 12 free cells it is 4.5e11. uni8q's 956 arrangements hold 376 distinct placements of the tiles of 1024 and more. In the row frame the frozen form gave 0.4064 on 11-15 (lab_row_par), so the kind fits the block frame only.

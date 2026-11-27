@@ -4216,3 +4216,10 @@ RECIPE, an arm that acts in one carry window (or any band of tile sum), on top o
 - Cost in chance nodes against the fork at LO: 3.9 times less for the 16384 window, 1.75 for the st13c band, 1.2 for a window at 28672. Against a run from empty the 16384 window is 6.3 times less (204 M against 1,290 M a chunk). Memory: the whole traces of the games played stay in RAM, 0.24 MB a game.
 - What the log says: "luck | --follow: N of G games merged back into A's game at a band start from tile sum HI on".
 - Reading a pair: a game that merged back has difference exactly 0. The pairs that never merge are mostly the same game in another orientation (merge map, 17:52), so with the present spawn rule compare the two boards up to symmetry (arch2/rbread.py does it from the two traces) before reading their outcomes.
+
+### To merge into the repo tree: the card build's sources (18:19, architecture agent 2; nothing merged yet, the coordinator commits)
+The repo's src/ is behind the binaries in play. From the crate copy arch2/bl43f (= bl43d + my changes):
+1. src/fastgpu.rs: the v43b to v43d card sizing (flight_cap, G2048_HASHEXACT, G2048_FLIGHTMAX; SPEED.md 09:48 to 13:56). Proven with luck_v43d on a whole seed (16:20). Copy the file over the repo's.
+2. src/bin/luck.rs: one line of bl43d (the G2048_ENVUM assert that allows G2048_BLIST=I:live) plus arch2/patch_v43f.py (it applies to the repo's file as it is: checked 18:19). It adds --follow with windows, --fplain, G2048_SPAWN, G2048_ARR. patch_v43e.py is the proven subset (one window, G2048_SPAWN).
+3. src/spawnc.rs (new) and "pub mod spawnc;" at the end of src/lib.rs; src/bin/spawnchk.rs (new).
+The repo's src/blku.rs is newer than the crate copy's (Lean's lin_feats of today); keep the repo's. Techniques has its square rule as scratchpad tech2/patch_sq.py (insertions between marks, byte check with the rule off passed at 24576 on 250 games); it applies on top of either luck.rs. Order when all are in: bl43d line, patch_v43f.py, patch_sq.py, then one chunk from empty against the control with every new switch off.

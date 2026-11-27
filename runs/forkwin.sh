@@ -29,7 +29,7 @@ T=${FORK_TRACES:-$G/out/fork/s$seed}; C=${FORK_CONTROL:-$G/out/fork/stack6_empty
 fs=$(seq 0 250 $(( (first + games - 1) / 250 * 250 )))
 for f in $fs; do [ -s $T/t_c$f.zst ] || { echo "forkwin: no trace $T/t_c$f.zst"; exit 2; }; done
 cd $G
-for v in $(env | grep -E "^(G2048_|PLAYER_)" | cut -d= -f1); do case $v in G2048_QJOB|G2048_GPUW|G2048_GPUCHUNK|G2048_GPUWAIT|G2048_ALLOCWAIT|G2048_SPAWN) ;; *) unset $v;; esac; done
+for v in $(env | grep -E "^(G2048_|PLAYER_)" | cut -d= -f1); do case $v in G2048_QJOB|G2048_GPUW|G2048_GPUCHUNK|G2048_GPUWAIT|G2048_ALLOCWAIT|G2048_SPAWN|G2048_ARR) ;; *) unset $v;; esac; done
 fifo=$T/.fifow.$$; rm -f $fifo; mkfifo $fifo
 ( for f in $fs; do cat $T/t_c$f.zst; done | zstd -dc > $fifo ) & zp=$!
 fa=(); [ "$first" -gt 0 ] && fa=(--first $first)

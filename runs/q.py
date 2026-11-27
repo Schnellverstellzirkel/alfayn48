@@ -857,11 +857,20 @@ def cspike2(x, jobs):
 def client_prof(jobs, key):
     cs = [x for x in jobs if x['state'] == 'running' and not x.get('requeue') and settled_client(x) and x['gshared'][0] == key]
     return (max(csteady(x) for x in cs), max(cspike2(x, jobs) for x in cs)) if cs else None
+POOL = float(os.environ.get('G2048_Q_POOL', 0.5))
 def room_total(jobs, fn, extra=()):
-    """GB of room of the running non-filler jobs: fn(x) each, except settled shared clients (one spike per KEY, see above)"""
-    tot, spike = 0.0, {}
+    """GB of room of the running non-filler jobs: fn(x) each, except settled shared clients (one spike per KEY, see above).
+    2026-11-27 18:20 (cand74): pooled. In the start formula (fn is growth_room) the largest single room counts in full and the
+    others at POOL of their sum, because the peaks of different jobs do not fall together (week's log: the summed room has
+    correlation -0.03 with the real fall of available memory in the next 30 minutes and 3.3 of 5.0 GB of it are never used;
+    Bashir et al., EuroSys 2021: the sum of task peaks is about 50% above the machine's peak). Seen 18:13: 9.4 GB of room
+    for six jobs, of which only the u8x solve's 2.6 GB is a known swing, held five 1 GB jobs of value 64 with 10.1 GB
+    available. The strict test (strict_fails) keeps the plain sum, so a start that needs the pooling is tagged relaxed and
+    the brake stops it first."""
+    tot, spike, parts = 0.0, {}, []
     for x in jobs:
         if x['state'] != 'running' or x.get('requeue') or x.get('filler'): continue
+        parts.append(tot)
         if settled_client(x):
             # 08:45: up to its own real peak, not only its steady size: re-read clients grow during a run (1.76 GB at 31 s,
             # 2.60 GB at 342 s, 4.4 to 4.6 GB after 1 to 2 h; sched/mem/A_base.trace)
@@ -882,6 +891,9 @@ def room_total(jobs, fn, extra=()):
     for e in extra:
         g = e.get('gshared'); pr = client_prof(jobs, g[0]) if g else None
         if pr: spike[g[0]] = max(spike.get(g[0], 0.0), pr[1])
+    if fn is growth_room and not _STRICT[0] and POOL < 1.0:
+        parts.append(tot); each = [b - a for a, b in zip(parts, parts[1:])] + list(spike.values())
+        if each: m = max(each); return m + POOL * (sum(each) - m)
     return tot + sum(spike.values())
 # 2026-11-24 08:45 (the coordinator's 08:42 question): a new client of a settled group was counted at the GROUP's steady size
 # only. asp0 (tech_1124_071256, techA/surv/asp.sh, --ram 12) started at 08:24:45 and again at 08:32:53 counted at about 5 GB,
@@ -922,6 +934,7 @@ CLIENT_LOW_BESIDE = 2.0
 def early_end(H):   # 2026-11-24 19:20 (Lean's timeline: early phase to about 22:15): set NAME --earlyuntil HH:MM, else EARLY_S after its start
     return H.get('early_until') or H.get('started', now()) + EARLY_S
 EARLY_S = 6000.0   # 18:15: the early phase of a --fullroom job ends this long after its start at the latest (Lean: 32608 at about 1 h 50 min)
+SHORT_REAL, SHORT_REAL_MAX = 5.0, 2.0   # cand74: a fast-lane job of SHORT_REAL_MAX GB or less starts with SHORT_REAL GB really left after its declaration
 SHORT_SMALL = 1.0  # 19:40: a fast-lane job declared at this many GB or less
 SHORT_LOW = 2.0    # 19:40: starts with this many GB left in the formula
 LATE_MAX = 1.0     # 18:15 (the coordinator): beside a --fullroom job in its late phase, no job above this many GB starts
@@ -1755,7 +1768,8 @@ def strict_fails(j, jobs):
 def relax_brake(jobs):
     """under RELAX_STOP GB really available: stop and requeue the newest running job that started under the relaxed test"""
     if mem_avail_gb() >= RELAX_STOP or any(now() - x.get('crit_t', 0) < 60 for x in jobs): return False
-    x = max((x for x in jobs if x['state'] == 'running' and x.get('relaxed') and not x.get('requeue') and not x.get('external') and x.get('pid')), key=lambda x: x.get('started', 0), default=None)
+    # cand74: the relaxed job of lowest value first, then the newest
+    x = min((x for x in jobs if x['state'] == 'running' and x.get('relaxed') and not x.get('requeue') and not x.get('external') and x.get('pid')), key=lambda x: (eff_value(x), -x.get('started', 0)), default=None)
     if x is None: return False
     pids = job_pids(x)
     if not pids: return False
@@ -2375,7 +2389,10 @@ def why_not(j, jobs):
         # 2.7, under 4" beside the union): a fast-lane job declared at SHORT_SMALL GB or less is capped there by its scope, so it
         # starts with SHORT_LOW GB left (a per-job --lowmem wins); larger short jobs and benchmark windows keep LOW_MEM
         fl = j['lowmem'] if j.get('lowmem') is not None else SHORT_LOW if (j.get('short') and j['ram'] <= SHORT_SMALL) else LOW_MEM
-        if mem_left(jobs, [j]) < fl: return 'memory: ' + mem_text(jobs, [j])
+        # 2026-11-27 18:15 (cand74): a fast-lane job of SHORT_REAL_MAX GB or less lives SHORT_LIMIT s at most, so the growth room
+        # of the running jobs is not its concern: it starts when the memory really available less its declaration leaves
+        # SHORT_REAL GB. Seen 18:12: five fast-lane reads of four agents waited on 8.1 GB of counted room with 8.9 GB available
+        if mem_left(jobs, [j]) < fl and not (j.get('short') and not j['gpu'] and j['ram'] <= SHORT_REAL_MAX and mem_avail_gb() - j['ram'] >= SHORT_REAL): return 'memory: ' + mem_text(jobs, [j])
         if j['gpu'] and gpu_plan_free(jobs) < gpu_need(j, jobs) + GPU_MARGIN: return gpu_why(j, jobs)
         return None
     if j.get('filler') and j.get('yhold'):
@@ -2744,9 +2761,9 @@ def daemon():
                         evict_fillers(j, jobs, gpu=True)   # 01:13: a card filler gives the card back to a normal client
                     if r is None:
                         j.pop('relaxed', None)
-                        if relax_ok(j) and strict_fails(j, jobs):
+                        if not j.get('filler') and not j.get('short') and not j.get('quiet') and strict_fails(j, jobs):
                             j['relaxed'] = True
-                            print(f"{time.strftime('%m-%d %H:%M:%S')} relaxed start {j['name']}: counted at {learned(j, jobs):.1f} of {j['ram']:g} GB, {mem_left(jobs, [j]):.1f} GB left in the formula (floor {PLAN_LOW:g}), {mem_avail_gb():.1f} GB available", flush=True)
+                            print(f"{time.strftime('%m-%d %H:%M:%S')} relaxed start {j['name']}: counted at {learned(j, jobs):.1f} of {j['ram']:g} GB, {mem_left(jobs, [j]):.1f} GB left in the formula (floor {low_for(j, jobs):g}), {mem_avail_gb():.1f} GB available, rooms {room_total(jobs, growth_room, [j]):.1f} GB pooled", flush=True)
                         procs[j['id']] = start(j, jobs).pid; held[j.get('kind')] = held.get(j.get('kind'), 0) + len(j['corelist'])
                         print(f"{time.strftime('%m-%d %H:%M:%S')} start {j['name']}: cores {j['corelist']} cpus {j['cpus']}, {j['ram']:.0f} GB, gpu {j['gpu']} MiB, pid {j['pid']}", flush=True)
                         if j.get('hbf'): print(f"{time.strftime('%m-%d %H:%M:%S')} heavy backfill: {j['name']} ({est_wall(j):.0f} s) passes {j['hbf']}, which waits on memory", flush=True)
