@@ -1786,7 +1786,10 @@ def relax_brake(jobs):
     """under RELAX_STOP GB really available: stop and requeue the newest running job that started under the relaxed test"""
     if mem_avail_gb() >= RELAX_STOP or any(now() - x.get('crit_t', 0) < 60 for x in jobs): return False
     # cand74: the relaxed job of lowest value first, then the newest
-    x = min((x for x in jobs if x['state'] == 'running' and x.get('relaxed') and not x.get('requeue') and not x.get('external') and x.get('pid')), key=lambda x: (eff_value(x), -x.get('started', 0)), default=None)
+    if not any(x['state'] == 'running' and x.get('relaxed') and not x.get('requeue') for x in jobs): return False
+    # cand77: the running job of lowest value that holds 0.5 GB or more (then the newest), whether it is tagged or not
+    x = min((x for x in jobs if x['state'] == 'running' and not x.get('requeue') and not x.get('external') and x.get('pid') and not (x.get('filler') or x.get('fullroom') or x.get('short') or x.get('quiet')) and x.get('rmem', x.get('mem', 0.0)) >= 0.5),
+            key=lambda x: (eff_value(x), -x.get('started', 0)), default=None)
     if x is None: return False
     pids = job_pids(x)
     if not pids: return False
@@ -1794,7 +1797,7 @@ def relax_brake(jobs):
     for p in pids:
         try: os.kill(p, signal.SIGTERM)
         except OSError: pass
-    print(f"{time.strftime('%m-%d %H:%M:%S')} relax brake: {mem_avail_gb():.1f} GB available, under {RELAX_STOP:g}: {x['name']} (newest job started under the relaxed memory test, up {hms(now() - x.get('started', now()))}) is stopped and goes back to the queue; no relaxed start for {RELAX_HOLD / 60:.0f} min", flush=True)
+    print(f"{time.strftime('%m-%d %H:%M:%S')} relax brake: {mem_avail_gb():.1f} GB available, under {RELAX_STOP:g}: {x['name']} (newest job started under the relaxed memory test, up {hms(now() - x.get('started', now()))}) is stopped and goes back to the queue (value {x['value']:g}, the lowest that runs); no relaxed start for {RELAX_HOLD / 60:.0f} min", flush=True)
     return True
 def learned(x, jobs=None):
     """GB a job counts at in the start tests: its cap, or the learned figure when it is lower"""
