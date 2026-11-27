@@ -928,7 +928,7 @@ def low_for(j, jobs):
     if j.get('lowmem') is not None: return j['lowmem']   # 18:15: a per-job start floor (the union: 1.0, the coordinator)
     if card_filler(j) and any(x['state'] == 'running' and not x.get('gpu') and not x.get('filler') and x['ram'] > HEAVY for x in jobs) \
             and not any(x['state'] == 'running' and x.get('gshared') and not x.get('requeue') for x in jobs): return CLIENT_LOW_BESIDE
-    return CLIENT_LOW if j.get('gshared') and client_prof(jobs, j['gshared'][0]) else LOW_MEM
+    return CLIENT_LOW if j.get('gshared') and client_prof(jobs, j['gshared'][0]) else PLAN_LOW if relax_ok(j) else LOW_MEM   # cand72
 def mem_left(jobs, extra=()):
     """the one memory formula of every start (the coordinator, 2026-11-21 17:10): MemAvailable less the growth room of the
     running non-filler jobs less the declared memory of the jobs in `extra` (a shared network held, or shared among them,
@@ -1701,11 +1701,66 @@ def learned_table(jobs):
     except OSError: pass
     _learn['m'] = {k: max(p for _, p in v) for k, v in m.items() if len(v) >= LEARN_N and all(c == 0 for c, _ in v[-LEARN_N:])}
     _learn['t'] = now(); return _learn['m']
+# 2026-11-27 (cand72, the new scheduling agent). Measured on runs/q/util.jsonl (8,223 minutes, 11-21 to 11-27): a job waited on a
+# memory rule in 87% of the minutes with 14.5 GB available (median); available memory was under 4 GB in 7 minutes. Ledger, 645
+# finished jobs: the real peak is 0.27 to 0.54 of the declaration (median by size class), 0.60 to 0.84 at the 90th centile.
+# (1) A plain CPU job of HEAVY GB or less whose command has no learned size counts at the 90th centile of peak over
+#     declaration of its size class (ledger rows of 60 s or more with exit 0, the last 300), not at its declaration.
+# (2) Its plan floor is PLAN_LOW (3 GB left in the formula), not LOW_MEM (4). The real guards stay: no start under LOW_MEM GB
+#     really available, the critical stop under MEM_CRIT.
+# (3) A job that started only because of (1) or (2) is tagged `relaxed`. Under RELAX_STOP GB really available the newest
+#     relaxed job is stopped and requeued (relax_brake), before any heavy job, and no relaxed start for RELAX_HOLD s.
+# Replay on the week's memory waits: a 2 GB job is admitted in 82% of those minutes (56% before), a 4 GB job in 52% (20%).
+PLAN_LOW = float(os.environ.get('G2048_Q_PLANLOW', 3.0))
+CLASS_ON = os.environ.get('G2048_Q_CLASS', '1') == '1'
+CLASS_N, CLASS_MIN, RELAX_STOP, RELAX_HOLD = 30, 0.5, 3.5, 600.0
+_STRICT, _relax_hold = [False], [0.0]
+_class = {'t': 0.0, 'q': {}}
+def size_class(ram): return 2 if ram <= 2 else 4
+def class_q(ram):
+    """the 90th centile of real peak over declared memory among finished CPU jobs of this size class, 1.0 without CLASS_N rows"""
+    if now() - _class['t'] > LEARN_EVERY or not _class['t']:
+        R = {}
+        try:
+            for l in open(Q + '/ledger.jsonl'):
+                if '"rpeak_gb"' not in l: continue
+                try: r = json.loads(l)
+                except ValueError: continue
+                if r.get('gkey') or r.get('code') != 0 or not r.get('ram') or r['ram'] > HEAVY or r.get('wall_s', 0) < 60 or ended_unread(r): continue
+                pk = min(r['rpeak_gb'], r['peak_gb']) if r.get('peak_gb') else r['rpeak_gb']
+                R.setdefault(size_class(r['ram']), []).append(pk / r['ram'])
+        except OSError: pass
+        _class['q'] = {k: min(1.0, max(CLASS_MIN, sorted(v[-300:])[int(0.9 * len(v[-300:]))])) for k, v in R.items() if len(v) >= CLASS_N}
+        _class['t'] = now()
+    return _class['q'].get(size_class(ram), 1.0)
+def relax_ok(x):
+    """the class size and the lower plan floor apply: a plain CPU job of HEAVY GB or less, outside the strict test and the hold"""
+    return bool(CLASS_ON and not _STRICT[0] and x['ram'] <= HEAVY and x.get('lowmem') is None and now() >= _relax_hold[0]
+                and not (x.get('shared') or x.get('gshared') or x.get('gpu') or x.get('filler') or x.get('fullroom') or x.get('short') or x.get('quiet') or x.get('low')))
+def strict_fails(j, jobs):
+    """True when job j would wait on memory under the rule of before cand72 (its declaration, LOW_MEM left)"""
+    _STRICT[0] = True
+    try: return mem_left(jobs, [j]) < low_for(j, jobs)
+    finally: _STRICT[0] = False
+def relax_brake(jobs):
+    """under RELAX_STOP GB really available: stop and requeue the newest running job that started under the relaxed test"""
+    if mem_avail_gb() >= RELAX_STOP or any(now() - x.get('crit_t', 0) < 60 for x in jobs): return False
+    x = max((x for x in jobs if x['state'] == 'running' and x.get('relaxed') and not x.get('requeue') and not x.get('external') and x.get('pid')), key=lambda x: x.get('started', 0), default=None)
+    if x is None: return False
+    pids = job_pids(x)
+    if not pids: return False
+    x['requeue'] = True; x['crit_t'] = now(); _relax_hold[0] = now() + RELAX_HOLD
+    for p in pids:
+        try: os.kill(p, signal.SIGTERM)
+        except OSError: pass
+    print(f"{time.strftime('%m-%d %H:%M:%S')} relax brake: {mem_avail_gb():.1f} GB available, under {RELAX_STOP:g}: {x['name']} (newest job started under the relaxed memory test, up {hms(now() - x.get('started', now()))}) is stopped and goes back to the queue; no relaxed start for {RELAX_HOLD / 60:.0f} min", flush=True)
+    return True
 def learned(x, jobs=None):
     """GB a job counts at in the start tests: its cap, or the learned figure when it is lower"""
     if x.get('shared') or x.get('gshared') or x.get('filler'): return x['ram']
     pk = (_learn['m'] if jobs is None else learned_table(jobs)).get(mem_key(x))
-    return x['ram'] if pk is None else min(x['ram'], LEARN_F * pk + LEARN_M)
+    if pk is None: return x['ram'] * class_q(x['ram']) if relax_ok(x) else x['ram']   # cand72: the class size
+    return min(x['ram'], LEARN_F * pk + LEARN_M)
 # 2026-11-23 23:40, EASY backfilling (Lifka 1995; Mu'alem and Feitelson 2001): the first job that waited AGE s for cores
 # holds a reservation at its shadow time, the moment the running jobs' predicted ends free its cores (fillers count as free:
 # they are paused for it). A later job may start before it when it is predicted to end before that moment. A prediction
@@ -2580,6 +2635,7 @@ def daemon():
                 if mem_avail_gb() < CARD_STOP_AVAIL: card_mem_stop(jobs)   # 17:25: card fillers stop, before any pause or critical stop
                 if mem_avail_gb() < LOW_MEM: low_memory(jobs)   # guard (2): pause a filler a plan
                 # 17:25: no critical stop while filler stops are landing (their memory comes back within seconds)
+                if mem_avail_gb() < RELAX_STOP: relax_brake(jobs)   # cand72: the newest relaxed start goes first, before any heavy job
                 if mem_avail_gb() < MEM_CRIT and not stops_in_flight(jobs): mem_critical(jobs)   # 23:05: the last guard of the measured-peak count
                 for j in jobs:          # a queued job whose qrun is gone has nobody to read its result
                     if j['state'] == 'queued' and waiter_gone(j):
@@ -2590,6 +2646,11 @@ def daemon():
                 straggle_tick(jobs)   # 2026-11-25 22:25: jobs whose workers ended (log only)
                 resume_fillers(jobs, card_only=True)   # 09:52: a paused card filler takes a freed core before the queue does
                 first = None   # a job that has waited AGE seconds for cores: no later job takes cores before it
+                # cand72: the first job that waits for cores, whatever its age. A job of strictly lower value does not take cores
+                # before it, unless it is predicted to end before that job can start (backfill_ok). Seen in the model of tonight:
+                # closure E (value 57, 3.9 h, 2 cores) took the two free cores in the first 120 s of the carry solve's wait (value
+                # 60, 4 cores), and the carry solve then started 50 minutes later
+                vfirst = None
                 gpu_heavy = None   # a heavy GPU job that waits with room on the card: no heavy CPU job starts before it
                 # fair shares (2026-11-18 00:55): among equal values, the job of the role (kind: tech, net, speed) that holds the
                 # fewest cores now goes first, then the oldest. Seen at 00:52: one role held all 8 cores with three jobs while the
@@ -2659,13 +2720,22 @@ def daemon():
                         fj = next(x for x in jobs if x['name'] == first); ts = [t for t in (shadow_time(fj, jobs), mem_shadow(fj, jobs) if (fj.get('wait') or '').startswith('heavy:') else None) if t is not None]
                         print(f"{time.strftime('%m-%d %H:%M:%S')} backfill {j['name']}: predicted {est_wall(j):.0f} s, ends before {first} could start ({time.strftime('%H:%M', time.localtime(max(ts))) if ts else 'on cores beyond its own'})", flush=True)
                     elif r is None and first and not claimed and not j.get('short') and not j.get('quiet') and not j['gpu'] and not j.get('filler'): r = f'{first} has waited more than {AGE:.0f} s for cores and goes first'   # 23:20: a filler backfills (it is paused when the first job's cores come free)
+                    if r is None and vfirst and vfirst != first and not claimed and not j.get('short') and not j.get('quiet') and not j.get('low') and not j['gpu'] and not j.get('filler'):
+                        vj = next((x for x in jobs if x['name'] == vfirst), None)
+                        if vj is not None and eff_value(j) < eff_value(vj) and not backfill_ok(j, vfirst, jobs):
+                            r = f"value order: {vfirst} (value {vj['value']:.0f}) waits for cores and goes before this job (value {j['value']:.0f})"
                     if r and r.startswith('cores') and not first and now() - j['added'] > AGE: first = j['name']
+                    if r and r.startswith('cores') and not vfirst and not j.get('short') and not j.get('quiet') and not j.get('low') and not j['gpu'] and not j.get('filler'): vfirst = j['name']
                     if r and r.startswith('heavy:') and not first and heavy_reserve(j, jobs): first = j['name']   # 2026-11-26 02:20
                     RESERVED['name'] = first
                     j['wait'] = r
                     if r is None and j.get('gshared') and not j.get('filler') and any(x['state'] == 'running' and x.get('gshared') and x.get('filler') and not x.get('requeue') for x in jobs) and card_util()[0] >= CARD_THIRD:
                         evict_fillers(j, jobs, gpu=True)   # 01:13: a card filler gives the card back to a normal client
                     if r is None:
+                        j.pop('relaxed', None)
+                        if relax_ok(j) and strict_fails(j, jobs):
+                            j['relaxed'] = True
+                            print(f"{time.strftime('%m-%d %H:%M:%S')} relaxed start {j['name']}: counted at {learned(j, jobs):.1f} of {j['ram']:g} GB, {mem_left(jobs, [j]):.1f} GB left in the formula (floor {PLAN_LOW:g}), {mem_avail_gb():.1f} GB available", flush=True)
                         procs[j['id']] = start(j, jobs).pid; held[j.get('kind')] = held.get(j.get('kind'), 0) + len(j['corelist'])
                         print(f"{time.strftime('%m-%d %H:%M:%S')} start {j['name']}: cores {j['corelist']} cpus {j['cpus']}, {j['ram']:.0f} GB, gpu {j['gpu']} MiB, pid {j['pid']}", flush=True)
                         if j.get('hbf'): print(f"{time.strftime('%m-%d %H:%M:%S')} heavy backfill: {j['name']} ({est_wall(j):.0f} s) passes {j['hbf']}, which waits on memory", flush=True)

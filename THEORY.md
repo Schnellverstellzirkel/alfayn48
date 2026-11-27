@@ -4355,3 +4355,46 @@ Words. The giants are the 16384 and the 8192. The frame: the 16384 in a corner a
    - Choice. sc = the search's root scores (s.scores(b, ply)). M1 = the legal moves with keepG; if none, the rule does nothing. M2 = M1 with keepTS, or M1 if none. M3 = M2 without line, or M2 if none. From M3 drop the moves whose next-tile death chance is 0.5 or more if another stays (the dvwin test). best = the top score in M3. Among the moves of M3 with sc >= best - FR |best|, play the one with the largest (head, second, rowfull, bandfull), ties by score.
    - Log "square g moves board nd flags" when the move differs from the search's own, srclog code 17, and a count line at the end. A game with no fire must equal the base bytes.
 6. The test, written before any run. Pool: our own boards at the 8192 arrival (techA/square/own8192arr.bin, from the 20,000 base games; its extraction waits in the planner). Both arms on one binary, live conf, stop at tile sum 30720. Reads: the share of boards in the frame with the head on T and the share of S moves (the rule works if they approach d8's 98% and 0.16); the deaths before 30720 against the control's (our row games lose 2.47% of games in 24576 to 30719, d8 1.88%); and the exact value of the boards the arm hands over at 30720 on Lean's square tables against the control's boards on uni6x. The value function was never trained on square boards, so the death rate of the arm is the open number.
+
+### 11.42 The gap to the record is at the carries, and the carry ledger (mathematics agent, 2026-11-27)
+
+Files: /mnt/steamlibrary/g2048math/math2 (cp_ours.npy, cp_d8.npy, free8_64_values.txt, lad_*_values.txt), scripts in scratchpad math2 (carrypool.py, between.py, ledger.py, ledger2.py, failread.py, ladder.sh). Samples: 8,000 base games of conf a81d905e0877 from empty (76.00% win) and 1,016 d8 games (79.23%).
+
+1. The record's own stage budget (its manual, S/dl2048/gd_help.md section 7.1, the first 32K progression chain of 1,500 games). After the 32768 the record goes on, and every further stage is the same kind of pass as the first: it ends with 14 tiles on the board. Success by stage: the 32768 from empty 1,315 of 1,500 (87.67 +- 0.85%); the 16384 beside it 1,144 of 1,315 (87.00 +- 0.93); the 8192 1,000 of 1,144 (87.41 +- 0.98); the 4096 864 of 1,000 (86.40 +- 1.08); the 2048 760 of 864 (87.96 +- 1.11). The five stages hold 8, 7, 6, 5 and 4 carries (cascades with 13 tiles on the board) and one final squeeze each. Regression of the loss on the number of carries: slope 0.00 +- 0.32 points a carry, constant 12.7 +- 0.45. So the record loses about 12.7% in the final squeeze and nothing measurable at the carries or between them.
+2. The final squeeze is a law. Ours loses 11.55% of its entrants after the 128 is made (9.93 points of games), d8's 13.90%. The anonymous exact bound on our boards with the 256 just made is 0.868 (journal 2026-11-15). The record's 12.7% covers its whole stage. So no player is shown to pass the final squeeze better than we do, and the whole gap to the record (11.5 points) is before it.
+3. Our budget around the carries. A carry at tile sum c (16384, 24576, 28672, 30720, 31744, 32256, 32512, 32640) is the cascade that makes the lowest tile of c. Its window starts at the first board whose tiles of 64 and more are exactly the binary expansion of c - 64, each once (8 tiles). In points of all games:
+
+   | carry | lost before the window, more than 256 under the carry | lost before the window, within 256 | lost in the window or overdue | d8: before the window | d8: in the window |
+   |---|---|---|---|---|---|
+   | 16384 | 1.10 | 0.25 | 0.51 | 0.59 | 0.59 |
+   | 24576 | 0.99 | 0.31 | 0.39 | 0.59 | 0.59 |
+   | 28672 | 0.93 | 0.24 | 0.46 | 0.39 | 0.59 |
+   | 30720 | 0.36 | 0.39 | 1.24 | 0.10 | 0.49 |
+   | 31744 | 0.51 | 0.50 | 1.06 | 0.00 | 0.30 |
+   | 32256 | 0.04 | 0.41 | 1.14 | 0.39 | 0.89 |
+   | 32512 | 0.00 | 0.34 | 0.80 | 0.30 | 0.59 |
+   | 32640 | 0.00 | 0.50 | 1.61 | 0.30 | 1.28 |
+   | all | 3.93 | 2.94 | 7.21 | 2.66 | 5.31 |
+
+   Final squeeze after the 32640 carry: ours 9.93 points, d8 12.80. Every game passes each window on a standard board (0 of 8,000 pass a carry without one).
+4. One table for all eight carries. With the 8 tiles of 64 and more as anonymous blocks, the window of every carry is the same game: 8 blocks, 8 free cells, build a second 64 (`blk 4 6 8 --sym`, 2.81e9 states, 94 s, 1.2 GB). Its value is an upper bound of "carry made" from the board. Value from the empty region: best layout XXXX/XXXX 0.99864, median layout 0.98565, worst 0.93241. Our window boards stand on XXXX/XXXX in 92 to 99%.
+5. The ledger: failure from the window board in %, real against exact bounds, on the boards in XXXX/XXXX.
+
+   | carry | real, all boards | real, XXXX/XXXX | blocks frozen | top row fixed | corner square fixed | all free |
+   |---|---|---|---|---|---|---|
+   | 16384 | 0.52 +- 0.08 | 0.33 | 0.67 | 0.67 | 0.31 | 0.14 |
+   | 24576 | 0.40 +- 0.07 | 0.26 | 0.64 | 0.64 | 0.28 | 0.13 |
+   | 28672 | 0.49 +- 0.08 | 0.36 | 0.64 | 0.64 | 0.28 | 0.13 |
+   | 30720 | 1.32 +- 0.13 | 1.18 | 0.67 | 0.67 | 0.30 | 0.14 |
+   | 31744 | 1.16 +- 0.13 | 0.92 | 0.69 | 0.69 | 0.32 | 0.14 |
+   | 32256 | 1.26 +- 0.13 | 0.91 | 0.66 | 0.66 | 0.29 | 0.14 |
+   | 32512 | 0.90 +- 0.11 | 0.54 | 0.66 | 0.66 | 0.30 | 0.14 |
+   | 32640 | 1.84 +- 0.16 | 1.48 | 0.91 | 0.91 | 0.43 | 0.18 |
+
+   "Corner square fixed" keeps the blocks of cells 0, 1, 4, 5 (the two largest and the two under them) and lets the four others move. "Top row fixed" equals "frozen", because a block of the second row cannot fall without the top block above it. Summed over the carries in points of games: real 7.21, all-free bound 1.57. d8, on its own boards: real 5.31, all-free bound 2.69, and with its square fixed 0.41 to 0.55% a carry, which is what it plays (0.31 to 0.61% at the five carries to 31744).
+6. Reading.
+   - The freedom that pays at a carry is the right half of the top row. Fixing the corner square costs 0.15 points a carry against full freedom, and fixing the top row costs 0.5.
+   - At the three early carries our play is at the bound with the corner square fixed (0.26 to 0.36 against 0.28 to 0.31). At the four carries from 30720 to 32512 it is at 0.5 to 1.2, worse than optimal play with every large tile frozen (0.66 to 0.69). The early carries are played by the search and by st13c and st12i, the late ones by st11k, uni6x and uni8q.
+   - The games that fail a window die without a second 64: 0 of 41 at 16384, 2 of 85 at 31744, 3 of 91 at 32256 made one. They die 21 to 25 moves after the window board, 6 to 12 of tile sum past the carry, on a full board with the two large rows still in place. The boards they started the window from were good (anonymous failure 0.7 to 6.7%).
+   - d8 plays its carries at the exact bound of its own frame. Its edge over us in the windows is at 30720 and 31744 (0.49 and 0.30 against 1.24 and 1.06).
+7. What is at stake. If the four late carries were played at the level of our own early carries (0.3%), the windows would give back about 2 points of games. If every window were played at the all-free bound, 5.6. The losses before the windows (6.9 points, d8 2.7, the record about 0) are the other half and are not yet split by cause.

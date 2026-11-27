@@ -306,3 +306,31 @@ Ideas:
 - scratchpad sched/audit/diskwatch.py, detached, pid in diskwatch.pid, log diskwatch.log, one line every 10 minutes until lean_sq/U.2.done. It journals only if the projected trough of / is under 38 GB. `python3 diskwatch.py once` prints one sample. Sizes in 1e9 bytes, like the planner.
 - 17:09: / 91.9 GB free, u8x 19.8 GB against uni8q's 7.8 for the same files (ratio 2.53, falling), trough about 55 GB.
 - At a user pause: stop outwatch.py and diskwatch.py by their PIDs.
+
+## New scheduling agent, 2026-11-27 (agent a69e9c2c8f3299ae1): state and tools
+
+- My files are in scratchpad sched2/. The predecessor's are in scratchpad sched/ (t70/ model and tests, audit/ watchers).
+- Samplers, detached, reads only, stop them by PID at a user pause: sched2/hwlog.py (hw.jsonl every 30 s: Tctl, mean MHz, busy threads, profile, graphics memory of the integrated GPU with the three largest processes, MemAvailable, memory outside the counters, free swap; pid in hwlog.pid) and sched2/joblog.py (jobs.jsonl every 10 s: per planner scope memory.current, anon, file, shmem, CPU seconds, pressure; machine MemAvailable and PSI; pid in joblog.pid). io.stat reads 0 for jobs that write (the io controller is not delegated), so writes are not in it.
+- sched2/evsim.py is the predecessor's model with one fix: a job the planner stops ends in the model (before, its pid was registered again at every plan and it never ended, so a requeue was never exercised).
+- sched2/night.py Q.PY U8X_END [opts] is tonight's order on the model (NIGHT_BASE = GB available with no job, NIGHT_ARM = seconds of a pair arm; opts carryfloor, storefloor). sched2/whywait.py Q.PY U8X_END NAME... prints the wait texts of jobs in that model with their minutes.
+- Run every model through `bash runs/qrun.sh sched 1 1 --short -- python3 ...` (25 to 30 s each).
+
+## Measurements of 2026-11-27 (how each was measured is in the JOURNAL lines of 17:33 to 18:05)
+
+- Memory outside /proc/meminfo is the integrated GPU's graphics memory (amdgpu GTT): /sys/class/drm/card2/device/mem_info_gtt_used, per process drm-memory-gtt in /proc/PID/fdinfo. The card's f94 server costs no host RAM (five stops and starts, no step).
+- Level with no job: 21.3 GB after the Firefox close of 17:53 (19.1 before). Formula: MemAvailable plus the anon and shmem of every planner scope.
+- The memory guard: a job waited on a memory rule in 87% of 8,223 minutes with 14.5 GB available (median). Under 4 GB available: 7 minutes in the week. The planner's growth room has correlation -0.03 with the real fall of available memory in the next 30 minutes (confounded by new starts, so it needs the per-job traces of joblog.py to settle).
+- Declarations: real peak over declared memory, 645 finished jobs since 11-22: median 0.27 (2 GB or less), 0.43 (2 to 4), 0.54 (4 to 8), 0.79 (above 8). 90th centile 0.60, 0.80, 0.84, 0.94. Card clients 0.39 and 0.65.
+- Threads idle inside jobs (ledger since 11-22): 673 of 2,064 thread-hours held (33%). One-core jobs that use one thread: 190 of 270 idle. Card clients: 189 of 311 idle. Next planner line: pack two one-thread jobs on one core.
+- Heat: Tctl 100 C at all times under load, 3.2 to 3.8 GHz of 5.1, profile balanced (Lenovo 82Y5: low-power, balanced, performance, max-power).
+
+## cand72 (2026-11-27 17:58): class size, plan floor 3, relax brake, value order on cores
+
+- `class_q(ram)`: 90th centile of min(rpeak, peak) / ram over the last 300 ledger rows of the size class (2 GB or less, 2 to 4 GB), CPU jobs with exit 0 and 60 s or more, at least CLASS_N 30 rows, between 0.5 and 1. `learned()` returns ram x class_q for a job with no learned command size when `relax_ok(job)`.
+- `relax_ok`: ram <= HEAVY, no shared or card memory, not a filler, fullroom, short, benchmark or low job, no per-job --lowmem, outside the strict test and the hold. `low_for` returns PLAN_LOW (3) for such a job.
+- `strict_fails(j, jobs)` is the test of before (declaration, 4 GB). A start that it would have refused logs "relaxed start NAME ..." and sets `relaxed`.
+- `relax_brake`: under RELAX_STOP 3.5 GB available, TERM to the newest relaxed job with the requeue flag, `crit_t` set (so mem_critical waits 60 s), no relaxed start for RELAX_HOLD 600 s. Log line "relax brake: ...".
+- Value order: `vfirst` is the first job of the plan whose wait is "cores". A later job of strictly lower value that could start gets the wait "value order: NAME (value V) waits for cores and goes before this job" unless backfill_ok. Card jobs, fillers, fast-lane, benchmark and low jobs are exempt, as under the AGE rule.
+- Off switches: G2048_Q_CLASS=0 in the daemon's environment turns (1) and (2) off. G2048_Q_PLANLOW sets the floor.
+- Tests: sched2/cand72/test72.py Q.PY (outputs test72_live.txt and test72_cand72.txt). Patch: sched2/cand72/patch72.py IN OUT.
+- To read tomorrow: `grep -c "relaxed start" runs/q/daemon.log`, `grep "relax brake" runs/q/daemon.log`, the util log's minutes with a memory wait beside a free core, the lowest available memory.

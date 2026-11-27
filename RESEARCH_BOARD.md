@@ -86,13 +86,13 @@ Queue: st13a (squeeze before the 8192, G = 6, our list; its exact value against 
 costs) -> the same squeeze with a wider list (ring) or a higher G, whichever the sizes allow -> play tests from the
 16384 pool -> the squeezes before the 16384 and the 4096.
 
-## Fronts and live work (state of 2026-11-27 16:15)
+## Fronts and live work (state of 2026-11-27 18:10; six new agents since 17:20)
 
 Headline from an empty board: 76.15 +- 0.23% luck-adjusted, 75.92 +- 0.30% plain (stack5, live since 2026-11-27 09:45, 20,000 games, +0.25 +- 0.07 paired over the old live conf). Record 87.67%. Six agents resumed at 16:12 on the user's order (techniques, networks, architecture, scheduling, data, Lean).
 
 | front | live work | last result |
 |---|---|---|
-| A main line | stack6 = stack5 + sqX, plus u8x and its store if the clean pair reads at 0 or above. u8x solve runs (Lean, ends about 17:30), then the clean pair (value 59), data's store build, then the headline arm (5 seeds of 4,000 games from empty against the cached stack5 controls) | stack5 live. sqX before sq8y +0.033 +- 0.020 on 50,948 entries at 32640, kept |
+| A main line | THE CARRY LEDGER (THEORY 11.42, 2026-11-27 18:06): all 11.5 points to the record sit before the final squeeze: 7.21 points in the eight carry windows (all-free exact bound 1.57) and 6.86 before a window. Mathematics solves late-carry windows (31744, 30720, 32256) with the escape family, then masks and paired play. In flight beside it: u8x pair (about 21:37), the plain 16384-carry table, stack6 = stack5 + sqX | the record loses 12.7% in the final squeeze and nothing at the carries; our squeeze is as good (11.55% of entrants); our play is at the exact bound at the early carries and worse than fully frozen at the late ones; square = row from 31744 (0.823 against 0.824) |
 | B hardware | architecture: luck_v43d (exact hash sizing, one card client at most 930 MiB) whole-seed proof, then the time of the from-empty headline protocol (13 hours for 20,000 games). Data: store pipeline in bounded memory | v43d equal through chunk 3250 of seed 1, card peak 582 MiB. blku_mm: sq8y re-solve from 22 to 12 GB, same bytes |
 | C mathematics | Lean: exact description of the boards in sqX's domain where a feed-cell 4 with chain end 2 kills, and a move rule before them; exact checks for the techniques agent | lab 11.33 (mixing plans costs about 10 points), 11.35 (cascade: every move right, deaths follow 4 spawns), lab33f (the block is no more 4-robust than the optimum) |
 | D other fields | data: the record's tables through reach-restricted solves (status asked 16:12); storage: spill-file layers | policy iteration (operations research) on 30720 to 31744: 0.047 points proven, closed. Record source read (11.32): anonymous free blocks, greedy per stage |
