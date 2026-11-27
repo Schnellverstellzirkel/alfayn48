@@ -4431,3 +4431,24 @@ Files: scratchpad tech2 (patch_sq.py, bl44sq, bin/luck_sq1, sqtest2.sh, sqread.p
    - Tuple10: the 3 by 2 block fixed, ten free cells, the exact chance to lay a ready chain of three under the block. Played when the chance is above 0.
    - Elsewhere: a depth search on a line score (per row and per column, rank times value, 12 times the drop for a rise, a bonus for equal neighbours), with a pass score that cuts weak lines.
    - Our road tables fix 7 or 8 chain tiles on listed arrangements. macroxue fixes 5 or 6 cells and solves the rest exactly. That is the measured gap of 11.42 in table form.
+
+### 11.43 The tail rule: at a late carry the 64 of the second row belongs one cell in from the end (mathematics agent, 2026-11-28, with the techniques agent)
+
+Files: /mnt/steamlibrary/g2048math/math2 (abA_<c>.txt, abB_<c>.txt, nw_31744_*.txt, nl_31744_*.txt, p[AB]_<c>.probe); scripts in scratchpad math2 (mk_ab2.py, ab2.sh, nw2.sh, nw3.sh, nw4.sh). All solves are blkud, G 6, named tiles, the true cascade to the carry tile, exits at 0, tile sums from the carry minus 64 to the carry plus 96, on the real window boards of the 8,000 base games (THEORY 11.42). The tail is the 64 of the second row. Row A has the tail at the end of the row, as our lists lay it. Row B is the same row with its last two tiles exchanged, so the larger tile is at the end and the tail one cell in.
+
+1. With every large tile frozen, the same yards under both rows:
+
+   | carry | second row A | failure | second row B | failure | B in the live lists |
+   |---|---|---|---|---|---|
+   | 30720 | 64 128 256 512 (tail under the 16384) | 2.43% | 128 64 256 512 | 0.67% | no (st11k and uni6x silent on 400 of 400 boards) |
+   | 31744 | 512 256 128 64 | 2.46% | 512 256 64 128 | 0.69% | no (uni6x silent on 400 of 400) |
+   | 32256 | 1024 256 128 64 | 2.41% | 1024 256 64 128 | 0.66% | yes (free tiles of uni8q) |
+   | 32512 | 1024 512 128 64 | 2.47% | 1024 512 64 128 | 0.66% | yes |
+   | 32640 | 1024 512 256 64 | 2.95% | 1024 512 64 256 | 0.89% | no (uni8q and sq8y silent on 400 of 400) |
+
+   B's failure is the anonymous frozen value of 11.42 to the third digit. So with the tail one cell in the delivery of the second 64 costs nothing, and with the tail at the end it costs 1.8 points a window. The cost is the same on almost every yard (1.5 to 2.0 points between the 5th and 95th centile at 31744). Reason (techniques): under B a small tile parks in the corner cell of the yard and the 64 slides against it, both slide directions deliver. Under A the yard's own chain must end exactly in the corner cell under the tail.
+2. Real play agrees where it has the choice. At 32256 and 32512 the 128 and the 64 are free tiles of uni8q, play lays B in 64% and 59% of the windows, and those windows fail 0.54% and 0.38% against 1.63% and 0.72% for A. At 30720, 31744 and 32640 the lists hold only A, play lays A in 98%, 97% and 85%, and these are our three worst windows (1.24, 1.06 and 1.61 points of games).
+3. What the shifts of the large tiles are worth for row A at 31744 (list: the 119 arrangements our play showed twice or more in its window boards, shifts included). Failure of A: 0.49% if the 1024 may be made anywhere, 1.30% if a 1024 made away from home counts 0.85 (the open top row of 11.30: 0.743 against 0.876), 2.46% if it must be made with the top row whole and the 1024 at home. So every gain of A over the frozen value is a carry completed away from home. One-move rings add nothing (0.49% with 914 and with 2,428 arrangements): a shifted board needs two more moves of list to be worth its real value. B needs no shift: 0.69% at home under all three prices.
+4. With the second row still to lay (boards at 31488 to 31519 with 512 256 at home, 4,570 boards; lists: our arrangements, and the same plus their copies with cells 6 and 7 exchanged). Failure to make the 1024, at home or 0.85 away: A alone 1.81%, A and B 1.57%. At home only: 3.39% and 2.48%. Anywhere: 0.84% both. These B lists are mirror copies and hold none of B's own excursions, so they are a lower bound of B's worth.
+5. How the row arises (techniques): on the last two cells of the second row, merge toward the end. The rows the lists need: 512 256 64 128 at 31744, 1024 512 64 256 at 32640, and at 30720 the second row laid from the 16384's side as 128 64 256 512 or its mirror.
+6. In the final squeeze the tail's cell is worth less (techniques, exact small game): frozen failure 21.77% with the tail at the end against 20.53% one cell in. The squeeze is tight by count, not by delivery.

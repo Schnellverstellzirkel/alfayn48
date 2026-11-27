@@ -1,22 +1,27 @@
 #!/bin/bash
-# runs/xluck.sh X.out [X.tr] (data agent 2026-11-27): the exact luck side file X.xv of a traced run, for luckfit.py --pair --common .xv.
-#   places 0, 2, ...: one arrival column per dictionary of XV_DICTS (result less the exact table value of the arrival board; use only
-#     for arms that play the same conf from the arrival sum on);
-#   next 10 places: the epoch luck (per-spawn luck from the block game on every board whose tiles of 64 and more are all different,
-#     9, 8 and 7 blocks, by band of the tile sum; mean zero for any player, valid in every read).
-# Measured on the 20,000 old-live games from empty: luck bands +- 0.226, bands + epoch luck +- 0.161, with the 32640 column +- 0.140.
-# X.tr = the whole-game tracex trace of the run (a .zst trace is unpacked to the scratch folder first).
-# Env: XV_DICTS (default the 31744 dictionary if it exists, and the 32640 one), XV_COUNTS (block layouts to solve for; default: counted
-# on this trace), XV_ROLE (planner role, default data), XV_WORK (work folder). Every step is a short-lane job of the planner.
+# runs/xluck.sh X.out [X.tr] (data agent 2026-11-27, rewritten 2026-11-28): the exact luck side file X.xv of a traced run, for
+#   luckfit.py A.out --pair B.out --common .xv     (line "common column .xv with the main columns")
+# Columns of X.xv:
+#   1. one arrival column per dictionary of XV_DICTS: result less the calibrated exact table value of the game's first board at 31744
+#      (u8x's probe values, calibrated on the 53,427 base arrivals) and at 32640 (sq8y's exact values). Use them only for arms that
+#      play the same conf from the arrival sum on. XV_DICTS=none leaves them out.
+#   2. the epoch luck: per-spawn luck from the block game on every board whose tiles of 64 and more (9, 8, 7, 6 blocks) or of 128 and
+#      more (8, 7 blocks) are all different, by band of the tile sum. Mean zero for any player, so valid in every read.
+# Measured on the 20,000 old-live games from empty (error of the rate): luck bands 0.226; bands + epoch luck 0.136; with the arrival
+# columns 0.102. Unpaired halves of 8,000 games: difference +- 0.50 with the bands, +- 0.23 with X.xv.
+# X.tr = the whole-game tracex trace of the run (a .zst trace is unpacked into the work folder first).
+# Env: XV_DICTS, XV_ROLE (planner role, default data), XV_VALUE (default 58), XV_WORK (work folder, default xluck_work beside X.out).
+# One planner job of 2 cores and 5 GB, about 2 minutes for 4,000 games. XV_JOB=1 marks the call inside that job.
 set -u
 G=/home/amipo/workspace/Glass-of-water/g2048; M=/mnt/steamlibrary/g2048math
-OUT=$1; TR=${2:-${OUT%.out}.tr}; ROLE=${XV_ROLE:-data}; W=${XV_WORK:-$(dirname $OUT)/xluck_work}; mkdir -p $W; cd $G
-B=$G/target/release/repr_epochluck; Q="bash runs/qrun.sh $ROLE 2 2 --short --"
-D=${XV_DICTS:-$(ls $M/xv/xv31744_u8x.npz 2>/dev/null) $M/xv/xv32640_sq8y.npz}
-case $TR in *.zst) R=$W/$(basename ${TR%.zst}).raw; [ -s $R ] || $Q zstd -dc $TR -o $R || exit 1; TR=$R;; esac
-C=${XV_COUNTS:-$W/$(basename $TR).count6}
-[ -s $C ] || $Q $B count $C 6 $TR > $W/count.log 2>&1 || { tail -2 $W/count.log; exit 2; }
-E=""
-for k in 9 8 7; do $Q $B luck $W 6 $k $C 8e7 $TR > $W/luck$k.log 2>&1 || { tail -2 $W/luck$k.log; exit 3; }; E="$E,$W/$(basename $TR).el6k$k"; done
+OUT=$1; TR=${2:-${OUT%.out}.tr}; W=${XV_WORK:-$(dirname $OUT)/xluck_work}; mkdir -p $W; cd $G
+if [ "${XV_JOB:-0}" != 1 ]; then exec bash runs/qrun.sh ${XV_ROLE:-data} 2 5 --est 300 --value ${XV_VALUE:-58} -- env XV_JOB=1 XV_WORK=$W XV_DICTS="${XV_DICTS:-}" bash runs/xluck.sh $OUT $TR; fi
+B=$G/target/release/repr_epochluck
+D=${XV_DICTS:-$M/xv/xv31744_u8xcal.npz $M/xv/xv32640_sq8y.npz}; [ "$D" = none ] && D=""
+case $TR in *.zst) R=$W/$(basename ${TR%.zst}).raw; [ -s $R ] || zstd -dc $TR -o $R || exit 1; TR=$R;; esac
+N=$(basename $TR); E=""
+for g in 6 7; do [ -s $W/$N.count$g ] || $B count $W/$N.count$g $g $TR > $W/count$g.log 2>&1 || { tail -2 $W/count$g.log; exit 2; }; done
+for gk in 6:9:3.5e8 6:8:3.5e8 6:7:3.5e8 6:6:5e8 7:8:3.5e8 7:7:3.5e8; do g=${gk%%:*}; r=${gk#*:}; k=${r%%:*}; bud=${r#*:}
+  $B luck $W $g $k $W/$N.count$g $bud $TR > $W/luck${g}_$k.log 2>&1 || { tail -2 $W/luck${g}_$k.log; exit 3; }; E="$E --ep $W/$N.el${g}k$k"; done
 DA=""; for d in $D; do DA="$DA --dict $d"; done
-python3 runs/xvcol.py col $OUT --tr $TR $DA --ep ${E#,}
+python3 runs/xvcol.py col $OUT --tr $TR $DA $E

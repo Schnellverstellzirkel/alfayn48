@@ -4,6 +4,11 @@
   xvcol.py make DICT.npz LO VALUES.txt [VALUES.txt ...]
       builds a value dictionary: every line "hexboard value ..." of the files (probe outputs of blku or blkud, or data's
       chain/entry32640_sq8y.txt), keyed by the least of the 8 turns of the board. LO = the stage's first tile sum (kept in the file).
+  xvcol.py calib IN.npz OUT.npz ARRIVALS.txt [BANDS]
+      a calibrated dictionary: ARRIVALS.txt holds one line a game "game won x hexboard ..." (data's opt3u/arr31744.txt form: field 1 =
+      won, field 3 = the arrival board). The value v of IN is replaced by the mean result of the games whose arrival value lies in the
+      same of BANDS (20) equal-count value bands, joined linearly between band centres. A dictionary from a table that the live
+      player does not play (u8x reads 2.5 points high at 31744) then gives a column of mean zero on the reference games.
   xvcol.py col X.out [--tr X.tr | --arr X.arr [--arrsums 31744,32640]] --dict DICT.npz [--dict DICT2.npz ...] [--wl X.wl [--wl Y.wl]]
       writes X.xv beside X.out: 33 numbers a game, as luckfit --common wants. For dictionary k the number at place 2k is
       won - V(arrival), where the arrival is the game's first board at tile sum LO or more, and 0 when the game never arrives or its
@@ -12,7 +17,9 @@
       --wl: window luck files of src/bin/repr_winluck.rs (9 luck sums a game, one per carry window): they fill the next places, 9 per
       file, as long as places are left (16 in all). The other places are 0. Prints the coverage.
       --ep FILE,FILE,...: epoch luck files of src/bin/repr_epochluck.rs (10 luck sums a game by band of the tile sum; one file per
-      number of blocks K). They are summed over the files and fill the next 10 places.
+      threshold and number of blocks K). Each --ep gives up to 10 columns, the sum over its files (columns that are 0 everywhere are
+      left out). Give one --ep per file to keep the tables apart, which reads best (4.95 against 3.80 summed, 20,000 games).
+      The file may be wider than 33 numbers: luckfit pairs the places two by two, whatever their count.
       The window luck and the epoch luck are per-spawn lucks: their mean is zero for any player, so they may be used in every read,
       also an absolute one, and for arms that differ anywhere.
 
@@ -54,6 +61,33 @@ if sys.argv[1] == 'make':
     print(f"{out}: {len(B)} boards at tile sum {lo} and up, values {V.min():.4f} to {V.max():.4f}, mean {V.mean():.4f}; largest spread between turns or files of one board {spread:.6f}")
     sys.exit(0)
 
+if sys.argv[1] == 'calib':
+    d = np.load(sys.argv[2]); B, V = d['boards'], d['values']; nb = int(sys.argv[5]) if len(sys.argv) > 5 else 20; W, A = [], []
+    for l in open(sys.argv[4]):
+        p = l.split()
+        if len(p) >= 4: W.append(int(p[1])); A.append(int(p[3], 16))
+    W = np.array(W, float); c = canon(np.array(A, dtype=np.uint64)); j = np.searchsorted(B, c); j[j >= len(B)] = 0; hit = B[j] == c; v = V[j[hit]]; w = W[hit]
+    qs = np.quantile(v, np.linspace(0, 1, nb + 1)); bn = np.clip(np.searchsorted(qs, v, side='right') - 1, 0, nb - 1)
+    xs = np.array([v[bn == i].mean() for i in range(nb) if (bn == i).any()]); ys = np.array([w[bn == i].mean() for i in range(nb) if (bn == i).any()])
+    ns = np.array([float((bn == i).sum()) for i in range(nb) if (bn == i).any()]); o = np.argsort(xs); xs, ys, ns = xs[o], ys[o], ns[o]
+    # monotone by pooling adjacent violators (keeps the weighted mean, so the calibrated value has the real mean on the reference games)
+    blocks = [[ys[i], ns[i], 1] for i in range(len(ys))]; i = 0
+    while i + 1 < len(blocks):
+        if blocks[i][0] > blocks[i + 1][0]:
+            a, b = blocks[i], blocks[i + 1]; blocks[i:i + 2] = [[(a[0] * a[1] + b[0] * b[1]) / (a[1] + b[1]), a[1] + b[1], a[2] + b[2]]]; i = max(i - 1, 0)
+        else: i += 1
+    ys = np.concatenate([[b[0]] * b[2] for b in blocks])
+    # a step map on the band edges (the band of a value is the band its games were counted in), so the mean is kept exactly
+    ub = np.unique(bn)[o]; lut = np.full(nb, np.nan); lut[ub] = ys
+    for i in range(1, nb):
+        if lut[i] != lut[i]: lut[i] = lut[i - 1]
+    for i in range(nb - 2, -1, -1):
+        if lut[i] != lut[i]: lut[i] = lut[i + 1]
+    step = lambda x: lut[np.clip(np.searchsorted(qs, x, side='right') - 1, 0, nb - 1)]
+    V2 = step(V).astype(np.float32); np.savez(sys.argv[3], boards=B, values=V2, lo=int(d['lo']))
+    print(f"{sys.argv[3]}: {len(B)} boards; calibrated on {int(hit.sum())} of {len(W)} arrivals: value {v.mean():.4f} -> {step(v).mean():.4f}, real {w.mean():.4f}; map " + ", ".join(f"{a:.3f}->{b:.3f}" for a, b in zip(xs[::4], ys[::4])))
+    sys.exit(0)
+
 assert sys.argv[1] == 'col'
 outf = sys.argv[2]; tr = sys.argv[sys.argv.index('--tr') + 1] if '--tr' in sys.argv else outf[:-4] + '.tr'
 arrf = sys.argv[sys.argv.index('--arr') + 1] if '--arr' in sys.argv else None
@@ -66,7 +100,7 @@ if arrf: AR = np.array([[int(w, 16) for w in l.split()] for l in open(arrf)], dt
 elif dicts:
     a = np.memmap(tr, dtype='<u8', mode='r'); z = np.flatnonzero(a == 0); starts = np.concatenate([[0], z[:-1] + 1])
     assert len(z) == len(Z), f"{tr} holds {len(z)} games, {outf} {len(Z)}"
-X = np.zeros((len(Z), 33)); msg = []
+cols = []; msg = []
 for k, d in enumerate(dicts):
     lo = int(d['lo']); B, V = d['boards'], d['values']; arr = np.zeros(len(Z), np.uint64); has = np.zeros(len(Z), bool)
     if arrf: arr = AR[:, arrsums.index(lo)].copy(); has = arr != 0
@@ -75,18 +109,18 @@ for k, d in enumerate(dicts):
         w = np.array(a[max(s, e - 2200):e]); i = np.flatnonzero(tsum(w) >= lo)   # 2,200 words = 1,100 moves: enough for a stage from 30720 on
         if len(i): arr[g] = w[i[0]]; has[g] = True
     c = canon(arr[has]); j = np.searchsorted(B, c); j[j >= len(B)] = 0; hit = B[j] == c
-    col = np.zeros(has.sum()); col[hit] = Z[has][hit] - V[j[hit]]; X[has, 2 * k] = col
+    col = np.zeros(has.sum()); col[hit] = Z[has][hit] - V[j[hit]]; full = np.zeros(len(Z)); full[has] = col; cols.append(full)
     msg.append(f"{lo}: {int(has.sum())} arrive, {int(hit.sum())} in the dictionary ({100 * hit.mean():.2f}%), mean column {col[hit].mean():+.5f}")
-place = 2 * len(dicts)
 for wl in wls:
     assert len(wl) == len(Z), f"a window luck file holds {len(wl)} games, {outf} {len(Z)}"
-    for j in range(9):
-        if place <= 32: X[:, place] = wl[:, j]; place += 2
+    for j in range(9): cols.append(wl[:, j])
     msg.append(f"window luck: 9 columns, sd {wl.std(0).mean():.4f}")
 for ep in eps:
     assert len(ep) == len(Z), f"an epoch luck file holds {len(ep)} games, {outf} {len(Z)}"
     for j in range(10):
-        if place <= 32: X[:, place] = ep[:, j]; place += 2
+        if ep[:, j].std() > 0: cols.append(ep[:, j])
     msg.append(f"epoch luck: 10 columns, sd of the sum {ep.sum(1).std():.4f}, mean {ep.sum(1).mean():+.5f}")
-np.savetxt(outf[:-4] + '.xv', X, fmt='%.6g')
+X = np.zeros((len(Z), max(33, 2 * len(cols) + 1)))
+for i, c in enumerate(cols): X[:, 2 * i] = c
+np.savetxt(outf[:-4] + '.xv', X, fmt='%.6g'); msg.append(f"{len(cols)} columns")
 print(f"{outf[:-4]}.xv: {len(Z)} games | " + " | ".join(msg))
