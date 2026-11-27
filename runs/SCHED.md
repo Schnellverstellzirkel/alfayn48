@@ -334,3 +334,33 @@ Ideas:
 - Off switches: G2048_Q_CLASS=0 in the daemon's environment turns (1) and (2) off. G2048_Q_PLANLOW sets the floor.
 - Tests: sched2/cand72/test72.py Q.PY (outputs test72_live.txt and test72_cand72.txt). Patch: sched2/cand72/patch72.py IN OUT.
 - To read tomorrow: `grep -c "relaxed start" runs/q/daemon.log`, `grep "relax brake" runs/q/daemon.log`, the util log's minutes with a memory wait beside a free core, the lowest available memory.
+
+## cand73 (2026-11-27 18:09): claims, loans and regrow respect values
+
+- Fault: 18:04:02 a networks job (value 59) took cores 3 and 4 of the u8x solve (value 59) by a floor claim (FLOOR net=6 from 11-19). regrow gave cores back only with no job waiting for cores, so the solve would have stayed on 2 cores.
+- FLOOR default is net=1,tech=1,speed=1. claim_plan: victims of strictly lower value (a card claimer: lower or equal). lend: lenders of strictly lower value, or up to LOAN_SPAN 20 of value above the borrower when the borrower's predicted time is LOAN_SHORT 300 s or less.
+- `regrow(jobs, first=True)` runs before the start loop: a CPU job that holds fewer cores than declared takes free cores before queued jobs, unless a queued job of higher value waits for cores. Card clients and guests are left to the old regrow after the loop.
+- Test: sched2/cand73/test73.py Q.PY. Backup of cand72: q.py.1127_180911.
+
+## cand74 (2026-11-27 18:18): pooled rooms, fast lane on real memory, brake by value
+
+- room_total with fn growth_room: the largest single room (or key spike) in full plus POOL 0.5 of the rest (env G2048_Q_POOL, 1 turns it off). decl_room sums stay plain. The strict test (strict_fails) uses the plain sum.
+- Fast lane: a job of SHORT_REAL_MAX 2 GB or less starts when MemAvailable less its declaration is SHORT_REAL 5 GB or more.
+- Every start that strict_fails would refuse (not fillers, fast lane or benchmark) is tagged relaxed. relax_brake stops the relaxed job of lowest value first (then the newest).
+- Backup of cand73: q.py.1127_181810.
+- Known gap: a job above 4 GB still meets the declared-sum guard (heavy_block, decl_left under HEAVY_MARGIN). Per job: `q.py set NAME --lowmem -1` passes it. Next: pool that sum too, after the per-job traces are read.
+- Known gap: mem_critical (under 3 GB) still stops the newest heavy job, not the lowest value.
+
+## Watchers of tonight (stop by PID at a user pause; each ends by itself)
+
+- sched2/c14floor.py: sets `--lowmem 1` on the c14 solve when it is queued.
+- sched2/pairvalue.py: sets value 66 on the pair's arms and reads when u8x_e.sh queues them (until lean_sq/U.5.done).
+- sched2/hwlog.py and sched2/joblog.py: samplers, no end.
+
+## Open lines (next pulse)
+
+1. Score tonight: forecast lines of 18:01 and 18:26 in the JOURNAL against runs/q/daemon.log. Count "relaxed start", "relax brake", minutes under 4 GB, and the minutes with a memory wait beside a free core (prediction: under 10% against 36% today).
+2. Peak oracle on sched2/jobs.jsonl (Bashir et al.): for every minute the largest future total of the jobs then running, against the present pooled rule, RC-like (sum of each job's 95th centile), N-sigma (mean plus 2 or 3 sd of the total over a window). Violation rate and GB given back. Put the best in the planner.
+3. Thread packing: two one-thread jobs or two card clients on the two threads of one core when a job waits for cores (33% of held threads idle inside jobs; a guest must not flap back to a free core while jobs wait).
+4. Heat: hw.jsonl has Tctl, MHz, busy threads every 30 s. Relate them, and compare nights if the user tries the performance profile.
+5. Memory.reclaim on paused jobs once the user adds swap.
