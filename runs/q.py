@@ -1140,12 +1140,27 @@ def guest_thread(x, jobs):
     gh = guest_host([y for y in jobs if y is not x])
     return gh[1] if gh and gh[1] not in taken else None
 def card_step_off(j, jobs):
-    if j['gpu'] or j.get('filler') or j.get('low') or j['cores'] < CARD_STEP_CORES or now() - j['added'] <= AGE: return False
-    cl = sorted((x for x in jobs if x['state'] == 'running' and card_client(x) and x['corelist'] and not x.get('requeue') and not x.get('external') and not x.get('host') and not x.get('paused')),
-                key=lambda x: (not x.get('filler'), -x.get('started', 0)))
+    if j['gpu'] or j.get('filler') or j.get('low') or now() - j['added'] <= AGE: return False
+    small = j['cores'] < CARD_STEP_CORES   # cand75: a job of fewer cores is served too, but only by clients of strictly lower value
+    cl = sorted((x for x in jobs if x['state'] == 'running' and card_client(x) and x['corelist'] and not x.get('requeue') and not x.get('external') and not x.get('host') and not x.get('paused')
+                 and (not small or eff_value(x) < eff_value(j))),
+                key=lambda x: (not x.get('filler'), eff_value(x), -x.get('started', 0)) if small else (not x.get('filler'), -x.get('started', 0)))
     if len(free_cores(jobs)) + sum(len(x['corelist']) for x in cl) < j['cores']: return False
     plan = []
-    for x in cl:
+    if small:
+        vict, got = [], len(free_cores(jobs))
+        for x in cl:
+            if got >= j['cores']: break
+            vict.append(x); got += len(x['corelist'])
+        keep = [y for y in jobs if y['state'] == 'running' and card_client(y) and y['corelist'] and not y.get('requeue') and not y.get('paused') and y not in vict]
+        if not keep: return False   # one core always stays with the card
+        taken = {c for y in jobs if y['state'] == 'running' and y.get('idle_cpus') for c in y.get('cpus', [])}
+        spots = [c for y in keep for k in y['corelist'] for c in (2 * k + 1, 2 * k)]
+        for i, x in enumerate(vict):
+            free = [c for c in spots if c not in taken]
+            c = free[0] if free else spots[i % len(spots)]
+            taken.add(c); plan.append((x, c))
+    for x in ([] if small else cl):
         if len(free_cores(jobs)) + sum(len(y['corelist']) for y, _ in plan) >= j['cores']: break
         c = guest_thread(x, jobs)
         if c is None: return False
@@ -1178,6 +1193,8 @@ def share_tick(jobs):
     for g in jobs:   # 13:45: a guest on idle second threads takes a whole core when one is free
         if g['state'] == 'running' and g.get('idle_cpus') and free_cores(jobs):
             if card_client(g) and core_reserved(jobs): continue   # 2026-11-26 02:30: the free cores are kept for the waiting head
+            # cand75: nor while a queued job of higher value waits for cores (18:23: tech_1127_180605, value 57, took core 3 before four jobs of value 64)
+            if any(q['state'] == 'queued' and not q.get('filler') and (q.get('wait') or '').startswith(('cores', 'value order')) and eff_value(q) > eff_value(g) for q in jobs): continue
             core = free_cores(jobs)[0]; g['corelist'] = [core]; g['cpus'] = cpus_of([core], True); g.pop('idle_cpus', None); repin(g, log=False)
             print(f"{time.strftime('%m-%d %H:%M:%S')} share: {g['name']} moves from idle second threads to core {core}", flush=True)
     for g in jobs:
@@ -2739,9 +2756,11 @@ def daemon():
                         need = j['cores'] - len(free_cores(jobs)); k = j.get('kind')
                         # 18:20: the reserved head claims too (its role may have no floor: math), from the roles above their floor
                         # (the union needs 7 cores and tech_1123_215103, value 52, holds 2 of the other 8 for good)
-                        if (j['gpu'] or (need <= FLOOR.get(k, 0) - held.get(k, 0) and now() - j['added'] > CLAIM_AFTER) or (j.get('reserve') and reserved_head(jobs) is j and now() - j['added'] > CLAIM_AFTER)) and claim(j, jobs): held = held_cores(jobs); r = why_not(j, jobs); claimed = r is None
+                        vj = next((x for x in jobs if x['name'] == vfirst), None) if vfirst else None
+                        jump = vj is not None and eff_value(vj) > eff_value(j) and not j['gpu']   # cand75: a job of higher value waits for cores: no floor claim and no loan past it
+                        if not jump and (j['gpu'] or (need <= FLOOR.get(k, 0) - held.get(k, 0) and now() - j['added'] > CLAIM_AFTER) or (j.get('reserve') and reserved_head(jobs) is j and now() - j['added'] > CLAIM_AFTER)) and claim(j, jobs): held = held_cores(jobs); r = why_not(j, jobs); claimed = r is None
                     # a role without any core that has waited long enough borrows cores (see the top of the file)
-                    if r and r.startswith('cores') and not j.get('short') and not j.get('quiet') and not j.get('filler') and held.get(j.get('kind'), 0) == 0 and now() - j['added'] > LOAN_AFTER and lend(j, jobs, held): held = held_cores(jobs); r = why_not(j, jobs)
+                    if r and r.startswith('cores') and not j.get('short') and not j.get('quiet') and not j.get('filler') and held.get(j.get('kind'), 0) == 0 and now() - j['added'] > LOAN_AFTER and all(backfill_ok(j, w, jobs) for w in (first, vfirst) if w and w != j['name'] and (w == first or eff_value(next((x for x in jobs if x['name'] == w), j)) > eff_value(j))) and lend(j, jobs, held): held = held_cores(jobs); r = why_not(j, jobs)
                     # GPU first beats the starvation rule (2026-11-20 03:25): seen at 03:22, a GPU job of 2 cores waited behind a CPU job
                     # of 3 cores that had waited 120 s, with 2 cores free and the GPU idle. A GPU job that fits starts now.
                     if r is None and first and not claimed and not j.get('short') and not j.get('quiet') and not j['gpu'] and not j.get('filler') and backfill_ok(j, first, jobs):
