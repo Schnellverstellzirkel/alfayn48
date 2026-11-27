@@ -277,3 +277,7 @@ Ideas:
 - scratchpad sched/audit/outside.py lists the Bash calls of the day that ran a program without qrun (from the transcripts, wall time only).
 - Model run with two long 2-core data closures already running at 20:00: the pair runs one arm after the other (arm 1 waits 52 minutes) and the store is built 50 minutes later. A queued card client that waits for cores also holds a CPU job back through the GPU-first memory rule, whatever the values (seen in the model: arm 1, value 59, behind a value 55 client). Not changed.
 - With sq8y (10 GB, floor 1.5) beside two card clients and one more job of 1 to 2 GB, the model reaches 3.6 GB available: the 4 GB guard stops every start. So sq8y beside the headline is only safe with nothing else above about 1 GB running.
+
+## Disk watch of 2026-11-27 evening
+
+- 16:54: / at 69 GB free, falling 15 GB an hour. Lean's u8x table (scratchpad sq/u8x) is 2.7 times uni8q's size for the same files. Projection: 61 GB in all, / near 24 GB at 20:00, the planner's 30 GB stop near 19:35. Reported to the coordinator. Recheck: walk both trees and compare the files present in both (the snippet is in the transcript at 16:54).
