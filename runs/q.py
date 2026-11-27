@@ -2743,7 +2743,7 @@ def daemon():
                     if r and j.get('low') and j.get('realmem') and not j.get('filler') and r.startswith('memory') and len(idle_seconds(jobs)) >= j['cores'] and evict_fillers(j, jobs): pass
                     # fillers give way (top of the file): cores by a pause, memory and the GPU by a stop of those that yield
                     if r and not j.get('filler') and not (j.get('short') or j.get('quiet') or j.get('low')):
-                        if r.startswith('cores') and (pause_fillers(j['cores'] - len(free_cores(jobs)), jobs, j['name']) or unboost(j['cores'], jobs, j['name']) or gather_cores(j, jobs) or card_step_off(j, jobs)): held = held_cores(jobs); r = why_not(j, jobs)
+                        if r.startswith('cores') and (pause_fillers(j['cores'] - len(free_cores(jobs)), jobs, j['name']) or unboost(j['cores'], jobs, j['name']) or gather_cores(j, jobs) or ((j['cores'] >= CARD_STEP_CORES or all(backfill_ok(j, w, jobs) for w in (first, vfirst) if w and w != j['name'] and (w == first or eff_value(next((x for x in jobs if x['name'] == w), j)) > eff_value(j)))) and card_step_off(j, jobs))): held = held_cores(jobs); r = why_not(j, jobs)
                         elif r.startswith('memory') and evict_fillers(j, jobs): pass
                         elif r.startswith('heavy: beside') and heavy_make_room(j, jobs): pass   # 10:55
                         elif r.startswith(('memory', 'heavy: beside')) and cpu_make_room(j, jobs): pass   # 02:15: d4 fillers make room for a CPU job, after the card
