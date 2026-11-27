@@ -20,6 +20,8 @@
       threshold and number of blocks K). Each --ep gives up to 10 columns, the sum over its files (columns that are 0 everywhere are
       left out). Give one --ep per file to keep the tables apart, which reads best (4.95 against 3.80 summed, 20,000 games).
       The file may be wider than 33 numbers: luckfit pairs the places two by two, whatever their count.
+      --cols FILE:START:N: N columns of a text file from column START (0 = first), as they are. For src/bin/repr_xluck.rs's output
+      (per-spawn luck of the last stage from a closure value file) the three luck sums are FILE:3:3.
       The window luck and the epoch luck are per-spawn lucks: their mean is zero for any player, so they may be used in every read,
       also an absolute one, and for arms that differ anywhere.
 
@@ -95,6 +97,7 @@ arrsums = [int(x) for x in (sys.argv[sys.argv.index('--arrsums') + 1] if '--arrs
 dicts = [np.load(sys.argv[i + 1]) for i, a in enumerate(sys.argv) if a == '--dict']
 wls = [np.loadtxt(sys.argv[i + 1], ndmin=2)[:, :9] for i, a in enumerate(sys.argv) if a == '--wl']
 eps = [sum(np.loadtxt(f, ndmin=2)[:, :10] for f in sys.argv[i + 1].split(',')) for i, a in enumerate(sys.argv) if a == '--ep']
+raws = [(lambda q: np.loadtxt(q[0], ndmin=2)[:, int(q[1]):int(q[1]) + int(q[2])])(sys.argv[i + 1].rsplit(':', 2)) for i, a in enumerate(sys.argv) if a == '--cols']
 Z = np.loadtxt(outf, ndmin=2)[:, 0]
 if arrf: AR = np.array([[int(w, 16) for w in l.split()] for l in open(arrf)], dtype=np.uint64); assert len(AR) == len(Z), f"{arrf} holds {len(AR)} games, {outf} {len(Z)}"
 elif dicts:
@@ -120,6 +123,11 @@ for ep in eps:
     for j in range(10):
         if ep[:, j].std() > 0: cols.append(ep[:, j])
     msg.append(f"epoch luck: 10 columns, sd of the sum {ep.sum(1).std():.4f}, mean {ep.sum(1).mean():+.5f}")
+for rw in raws:
+    assert len(rw) == len(Z), f"a --cols file holds {len(rw)} games, {outf} {len(Z)}"
+    for j in range(rw.shape[1]):
+        if rw[:, j].std() > 0: cols.append(rw[:, j])
+    msg.append(f"{rw.shape[1]} more columns, mean of their sum {rw.sum(1).mean():+.5f}")
 X = np.zeros((len(Z), max(33, 2 * len(cols) + 1)))
 for i, c in enumerate(cols): X[:, 2 * i] = c
 np.savetxt(outf[:-4] + '.xv', X, fmt='%.6g'); msg.append(f"{len(cols)} columns")
