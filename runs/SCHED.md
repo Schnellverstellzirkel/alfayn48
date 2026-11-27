@@ -281,3 +281,22 @@ Ideas:
 ## Disk watch of 2026-11-27 evening
 
 - 16:54: / at 69 GB free, falling 15 GB an hour. Lean's u8x table (scratchpad sq/u8x) is 2.7 times uni8q's size for the same files. Projection: 61 GB in all, / near 24 GB at 20:00, the planner's 30 GB stop near 19:35. Reported to the coordinator. Recheck: walk both trees and compare the files present in both (the snippet is in the transcript at 16:54).
+
+## GPU first respects values (cand71, 2026-11-27 17:07)
+
+- In why_not's GPU-first memory block: `if eff_value(g) < eff_value(j): continue`. A queued card client of lower value no longer holds back a higher-value CPU job. At equal value the card job still goes first. Backup of cand70: q.py.1127_170740.
+- Side effect to know: the CPU job starts first, and the card client may still start after it under its own lower floor (CLIENT_LOW 2.5 GB), so memory can run tighter than before.
+- Test: scratchpad sched/t70/test_gpufirst_value.py Q.PY (through `runs/qrun.sh sched 1 1 --short`).
+- The qdry diff can be noise while a job's memory swings (0.6 GB between the two plans). Repeat the dry run before reading the diff.
+
+## The order after 20:00 on the model (scratchpad sched/t70/evening2.py, 2026-11-27 17:05)
+
+- Options: price58, cdfirst, armfloor, oneclient, carry_seq, noarch. One run takes about 25 s at 10 s steps, so it fits the fast lane.
+- As armed on cand71: arm 1 waits 45 minutes (first cores, taken by the value 63 pricing, then memory: its 5 GB and the 4 GB reserve do not fit beside arm 0, two card clients and their growth room). Carry solves wait 50 and 105 minutes behind data's three closures (6 cores at 62). Store 1 comes at 01:45 because u8xstore3.sh waits for all three closures (E is 14,000 s). Last job 02:45.
+- With pricing under 59, a 2 GB start floor on arm 1 and store 1 after C and D: pair read 21:04, store 1 23:09, last job 01:50.
+
+## Disk watch (2026-11-27 17:10)
+
+- scratchpad sched/audit/diskwatch.py, detached, pid in diskwatch.pid, log diskwatch.log, one line every 10 minutes until lean_sq/U.2.done. It journals only if the projected trough of / is under 38 GB. `python3 diskwatch.py once` prints one sample. Sizes in 1e9 bytes, like the planner.
+- 17:09: / 91.9 GB free, u8x 19.8 GB against uni8q's 7.8 for the same files (ratio 2.53, falling), trough about 55 GB.
+- At a user pause: stop outwatch.py and diskwatch.py by their PIDs.

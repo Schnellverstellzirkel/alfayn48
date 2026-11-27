@@ -2371,6 +2371,10 @@ def why_not(j, jobs):
             # "reserved" behind the data job: a cycle, nothing started until the filler was cancelled by hand
             # A card job that card_hold holds for a higher card job keeps nothing too (the higher one is counted itself when it has room)
             if g.get('filler') or g.get('yields') or g.get('yhold') or (g.get('wait') or '').startswith('card held:'): continue
+            # 2026-11-27 (cand71, the coordinator 17:00): the rule respects values. A queued card client of lower value never
+            # holds back a higher-value job; at equal value the card job still goes first. Seen in the evening model: arm 1 of
+            # Lean's pair (value 59) waited 52 minutes "GPU first" on a value 55 client that itself waited for cores
+            if eff_value(g) < eff_value(j): continue
             if gpu_plan_free(jobs) >= gpu_need(g, jobs) + GPU_MARGIN and mem_left(jobs, [j, g]) < LOW_MEM:
                 return f"GPU first: {g['name']} is queued with room on the card, and with this job it would have {mem_left(jobs, [j, g]):.1f} GB left"
     if j.get('yields') and not j['gpu']:
