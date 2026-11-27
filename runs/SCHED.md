@@ -74,7 +74,13 @@ Next reads: memory.pressure (PSI) as a start signal; systemd-oomd; NVIDIA time s
 
 ## For the user to apply
 
-Nothing at the moment. No root setting has measured value for the planner yet.
+Written 2026-11-27 17:35 by the new scheduling agent. None of these is applied. Each line says what was measured.
+
+1. Restart Firefox (no command, just close and reopen it). Measured 17:25: the integrated GPU holds 4.79 GiB of system RAM (`cat /sys/class/drm/card2/device/mem_info_gtt_used`), and Firefox pid 3796977 (running since 11-20) holds 3.29 GiB of it (drm-memory-gtt in /proc/PID/fdinfo). No line of /proc/meminfo shows this memory. Expected: about 3 GB more for jobs. Check after: the same `cat`, and MemAvailable.
+2. Try the performance profile for one night: `powerprofilesctl set performance` (back: `powerprofilesctl set balanced`). Measured 17:30: Tctl 100 C, mean 3.2 to 3.8 GHz of 5.1, profile balanced. If the performance profile raises the fan curve or the power limit, every job runs faster. If the temperature stays at 100 C and the frequency does not move, it changes nothing and can go back. The sampler scratchpad sched2/hw.jsonl records temperature and frequency every 30 s, so the two nights can be compared. A cooling pad or lifting the back of the laptop is the same lever.
+3. More swap, or compressed swap. Swap is 8 GB and 6.9 GB of it is used by the desktop. Jobs have swap off, so this is only room for the desktop to move out of RAM. A second swap file of 16 GB:
+   `sudo fallocate -l 16G /swap2.img && sudo chmod 600 /swap2.img && sudo mkswap /swap2.img && sudo swapon -p -2 /swap2.img`
+   (/ has 88 GB free now and a table of 59 GB is being written there until about 20:00, so not before the disk is back above 60 GB free.) Or zram, which costs no disk: `sudo modprobe zram && echo zstd | sudo tee /sys/block/zram0/comp_algorithm && echo 8G | sudo tee /sys/block/zram0/disksize && sudo mkswap /dev/zram0 && sudo swapon -p 100 /dev/zram0`. Not measured yet. I will measure what the desktop's cold pages compress to before asking for it.
 
 ## Effects to watch
 
