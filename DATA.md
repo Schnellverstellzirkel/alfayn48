@@ -678,3 +678,35 @@ What they did not prove:
 - The floor stayed under 0.12 (0.102 at F8), so the switch to 2^-25 never happened.
 
 Why it stalls: the frontier is a breadth-first expansion of the live player's reach. Each answered board spawns about 2 times its empty cells new children, and most of those are unknown again. So a pass moves most paths one move deeper: the mean sum moved +59, +58, +45, +32, +20, +15, +10. Reaching the window end this way takes hundreds of passes. The fix is to let the batch itself run the closure: answer a board, play the live move, enumerate the spawns and answer those in the same job, layer by layer down to the floor. The live reach above 2^-24 is about 30M decisions (pass A 2's R is 32.9M states). At the batch rate of about 4,000 boards a second on 3 cores, that is about 2 hours of one job, with no pass round trips.
+
+## 24. u8x stores, the square frame, and folders to delete (2026-11-27)
+
+S is the session scratchpad, M is /mnt/steamlibrary/g2048math.
+
+### u8x mask stores
+
+Script S/opt3/u8xstore/u8xstore3.sh, frozen tools in S/opt3/u8xstore/bin. It is the u8m_CD recipe on u8x, with sqX and sq8y asked first as in stack6. It starts when Lean's u8x pair reads 0 or above.
+
+| cut | arrivals at 31744 | floor |
+|---|---|---|
+| C | 1 in 10 of the recipe's 5,567 | 2^-33.3 |
+| D | all 5,567 | 2^-29.5 |
+| E | 48,084 of Lean's 53,427 (9 games in 10) | 2^-32.61, the depth of D per arrival |
+
+Store 1 is C + D (u8x_CD.cs). Store 2 is C + D + E (u8x_CDE.cs). The other 5,343 of Lean's arrivals are held out, and bin/msmiss.sh replays both stores from them with G2048_MSMISS=1 (stack6 with u8x at table 2, luck_v43b on the CPU path, seed 1127). On u8m_CD with the real uni8q the same replay gave 0.15 misses a game on 200 held-out arrivals.
+
+Two facts for the next recipe. The old table form is 4.2 times slower than the block form in the closure (173 s against 41.5 s on the same small cut, cold and warm). mask9q.py writes mask9.py's bytes in bounded memory.
+
+### What a square-frame table chain needs from the storage tools
+
+Lean sized d8's frame (THEORY 11.37): cascade 3.4e9 states, endgame 2.1e10, last stage 2.3e10, squeeze with a one-move ring 2.1e10.
+
+- Lists: no change. A table finds a board by hashing the cells of its tiles of 2^G and more, and every listed arrangement is stored under its 8 turns (blku find). Any placement can be listed. The list tool reads a pool of real boards, and Lean ran it on d8's.
+- Masks: no code change in repr_closurem, mask9q.py or unionm9b.py. They need the square tables as TABLE and CLOS_FIRST, and entry boards in the square frame. Only d8's 973 arrivals exist. Our player never reaches the square, so no arrivals of our own exist, and a store's coverage follows its entries (56 arrivals held 99.14% of uni8q's real decisions, 557 held 99.85%).
+- Store: no change. The m4 store is keyed by the least of the 8 turns of the whole board, and G2048_MSTORE takes a list of stores, one per table index.
+- Size: at our tables' 0.5 to 0.9 bits a state the four tables are about 5 to 6 GB of masks in all (estimate, no square table has masks yet). They are read on demand, so a first chain can play from its full masks with no store.
+- Player: the masked-table lookup has no row assumption. The frames (a top row and two walls), the envelope table and the free12 store hold row boards only, so a square board gets advice from square tables and the search alone. The player takes up to 64 --umask tables. Not run: no square table was played in the player.
+
+### Folders to delete
+
+Stand-in test outputs of the store pipeline, about 410 MB, safe to delete: S/opt3/u8xstore/t2 and S/opt3/u8xstore/t2_dest. A safety check refused my removal on 2026-11-27. S/opt3/u8xstore/t3, t4 and test_logs are small test outputs too.

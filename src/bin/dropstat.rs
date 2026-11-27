@@ -649,9 +649,35 @@ fn ruledump(a: &[String]) {
     println!("{}: {n} records from {ng} games into {}", a[2], a[5]);
 }
 
+/// dropstat maskrun MASK ENT N SEED P4 OUT (Lean 2026-11-27): play every entry board of ENT (u64) N times with the mask's optimal
+/// moves to the table's own end, spawns with a 4 at rate P4. Outcomes: won (the target made or the doubled cascade), dead (no legal
+/// move), off (the board is not in the table's list: the last move left it), long. Lines of OUT: "entry rep outcome sum board".
+fn maskrun(a: &[String]) {
+    use g2048::blku::{doubled_t, tile_sum}; let u = UMask::open(&a[2]); let t = Tables::new();
+    let ent: Vec<u64> = std::fs::read(&a[3]).unwrap().chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect();
+    let (n, seed, p4): (usize, u64, f64) = (a[4].parse().unwrap(), a[5].parse().unwrap(), a[6].parse().unwrap());
+    let nib = |b: u64, i: usize| (b >> (4 * i)) & 15; let has = |b: u64, v: u64| (0..16).any(|i| (b >> (4 * i)) & 15 == v);
+    let spawn = |b: u64, r: &mut g2048::board::Rng| -> u64 { let e: Vec<usize> = (0..16).filter(|&i| nib(b, i) == 0).collect(); if e.is_empty() { return b; }
+        let c = e[r.below(e.len() as u32) as usize]; let x = (r.next() >> 11) as f64 / (1u64 << 53) as f64; b | ((if x < p4 { 2u64 } else { 1 }) << (4 * c)) };
+    let res: Vec<(usize, usize, u8, u64)> = (0..ent.len() * n).into_par_iter().map(|k| {
+        let (i, r) = (k / n, k % n); let mut rng = g2048::board::Rng(seed ^ (k as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15)); let mut b = ent[i];
+        for _ in 0..20000 { let af: Vec<u64> = (0..4).map(|d| t.mv(b, d).0).collect(); let legal: Vec<usize> = (0..4).filter(|&d| af[d] != b).collect();
+            if legal.is_empty() { return (i, r, 0u8, b); }
+            if u.t.locate(b).is_none() { return (i, r, 1u8, b); }
+            let d = match u.advise(b, |d| af[d]) { Some(m) => (0..4).find(|&d| m[d]).unwrap_or(legal[0]), None => legal[0] };
+            let y = af[d]; if has(y, u.t.target) || (u.t.dup > 0 && doubled_t(y, u.t.dup, u.t.target)) { return (i, r, 2u8, y); }
+            b = spawn(y, &mut rng); }
+        (i, r, 3u8, b) }).collect();
+    let nm = ["dead", "off", "won", "long"]; let mut o = String::new(); let mut c = [0usize; 4]; let mut first_off = 0usize;
+    for &(i, r, x, b) in &res { c[x as usize] += 1; if x == 1 && b == ent[i] { first_off += 1; } o += &format!("{i} {r} {} {} {:016x}\n", nm[x as usize], tile_sum(b), b); }
+    std::fs::write(&a[7], o).unwrap(); let tot = res.len() as f64;
+    println!("{}: {} plays from {} entries; won {:.5}, dead {:.5}, off the list {:.5} (the entry itself off the list {:.5}), long {}", a[2], res.len(), ent.len(), c[2] as f64 / tot, c[0] as f64 / tot, c[1] as f64 / tot, first_off as f64 / tot, c[3]);
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     if a.get(1).map_or(false, |x| x == "maskplay") { return maskplay(&a); }
+    if a.get(1).map_or(false, |x| x == "maskrun") { return maskrun(&a); }
     if a.get(1).map_or(false, |x| x == "ruledump") { return ruledump(&a); }
     if a.get(1).map_or(false, |x| x == "inlist") { return inlist(&a); }
     if a.get(1).map_or(false, |x| x == "rulecov") { return rulecov(&a); }

@@ -4281,3 +4281,16 @@ Source: d8's 976 games from empty (macroxue/run/mx_d8_n*.bin); SQ/d8/d8pools.py,
    | the same with a one-move ring | | 881 | 2.1e10 | 1.7 GB |
 
    For comparison our uni6x has 28,234 arrangements and 1.1e11 states, uni8q 956 and 2.8e11, sq8y 5,271 and 1.8e11. d8 plays a much narrower set of arrangements, so its exact tables are 10 times smaller. All 977 boards of networks' pool_d8_30592.bin are in the cascade list.
+
+### 11.38 Sizes of an exact squeeze table at the 16384 carry (Lean agent, 2026-11-27, no solve)
+
+Source: our boards without a 16384 from tile sum 14336 in 8,000 base games from empty (SQ/c14/c14pool.py, c14size.sh; lean_sq/c14_pool.bin, c14_ent.bin, c14size.txt). The 16384 is made in 98.14% of the games; 83 of 8,000 (1.04%) end without it from 15360 (14 at 15360 to 15871, 33 at 15872 to 16383, 36 past 16384 in tile sum).
+
+| form | list | arrangements | states | live memory | time on 4 cores |
+|---|---|---|---|---|---|
+| as st13c: G 6, cap 80, from 15360 (1024 under the carry), target 14, doubled 512s win, scap 16896 | seen 10 times or more (99.95% of the boards) | 650 in 72 families | 6.0e10 | 4.1 GB | about 55 min |
+| the same, seen 3 times or more (99.98%) | | 918 | 8.0e10 | 5.5 GB | about 70 min |
+| as st12i and st11k: from 14592 (1792 under the carry), doubled 256s win | seen 10 times or more | 898 in 106 families | 1.4e11 | 4.1 GB | about 2 h |
+| from 15360 with st11k's ring (8 tiles may move) or a narrow ring (4 tiles) | | 55,130 or 31,561 | 6.0e12 or 4.7e12 | about 300 GB | does not fit |
+
+For comparison st13c has 420 arrangements and 3.07e10 states, st12i 476 and 4.2e10, st11k 15,769 with its ring and 1.5e11. The board holds no parked large tile at this carry, so the chain has more layouts; a ring must be cut to the most seen arrangements to fit.

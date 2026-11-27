@@ -231,7 +231,7 @@ Ideas:
 
 ## Pause and resume procedure (scheduling agent, 2026-11-27, after the 21:33 to 00:52 pause)
 
-1. Pause: stop the daemon by its PID (runs/q/daemon.lock), then freeze each running job scope with `systemctl --user freeze UNIT.scope`. Write the list to runs/q/pause_DATE/scopes.txt.
+1. Pause: stop my watchers by PID (scratchpad sched/audit/outwatch.pid). Stop the daemon by its PID (runs/q/daemon.lock), then freeze each running job scope with `systemctl --user freeze UNIT.scope`. Write the list to runs/q/pause_DATE/scopes.txt.
 2. Leave planner-paused fillers out of that list. A filler the planner paused shows `[filler, PAUSED ...]` in `q.py status` and has `paused` set in jobs.json. Its scope is already frozen, and the daemon thaws it itself on cores it gives it. On 2026-11-27 net_d8_1301001 was in the list, so the hand thaw let it run on its old core 7 from 00:52:20 until the daemon resumed it on core 4 at 00:53:55.
 3. Resume: thaw only the scopes in the list, then `python3 runs/q.py start`.
 4. A card client frozen inside its alloc wait (G2048_ALLOCWAIT, wall clock) fails at once at the thaw (speed_1126_212229, "CUDA error 2 in alloc"). pairretry resumes such a chunk.
@@ -244,3 +244,34 @@ Ideas:
 - Found on the way: under cand67 a job that ended fast was recorded "exit 0" whatever its code. The daemon drops each job's Popen object, and subprocess's cleanup of dropped Popen objects reaps the child at the next subprocess call. Then wait4 raised ChildProcessError, and that was read as 0.
 - Test: scratchpad/sched/t68/drive.py (a test state directory, six dummy jobs, the test daemon killed and restarted while jobs run). cand68 gives qrun 7, 241 (-15), 0, 5, 125, 124. cand67 gives 0, 0, 0, 0, 0, 124.
 - Deployed by qdeploy reload (same daemon pid 1167913). Backup q.py.1126_212902 is cand66, and q.py.1127_010521 is cand67.
+
+## Ledger rows that are not whole runs (cand69, 2026-11-27 01:22)
+
+- `ended_unread(row)`: note "stopped for ..." (a planner stop) or code None with "(no status file ...)". The backfill runtime table and the learned memory table skip these rows. Backup of cand68: q.py.1127_012159.
+- Rows of before cand68 for jobs that ran across a daemon restart read code 0 with no note. The filter cannot see them.
+- The exit-code audit of 01:20 is in scratchpad sched/audit/ (calls.pkl, match.pkl, crash_link.txt). No journal result rests on a failed job.
+
+## pairtest alloc wait (2026-11-27 03:27)
+
+- runs/pairtest.sh exports `G2048_ALLOCWAIT=${G2048_ALLOCWAIT:-900}` (line 22). A card alloc waits up to 15 min for room. Backup runs/sched/pairtest.sh.bak_1127_0327.
+
+## Card shape by binary, no lowering (cand70, 2026-11-27 16:36)
+
+- Fault seen live at 16:28: the learned client size was keyed by flight shape only. Two luck_v43b runs of the morning held 1,950 MiB (its hash cliff), so every young client of that shape counted at 2,146 MiB for 5 minutes and the second client waited ("1468 promised"). Architecture's set two1 ran one client at a time.
+- The stored shape of an L984 conf was `F|P|C|Q|L` and the observed one `F|P|C|L|Q`. So a queued job never matched a sample since 11-24 18:45, and the learned size never acted on a queued L984 client (neither up nor down).
+- cand70: `shape_norm` spells every shape in the order F P C Q L B. B is the binary: `gbin` from the cmdline of the process that holds the card (gflight_seen), or PLAYER_BIN in the job's env, or the BIN= line of its conf for a queued job. A sample without `gbin` is `B-` and matches nothing. A queued job with no visible binary is `B?` and learns nothing.
+- A settled client counts at max(its own peak, the learned size of its shape and binary). Before, it counted at its own peak so far.
+- gpu_need = max(declaration - 200, learned - 300). The learned size raises a queued client's need and never lowers it under its declaration + 100.
+- Card numbers: 7,763 MiB usable, the f94 server holds 5,726, clients share 2,037. luck_v43d clients hold 534 to 732 MiB and are bounded at about 930. With --gpu 930: two clients, never three.
+- Test: scratchpad sched/t70/test_card.py Q.PY (cand69 reproduces the -109 MiB of planned free). Backup of cand69: q.py.1127_163615.
+
+## Evening model (scratchpad sched/t70/evsim.py, 2026-11-27)
+
+- `evsim.Sim(q.py, 'HH:MM')` runs the planner's own daemon loop on a model machine: time, MemAvailable, the card, cgroups, systemd and starts are faked, one plan every 5 s of model time. `evening.py Q.PY A|B|C END [nocard]` is the order after Lean's u8x solve. Run it through qrun (it takes one thread for 1 to 2 minutes). My first four runs went outside the planner, which the new watcher caught.
+- Machine numbers of 2026-11-27 16:30: MemTotal 30.5 GiB, about 19.9 GB available with no job. 5.4 GiB sits outside every counter of /proc/meminfo (GPU driver pages), and 6.8 of 8 GB of swap is used.
+- Findings: (1) the 12 GB sq8y re-solve needs 18.2 GB available (12 + 4 reserve + rooms), so it cannot start beside any card client, and it starves while card jobs keep coming. Declared 10 GB with `q.py set NAME --lowmem 1.5` it starts beside two clients and 5.1 GB stays available at its 9 GB anon peak. (2) If the card is empty at the pair's end, sq8y starts at once and holds the 7 GB maskbuild for 74 minutes. (3) The two pair arms take all 8 cores. Card clients step off to one guest thread each after 2 minutes.
+
+## Watcher of CPU outside the planner (2026-11-27 16:24)
+
+- scratchpad sched/audit/outwatch.py runs detached (pid in outwatch.pid, log outwatch.log). The agents' shells, Claude Code and the daemon share one cgroup scope, and every planner job has its own. The scope's CPU less Claude Code's and the daemon's is the CPU of commands run without qrun. One line per 15 s window with 4 s of CPU or more, with the commands. Stop it by its PID at a user pause.
+- scratchpad sched/audit/outside.py lists the Bash calls of the day that ran a program without qrun (from the transcripts, wall time only).
