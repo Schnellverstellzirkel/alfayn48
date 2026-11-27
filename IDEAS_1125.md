@@ -219,3 +219,25 @@ The 2048 cascade, 30592 to 30847 (2.25% of games die, d8 0.30%):
 17. Depth at the alarm. Under alarm, the 6-ply search judges st11k's allowed moves where the mask allows two or more.
 
 Tested first (idea 10, exact small game, techA/sqx/mini.py): the 7 large tiles stand still, the other 9 cells must make a 256 from a 128, a move that would shift a large tile is not allowed. Strip (our layout): 0.78226. Square: 0.00000, because only two moves never shift a large tile there. Our real strip entries read 0.877 in sq8y, so its listed excursions add about 9.5 points to the frozen strip. The square is closed on its mechanism: it has two safe moves and the strip has three.
+
+## Tech A, 2026-11-27 (2): making our search build and keep the square (ideas first, no odds)
+
+Facts first (techA/square, 60 d8 games, 159,607 moves from the 8192 to 30720). Frame: 16384 in a corner, 8192 beside it. T = the cell under the 16384, S = the cell under the 8192, buffer = the two other cells of the giants' row, band = the two columns under the giants. Moves in the frame: W and N toward the corner, E away along the giants' row, S away from it. d8 never shifts a giant (0 of 159,607). It plays E only with the giants' row full (26,760 of 26,760) and S only with the band full (24,845 of 24,845). With those two locks it uses all four moves: W 0.335, N 0.342, E 0.168, S 0.156. Ours: W 0.29, N 0.35, E 0.36, S 0.003.
+
+1. Square-keep filter at the root. A move that shifts a giant, or that makes the tile on T or S leave or shrink, is dropped while another move exists.
+2. The same filter at every move node of the tree. The search then plans with square-keeping lines only, and it searches fewer moves.
+3. Head cells. A term for the largest other tile on T and the second largest on S: target cells for the next two large tiles.
+4. Line ban. No tile of 128 or more may grow on the giants' row beyond the 8192 while the tile on T is smaller. This is the one rule that turns our row build into the square.
+5. Buffer law. Keep the two buffer cells filled and small. Prefer moves that leave the giants' row full.
+6. Band law. Keep the two columns under the giants full, so that the fourth move is free. Count it as a term: the number of legal moves that keep the square.
+7. Lock certificate. With the giants' row and the row under it full and without equal neighbours, E changes only the two lower rows. With the band full and without equal neighbours, S changes only the two right columns. A two-line test replaces a simulation, and Lean can prove it.
+8. Arrival switch. The laws start on the first board that holds the 8192 beside the 16384. At that board no other tile is above 64 in our games, so nothing has to be undone.
+9. Rebuild in 10 moves. After a cascade, T and S must hold head tiles again within about 10 moves (d8's median). A move that brings the largest loose tile onto an empty T or S goes first.
+10. Ladder cascade as a macro. When the pair under the square merges, bring the result under S with E or W on the lower rows, lift it into S with N, then merge S into T with W. Check each step over all spawns before playing it.
+11. Depth on square moves. Search 6 plies when a candidate move would change T or S. d8 plays such moves on 1.7% of the boards where they exist, and they are its calculated excursions.
+12. Stage gate by frame. Row tables answer row boards. Square boards go to the search with the laws, and to Lean's square tables when they exist.
+13. Imitation order for ties. Within a margin of the search's best: N or W first, E only under its lock, S only under its lock.
+14. Frame reward in training. A small reward for a kept square at 24576 to 30720 in TD self-play, so that the value function learns the frame (for the networks agent).
+15. Square-first from the 16384. d8 already holds 16384 2048 over 1024 512 at 20480. Start the same laws one giant earlier: the 16384 alone in the corner, the second tile beside it, the third under it.
+
+Picked for coding: 1 + 4 + 3 at the root, gated by 8 (the spec is in THEORY 11.41). It needs no change in the search kernel.
