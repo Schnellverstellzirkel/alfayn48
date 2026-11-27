@@ -1,0 +1,1 @@
+5-ply, new best network s2oi_p2_avg8, network alone, 500 games, seed 2000000:

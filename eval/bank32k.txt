@@ -1,0 +1,1 @@
+bank: 587 boards with a 32768 from 3317 games at ply 3 (17.70%)

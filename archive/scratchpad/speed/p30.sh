@@ -1,0 +1,2 @@
+#!/bin/bash
+cd /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed && perf record -q -o /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/p30.data $1 16 9 --v 30 --ahead 3 --no4 2 > /dev/null 2>&1; perf report -i /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/p30.data --stdio 2>/dev/null | grep -v "^#" | grep -v "^$" | head -14 | cut -c1-150

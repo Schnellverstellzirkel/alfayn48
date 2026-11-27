@@ -1,0 +1,3 @@
+G = 7, chain [14, 13, 12, 11, 10, 9, 8, 7], 1325 placements, 8 free cells: 7638361325 states, largest layer 0.44 GB
+  half-sum 0 done, 100.0% of the states, 439 s
+solved in 439 s | stored moves by direction [2862862521, 1830627045, 1493946702, 1450925057] | wrote /mnt/steamlibrary/g2048math/tb/f94_f94v_g7_14_13_12_11_10_9_8_7.pol

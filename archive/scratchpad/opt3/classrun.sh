@@ -1,0 +1,7 @@
+#!/bin/bash
+# data agent 2026-11-24: B solve probed on a 10M stride sample of exact play's advised reach, then Lean's class form (repr_class)
+cd /home/amipo/workspace/Glass-of-water/g2048; export RAYON_NUM_THREADS=1
+python3 -c "
+import numpy as np; a=np.fromfile('/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/opt3/clos_net_adv.bin',dtype='<u8'); k=max(1,len(a)//10000000); a[::k][:10000000].tofile('/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/opt3/clos_sample.bin'); print('dump',len(a),'sample',len(a[::k][:10000000]),'stride',k)"
+/usr/bin/time -f "%e s %M KB" target/release/blku 8 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/opt3/listB_obs200.bin --smin 32512 --min 1 --dup 10 --scap 32848 --probe /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/opt3/clos_sample.bin /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/opt3/probe_B_clos.txt 2>&1 | grep -v "^   family\|tile sum .*% of the states"
+/usr/bin/time -f "%e s %M KB" target/release/repr_class /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/opt3/probe_B_clos.txt /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/opt3/listB_obs200.bin 10

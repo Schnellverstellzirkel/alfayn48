@@ -1,0 +1,127 @@
+4 rows, G = 8, 7 blocks, 9 free cells, 1465 layouts, 196628971520 states, largest layer 5.57 GB of values
+probe: 100473 of 100473 boards fit a listed layout
+  half-sum 262, 4.1% of the states, 61 s
+  half-sum 241, 7.1% of the states, 122 s
+  half-sum 227, 10.1% of the states, 184 s
+  half-sum 216, 12.9% of the states, 245 s
+  half-sum 207, 15.6% of the states, 308 s
+  half-sum 200, 18.2% of the states, 374 s
+  half-sum 193, 20.7% of the states, 434 s
+  half-sum 186, 23.7% of the states, 506 s
+  half-sum 181, 26.0% of the states, 569 s
+  half-sum 176, 28.5% of the states, 638 s
+  half-sum 172, 30.6% of the states, 698 s
+  half-sum 168, 32.7% of the states, 765 s
+  half-sum 164, 34.8% of the states, 828 s
+  half-sum 159, 37.3% of the states, 899 s
+  half-sum 155, 39.8% of the states, 973 s
+  half-sum 152, 41.7% of the states, 1034 s
+  half-sum 148, 44.1% of the states, 1113 s
+  half-sum 144, 46.4% of the states, 1187 s
+  half-sum 140, 49.0% of the states, 1265 s
+  half-sum 136, 51.4% of the states, 1338 s
+  half-sum 132, 53.7% of the states, 1414 s
+  half-sum 128, 56.1% of the states, 1490 s
+  half-sum 125, 58.0% of the states, 1555 s
+  half-sum 122, 60.1% of the states, 1625 s
+  half-sum 119, 62.0% of the states, 1691 s
+  half-sum 116, 64.0% of the states, 1764 s
+  half-sum 113, 65.9% of the states, 1830 s
+  half-sum 110, 67.8% of the states, 1899 s
+  half-sum 107, 69.7% of the states, 1965 s
+  half-sum 104, 71.5% of the states, 2036 s
+  half-sum 101, 73.2% of the states, 2101 s
+  half-sum 98, 74.9% of the states, 2168 s
+  half-sum 95, 76.6% of the states, 2236 s
+  half-sum 92, 78.3% of the states, 2310 s
+  half-sum 89, 79.9% of the states, 2377 s
+  half-sum 86, 81.5% of the states, 2440 s
+  half-sum 82, 83.4% of the states, 2516 s
+  half-sum 78, 85.2% of the states, 2588 s
+  half-sum 74, 86.8% of the states, 2651 s
+  half-sum 69, 88.7% of the states, 2717 s
+  half-sum 64, 90.5% of the states, 2781 s
+  half-sum 59, 92.2% of the states, 2848 s
+  half-sum 53, 94.1% of the states, 2918 s
+  half-sum 47, 95.8% of the states, 2978 s
+  half-sum 39, 97.5% of the states, 3041 s
+  half-sum 27, 99.2% of the states, 3104 s
+solved in 3134 s (170 s pass A, 2764 s pass V), 6.27e7 states per second
+mask table: 81517319879 states with advice (41.46% of all), eps 0.0002
+value from the empty region with one spawn, by layout of the blocks: best 0.89085, median 0.78824, worst 0.65097
+   0.89085  X..X/..X./.X.X/XX..
+   0.89085  X..X/.X.X/..X./XX..
+   0.89085  X..X/.X../..XX/X.X.
+   0.89017  X..X/.XX./.X../X..X
+   0.89017  X..X/..XX/..X./XX..
+   0.89017  X..X/.X../..XX/XX..
+   0.89017  X..X/.XX./...X/X.X.
+   0.89017  X..X/..XX/.X../XX..
+   0.89017  X..X/.XX./...X/XX..
+   0.89017  X..X/..X./..XX/XX..
+   0.89016  ..XX/..XX/X.../XX..
+   0.89016  ..XX/X.X./...X/XX..
+probe: mean value 0.87084 over 100473 boards (all 100473 boards, the others at 0: 0.87084) | lowest 0.0000, tenth 0.8197, median 0.8835, highest 1.0000
+   XXXX/XXX./..../....  95546 boards, mean 0.87481
+   XXX./XXXX/..../....  1984 boards, mean 0.72290
+   XX.X/XXXX/..../....  12 boards, mean 0.95890
+   XX.X/XXX./X.../....  3 boards, mean 0.99994
+   .XXX/XXX./X.../....  1557 boards, mean 0.86210
+   X.XX/.XXX/X.../....  1 boards, mean 0.17754
+   .XXX/.XXX/X.../....  24 boards, mean 0.70673
+   XX../XXXX/X.../....  13 boards, mean 0.96704
+   .XX./XXXX/X.../....  470 boards, mean 0.97398
+   ..XX/XXXX/X.../....  14 boards, mean 0.65698
+   XX.X/XXX./.X../....  11 boards, mean 0.08643
+   X.XX/XXX./.X../....  41 boards, mean 0.12756
+   .XXX/XXX./.X../....  170 boards, mean 0.93912
+   XXX./.XXX/.X../....  49 boards, mean 1.00000
+   XX.X/.XXX/.X../....  18 boards, mean 0.20333
+   X.XX/.XXX/.X../....  29 boards, mean 0.11034
+   X.X./XXXX/.X../....  6 boards, mean 0.00265
+   .XX./XXXX/.X../....  248 boards, mean 1.00000
+   ..XX/XXXX/.X../....  2 boards, mean 1.00000
+   .XXX/.XX./XX../....  33 boards, mean 0.87318
+   .XX./XXX./XX../....  4 boards, mean 0.10921
+   ..XX/XXX./XX../....  7 boards, mean 0.70533
+   ..XX/X.XX/XX../....  2 boards, mean 0.09000
+   .XX./.XXX/XX../....  73 boards, mean 1.00000
+   ..XX/.XXX/XX../....  3 boards, mean 0.18863
+   ..X./XXXX/XX../....  4 boards, mean 0.25009
+   ..XX/XXX./X.X./....  8 boards, mean 0.25601
+   X..X/XXX./.XX./....  1 boards, mean 0.00000
+   ..XX/XXX./.XX./....  1 boards, mean 1.00000
+   X.XX/..X./XXX./....  1 boards, mean 0.03496
+   .XXX/..X./XXX./....  10 boards, mean 0.00934
+   ..XX/X.X./XXX./....  6 boards, mean 0.24776
+   ...X/XXX./XXX./....  1 boards, mean 0.03357
+   X.XX/...X/XXX./....  1 boards, mean 0.02717
+   ..../XXXX/XXX./....  32 boards, mean 0.09423
+   X.../XXXX/X..X/....  1 boards, mean 0.03184
+   X.../X.XX/XX.X/....  5 boards, mean 0.05539
+   .X.X/X.../XXXX/....  1 boards, mean 0.00406
+   .X.X/.X../XXXX/....  1 boards, mean 0.00617
+   .X../X..X/XXXX/....  3 boards, mean 0.00106
+   .XXX/.XXX/..../X...  4 boards, mean 0.39248
+   .XXX/.XX./X.../X...  31 boards, mean 0.87600
+   .XX./.XXX/X.../X...  3 boards, mean 0.96667
+   X..X/.XXX/X.../X...  2 boards, mean 0.00538
+   ..XX/.XXX/X.../X...  1 boards, mean 0.10000
+   ...X/XXXX/X.../X...  2 boards, mean 0.10949
+   XX../.XXX/.X../X...  2 boards, mean 0.02610
+   .XX./.XXX/.X../X...  2 boards, mean 1.00000
+   ..XX/..XX/XX../X...  1 boards, mean 0.09100
+   ..XX/.XX./X.X./X...  1 boards, mean 0.22719
+   X..X/.X.X/X.X./X...  2 boards, mean 0.00230
+   X.XX/...X/.XX./X...  1 boards, mean 0.03024
+   ...X/X.XX/.XX./X...  1 boards, mean 0.04219
+   ...X/X..X/XXX./X...  1 boards, mean 0.03423
+   ..X./..XX/XXX./X...  1 boards, mean 0.05539
+   X.../X.XX/.X.X/X...  10 boards, mean 0.00102
+   .X../.XX./XX.X/X...  1 boards, mean 0.04529
+   XX../X.X./..XX/X...  1 boards, mean 0.05022
+   XX../.X../.XXX/X...  3 boards, mean 0.01214
+   ..X./..X./XXXX/X...  1 boards, mean 0.09537
+   .X../...X/XXXX/X...  4 boards, mean 0.00000
+   ..X./...X/XXXX/X...  1 boards, mean 0.00003
+   ..XX/.X.X/XX../.X..  1 boards, mean 0.05048

@@ -1,0 +1,1 @@
+plys 2 | 2000 games | score 417552 | 16384 93.15% | 32768 43.90% | 65536 0.00% | 0.0% of moves at another depth than the last | 3.52 s per game per core

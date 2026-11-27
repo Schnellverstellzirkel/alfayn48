@@ -1,0 +1,7 @@
+1000 games at 3-ply, seed 424242
+  network alone: 32768 in 55.30% | enters the table region 73.4% | from there 74.3%
+  table decides inside: 32768 in 58.50% | enters the table region 73.4% | from there 78.6%
+  search with table leaves: 32768 in 59.10% | enters the table region 73.4% | from there 79.4%
+  network alone -> table decides inside: lost 87, gained 119, sign test p = 0.0305
+  network alone -> search with table leaves: lost 72, gained 110, sign test p = 0.0059
+  table decides inside -> search with table leaves: lost 68, gained 74, sign test p = 0.6749

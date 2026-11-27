@@ -1,0 +1,3 @@
+2000 games at 1-ply: network alone 26.85% at 32768, with the table 33.40% (lost 73, gained 204, sign test p = 0.0000)
+games that enter the table: 40.9% (of them: 80.2% reach 32768 with the table; all games reaching 16384 alone: 85.8%)
+table moves per entering game: 219; table move differs from the 1-ply move: 31.3%; mean (table value - 1-ply network value): 48095

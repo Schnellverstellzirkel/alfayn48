@@ -1,0 +1,4 @@
+#!/bin/bash
+cd /home/amipo/workspace/Glass-of-water/g2048
+target/release/rails 1000 2400 --v 30 --ahead 6 --pcut 1e-2 --dumpboards /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/dump_v30_a6cut_min13.bin --dumpevery 10 --dumpmin 13 2>/dev/null | grep -E "boards written|reach 16384|reach 32768" | tr -s ' ' | tr '\n' ' ' > /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/dump6.out
+echo "- $(date +%H:%M): techniques: dump: boards of version 30 at six tiles with the cutoff (1,000 games, every 10th board holding an 8192 or more) in scratchpad/dump_v30_a6cut_min13.bin: $(cat /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/dump6.out | cut -c1-200)" >> JOURNAL.md

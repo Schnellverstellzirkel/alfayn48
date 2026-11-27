@@ -1,0 +1,1 @@
+for dp in 6 0; do echo "== dup $dp"; RAYON_NUM_THREADS=2 /mnt/steamlibrary/g2048math/tgt_lean/release/blkms 4 11 2032 2053 $dp /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/sq/arr_uni8q.bin 4 --lmax 1 --slack 64 --exact | grep "image reads\|exact check\|^store"; done

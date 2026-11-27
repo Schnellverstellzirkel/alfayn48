@@ -1,0 +1,3 @@
+#!/bin/bash
+cd /home/amipo/workspace/Glass-of-water/g2048; M=/mnt/steamlibrary/g2048math
+for K in "$@"; do PLAYER_BIN=/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/luck_fold2 /usr/bin/time -f "gpuflight $K: %e s wall, %U s user, %S s sys" bash runs/player.sh 256 31 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/gfplay_$K.out $M/pools/leaf_f94_16384.bin --luck2 weights/x19x.bin --plyempty 0:4,1:4 --gpuflight $K 2>&1 | grep -E "^luck \| /|^luck \| --gpuflight|^gpuflight" | sed 's/^luck | \/[^|]*| ply/luck | ply/' | cut -c1-260; done

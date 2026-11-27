@@ -1,0 +1,10 @@
+16 start boards, tile sum from 32276, mass threshold 1.2e-8, at most 2200000 states per layer, 4 rounds after round 0, exploration 0.03
+round   states in E   below 32768   added   | forward: won      dead      leaked (below 32768)   by the table | value inside E: proved, with boundary estimates   seconds
+    0     361386064      63989378   361386064 | 329.785663   36.141165   16.688131 (0.190829)   0.0000 | 0.806863   0.806863   222
+    1     397865086      68044961    36479022 | 365.860707   31.487356   2.532004 (0.099736)   0.9976 | 0.812098   0.812098   377
+    2     410878533      69775083    13013447 | 388.251437   31.348903   2.253576 (0.097233)   0.9980 | 0.813017   0.813017   530
+    3     417614594      70675079     6736061 | 392.497896   31.424180   2.248198 (0.097454)   0.9980 | 0.813349   0.813349   684
+    4     421477750      71206907     3863156 | 392.461143   31.536938   2.268827 (0.097705)   0.9980 | 0.813523   0.813523   840
+final table player, no exploration: won 0.771558   dead 0.173183   leaked 0.055254 (0.022069 below 32768)   by the table 0.9991   842 s
+1-ply network against the table on 128509435 visited states: same move 77.62% of states (81.73% by mass) | other move with regret up to 1e-4: 2.47% (7.85%), up to 1e-3: 2.48% (4.66%), up to 1e-2: 4.23% (4.69%), above: 13.21% (1.07%)
+wrote 355859405 moves to /mnt/steamlibrary/g2048math/tb/tmp_envit16s.pol

@@ -1,0 +1,140 @@
+Boards where a deeper search changed the move and the outcome (networks agent, 2026-11-17). Network f94 alone, games from the
+31744 arrival boards. Boards are turned so that the two upper rows read largest (corner first). Tiles are exponents (11 = 2048,
+14 = 16384), a dot is an empty cell. Moves are named on the turned board.
+
+List 1. Single boards of the network's 3-ply games (a sample of 24,000 boards with at most three empty cells) on which the 4-ply
+and the 5-ply search agree on another move than the 3-ply search, ordered by what the 3-ply move gives up in 5-ply values
+(score points; a lost game costs tens of thousands). 1877 such boards in the sample; the 30 largest:
+
+tile sum 32646: 14 13 12 11 / 10  9  8  6 /  2  4  5  1 /  1  1  2  3
+    3-ply plays right, 4-ply and 5-ply play left; the 3-ply move gives up 23242 points
+tile sum 32356: 14 13 12 11 / 10  9  2  1 /  .  4  5  5 /  1  .  2  3
+    3-ply plays up, 4-ply and 5-ply play left; the 3-ply move gives up 20780 points
+tile sum 32780: 14 13 12  1 /  7 10 11  9 /  6  5  5  8 /  1  2  1  1
+    3-ply plays right, 4-ply and 5-ply play left; the 3-ply move gives up 19818 points
+tile sum 32794: 14 13 12  1 /  1 10 11  . /  1 10  2  1 /  3  1  .  2
+    3-ply plays left, 4-ply and 5-ply play up; the 3-ply move gives up 12525 points
+tile sum 32630: 14 13 12  1 / 10  9  8 11 /  4  5  4  5 /  1  .  4  1
+    3-ply plays right, 4-ply and 5-ply play up; the 3-ply move gives up 10811 points
+tile sum 32670: 14 13 12  1 /  7 10 11  9 /  2  3  2  8 /  1  3  1  .
+    3-ply plays right, 4-ply and 5-ply play up; the 3-ply move gives up 9466 points
+tile sum 32798:  2  8 14  1 /  3  8 10 13 /  2  9 11 12 /  2  2  2  .
+    3-ply plays up, 4-ply and 5-ply play left; the 3-ply move gives up 8054 points
+tile sum 32586: 14 13 12 11 /  7 10  9  7 /  5  3  3  2 /  1  4  .  2
+    3-ply plays left, 4-ply and 5-ply play up; the 3-ply move gives up 7930 points
+tile sum 32762: 14 13 12 11 / 10  9  8  6 /  7  5  3  2 /  1  1  3  1
+    3-ply plays up, 4-ply and 5-ply play right; the 3-ply move gives up 7870 points
+tile sum 32792:  2  3 11  1 /  2 10 10 12 /  .  1 14 13 /  .  .  1  1
+    3-ply plays up, 4-ply and 5-ply play right; the 3-ply move gives up 7392 points
+tile sum 32540: 14 13 12  1 / 10  9  7  2 /  1  7  2 11 /  3  2  1  1
+    3-ply plays right, 4-ply and 5-ply play left; the 3-ply move gives up 6556 points
+tile sum 32606: 14 13 12 11 /  7 10  9  7 /  6  3  2  3 /  1  1  2  1
+    3-ply plays up, 4-ply and 5-ply play right; the 3-ply move gives up 6274 points
+tile sum 32800:  2 13 12  1 /  1 14 11 11 /  .  2  1  3 /  1  3  .  .
+    3-ply plays left, 4-ply and 5-ply play right; the 3-ply move gives up 6113 points
+tile sum 32720: 11 12 13  2 /  7  8  9 14 /  2  5  4 10 /  2  2  3  3
+    3-ply plays left, 4-ply and 5-ply play up; the 3-ply move gives up 6027 points
+tile sum 31854: 14 13 12 11 / 10  5  4  3 /  1  2  5  3 /  1  .  1  2
+    3-ply plays up, 4-ply and 5-ply play right; the 3-ply move gives up 6025 points
+tile sum 31812: 14 13 12 11 / 10  4  3  2 /  4  3  2  1 /  1  1  2  1
+    3-ply plays left, 4-ply and 5-ply play right; the 3-ply move gives up 5906 points
+tile sum 32796:  3  1 14  1 /  .  2 11 13 /  1  2 11 12 /  .  .  2  1
+    3-ply plays down, 4-ply and 5-ply play up; the 3-ply move gives up 5836 points
+tile sum 32016: 14 13 12 11 / 10  7  6  2 /  5  3  3  2 /  1  2  4  1
+    3-ply plays right, 4-ply and 5-ply play up; the 3-ply move gives up 5683 points
+tile sum 32416: 14 13 12  9 / 10 11  7  2 /  1  4  1  . /  2  1  .  1
+    3-ply plays left, 4-ply and 5-ply play up; the 3-ply move gives up 5504 points
+tile sum 32658: 14 13 12 11 / 10  9  8  6 /  1  6  3  1 /  .  .  2  1
+    3-ply plays left, 4-ply and 5-ply play up; the 3-ply move gives up 5187 points
+tile sum 32336: 14 13 12 11 / 10  9  5  3 /  1  2  4  2 /  3  2  .  1
+    3-ply plays up, 4-ply and 5-ply play left; the 3-ply move gives up 4982 points
+tile sum 32792:  3  2  1  . /  1 10  1  1 / 14 10 11  . /  1 13 12  1
+    3-ply plays left, 4-ply and 5-ply play up; the 3-ply move gives up 4976 points
+tile sum 32710:  2 10 14  1 /  2  3  9 13 /  4  5  8 12 /  1  7 11  1
+    3-ply plays up, 4-ply and 5-ply play down; the 3-ply move gives up 4706 points
+tile sum 31832: 14 13 12 11 / 10  5  4  3 /  3  2  1  3 /  1  1  2  1
+    3-ply plays up, 4-ply and 5-ply play right; the 3-ply move gives up 4596 points
+tile sum 32098: 14 13 12 11 / 10  8  5  2 /  5  3  2  2 /  1  1  3  1
+    3-ply plays right, 4-ply and 5-ply play up; the 3-ply move gives up 4429 points
+tile sum 31868: 14 13 12 11 / 10  6  4  3 /  2  2  3  1 /  2  3  1  2
+    3-ply plays left, 4-ply and 5-ply play right; the 3-ply move gives up 4421 points
+tile sum 31992: 14 13 12 11 / 10  7  6  3 /  2  3  4  3 /  1  1  2  2
+    3-ply plays right, 4-ply and 5-ply play up; the 3-ply move gives up 4385 points
+tile sum 32804: 14 13 12 11 /  1  2  1 11 /  1  2  4  1 /  2  .  .  .
+    3-ply plays right, 4-ply and 5-ply play up; the 3-ply move gives up 4365 points
+tile sum 32796: 14 13 12  1 /  1 10 11  1 /  1 10  2  1 /  3  2  1  .
+    3-ply plays right, 4-ply and 5-ply play up; the 3-ply move gives up 4275 points
+tile sum 32026: 14 13 12 11 / 10  7  6  5 /  4  3  4  2 /  3  2  .  1
+    3-ply plays left, 4-ply and 5-ply play right; the 3-ply move gives up 4092 points
+
+List 2. Game pairs, seed 3 (3,686 games): same start board and same new tiles until the board below, where the 3-ply search and
+the 4-ply search (used on boards with one or no empty cell) part. The 3-ply game was lost and the 4-ply game made the 32768.
+After the board the new tiles differ, so a pair is evidence and not proof. 311 such pairs (303 pairs go the other way);
+listed are the 8 in which the 3-ply game died within 40 moves of the board.
+
+game  901, move   1, tile sum 31746: 14 13 12 11 /  9  8  7  6 /  1  1  4  5 /  1  2  2  2
+    3-ply plays right, 4-ply plays up; the 3-ply game died 4 moves later at tile sum 31756
+game 1033, move   2, tile sum 31748: 14 13 12 11 /  9  8  7  6 /  2  1  4  5 /  1  1  3  1
+    3-ply plays up, 4-ply plays left; the 3-ply game died 4 moves later at tile sum 31756
+game 3034, move  22, tile sum 31796: 14 13 12 11 /  9  8  7  6 /  6  5  3  2 /  2  1  1  .
+    3-ply plays right, 4-ply plays left; the 3-ply game died 7 moves later at tile sum 31812
+game 1051, move   1, tile sum 31746: 14 13 12 11 /  9  8  7  6 /  3  5  4  2 /  1  1  .  1
+    3-ply plays right, 4-ply plays left; the 3-ply game died 9 moves later at tile sum 31768
+game 2958, move  21, tile sum 31790: 14 13 12 11 /  6  9  8  7 /  1  2  5  6 /  1  .  1  2
+    3-ply plays left, 4-ply plays right; the 3-ply game died 11 moves later at tile sum 31816
+game  752, move   0, tile sum 31744: 14 13 12 11 /  4  9  8  7 /  4  2  4  6 /  1  3  .  1
+    3-ply plays right, 4-ply plays up; the 3-ply game died 16 moves later at tile sum 31780
+game 1356, move   1, tile sum 31746: 14 13 12 11 /  9  8  7  6 /  5  4  3  1 /  1  2  .  1
+    3-ply plays right, 4-ply plays up; the 3-ply game died 28 moves later at tile sum 31812
+game 2436, move   0, tile sum 31744: 14 13 12 11 /  9  8  7  6 /  2  3  5  1 /  1  2  2  3
+    3-ply plays right, 4-ply plays left; the 3-ply game died 30 moves later at tile sum 31812
+
+What the two moves differ in, in the book's terms (networks agent, 2026-11-18; scratchpad feat.py and feat2.py).
+Data: the 1,877 boards of list 1's sample on which the 4-ply and the 5-ply search agree against the 3-ply move; 1,837 of them
+have both upper rows full. "The end" is the smallest tile of the two upper rows (the end of the chain). Shares of the 3-ply
+move, then of the deeper move. A difference under 3 points on all boards, or under 8 on the costly tenth, is noise.
+1. The top row is not the issue here: both moves keep it (97.7%, 97.9%), open a cell in it (1.3%, 1.4%), bring a twin under a
+   top tile (0.4%, 0.3%) or drop (0.9%, 1.2%) equally rarely. From 31744 the top row is the locked chain; the choice is below it.
+2. Both upper rows kept: 84.6% against 90.2%. The deeper search disturbs the second row less often.
+3. Merge into the end tile at once: 9.3% against 5.7%. The 3-ply search takes the merge at the end of the chain sooner.
+4. A twin of the end tile left next to it: 11.3% against 14.4%; left under it: 11.1% against 14.3%. A tile one size smaller left
+   under the end (a feeder): 24.8% against 27.5%. The deeper search prepares the end tile's next merge a little more often.
+5. Directions over all boards are level (toward the end 34%, 38%; away 31%, 32%; up 34%, 29%).
+6. On the costly tenth (181 boards, the 3-ply move gives up 1,244 points or more) the picture is sharp: the 3-ply move slides
+   the lower rows toward the end of the chain in 54%, the deeper move in 23%; the deeper move plays up in 42%, the 3-ply move
+   in 20%. The most frequent pair is "3-ply slides toward the end, deeper plays up" (32%), then "toward the end, deeper slides
+   away" (21%).
+7. On that tenth a feeder under the end is left by 14.9% of the 3-ply moves and 20.4% of the deeper moves; a larger tile stands
+   under the end after a quarter of both (these are boards already out of order: a second-row tile larger than the tile above
+   it stands on a third of them).
+8. Merges in the two lower rows per move: 0.84 against 0.80 (costly tenth 0.99 against 0.87). The 3-ply search merges more
+   below; the deeper search gives up a merge to keep the shape.
+9. Reading: on the hard boards the shallow search packs the lower rows sideways under the end of the chain and takes what
+   merges; the deeper search presses up first and keeps the second row. It is the order of the two moves of technique 28
+   (pack, then press) that the fourth move settles, not a new shape.
+10. Limits: the sample is the network's own play from 31744 (two upper rows nearly always full and distinct), the measure is
+    score points in 5-ply values, not wins, and no opening or corner loss occurs in it.
+
+Five examples of point 6 (the 3-ply move slides the lower rows toward the end of the chain, the 4-ply and 5-ply move is up),
+taken from the costly tenth, with the board after each move (before the new tile):
+
+tile sum 32630, end of the chain 1: 14 13 12  1 / 10  9  8 11 /  4  5  4  5 /  1  .  4  1
+    3-ply right gives  14 13 12  1 / 10  9  8 11 /  4  5  4  5 /  .  1  4  1
+    deeper up    gives  14 13 12  1 / 10  9  8 11 /  4  5  5  5 /  1  .  .  1
+    the 3-ply move gives up 10811 points
+tile sum 32670, end of the chain 1: 14 13 12  1 /  7 10 11  9 /  2  3  2  8 /  1  3  1  .
+    3-ply right gives  14 13 12  1 /  7 10 11  9 /  2  3  2  8 /  .  1  3  1
+    deeper up    gives  14 13 12  1 /  7 10 11  9 /  2  4  2  8 /  1  .  1  .
+    the 3-ply move gives up 9466 points
+tile sum 32586, end of the chain 7: 14 13 12 11 /  7 10  9  7 /  5  3  3  2 /  1  4  .  2
+    3-ply left  gives  14 13 12 11 /  7 10  9  7 /  5  4  2  . /  1  4  2  .
+    deeper up    gives  14 13 12 11 /  7 10  9  7 /  5  3  3  3 /  1  4  .  .
+    the 3-ply move gives up 7930 points
+tile sum 32016, end of the chain 2: 14 13 12 11 / 10  7  6  2 /  5  3  3  2 /  1  2  4  1
+    3-ply right gives  14 13 12 11 / 10  7  6  2 /  .  5  4  2 /  1  2  4  1
+    deeper up    gives  14 13 12 11 / 10  7  6  3 /  5  3  3  1 /  1  2  4  .
+    the 3-ply move gives up 5683 points
+tile sum 32098, end of the chain 2: 14 13 12 11 / 10  8  5  2 /  5  3  2  2 /  1  1  3  1
+    3-ply right gives  14 13 12 11 / 10  8  5  2 /  .  5  3  3 /  .  2  3  1
+    deeper up    gives  14 13 12 11 / 10  8  5  3 /  5  3  2  1 /  1  1  3  .
+    the 3-ply move gives up 4429 points

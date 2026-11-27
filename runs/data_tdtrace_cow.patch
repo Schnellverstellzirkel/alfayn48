@@ -1,0 +1,118 @@
+--- src/bin/tdtrace.rs	2026-11-21 23:04:05.178808215 +0100
++++ /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/env2/tree/src/bin/tdtrace.rs	2026-11-21 23:09:33.146675461 +0100
+@@ -37,7 +37,12 @@
+     let mut load_t: Vec<usize> = std::env::var("G2048_TDLOAD").ok().filter(|v| v != "all").map_or(vec![1, 4, 6, 7, 8, 9, 10, 11], |s| list(s));
+     load_t.extend(&train_t); load_t.retain(|&t| t < nt); load_t.sort(); load_t.dedup();
+     // --epochs 0 (a reading only): the whole network through W::load (the shared copy when there is one)
+-    let mut net = if epochs == 0 && std::env::var("G2048_TDLOAD").map_or(false, |v| v == "all") { load_t = (0..nt).collect(); Net::from_weights(W::load(path), arch) } else { Net::from_weights(W::from(g2048::net::load_f32_tables(path, tl, &load_t)), arch) };
++    // data agent, 2026-11-21: G2048_TDCOMPACT=1 keeps the trained slots in a compact array (src/repr_tdw.rs) over the shared
++    // mapping; G2048_TDCOW=1 trains the shared mapping (MAP_PRIVATE) in place, so only the pages that updates write become
++    // private. Both give the bytes of the dense run (one thread: same OUT md5).
++    let compact = std::env::var("G2048_TDCOMPACT").map_or(false, |v| v == "1");
++    let cow = std::env::var("G2048_TDCOW").map_or(false, |v| v == "1");
++    let mut net = if compact || cow { Net::from_weights(W::load_tables(path, tl, &load_t), arch) } else if epochs == 0 && std::env::var("G2048_TDLOAD").map_or(false, |v| v == "all") { load_t = (0..nt).collect(); Net::from_weights(W::load(path), arch) } else { Net::from_weights(W::from(g2048::net::load_f32_tables(path, tl, &load_t)), arch) };
+     let t = Tables::new();
+     println!("tdtrace | {path}: {nt} tables, loaded {load_t:?}, trained {train_t:?} | window {lo} to {hi} | eta {eta} | {epochs} epochs | {} traces", traces.len());
+     // records: (afterstate, next afterstate or 0, reward of the next move, held out)
+@@ -47,7 +52,7 @@
+         // a path "m:FILE" (or "m:b:FILE") is measured only: all its games are held out and none trains (--mcbias)
+         let (monly, f) = match f.strip_prefix("m:") { Some(x) => (true, x), None => (false, f.as_str()) };
+         let (bonly, f) = match f.strip_prefix("b:") { Some(x) => (true, x), None => (false, f) };
+-        let w: Vec<u64> = { let raw = std::fs::read(f).expect("trace"); raw.chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect() };
++        let w: Vec<u64> = g2048::repr_trace::read_any(f);   // raw words, or a coded copy (G2048RT1/RT2) word for word (data agent)
+         let w: Vec<u64> = if !bonly { w } else {
+             let mut o = Vec::with_capacity(2 * w.len()); let mut s = 0usize;
+             while s < w.len() {
+@@ -110,15 +115,19 @@
+     let missing = recs.iter().filter(|r| r.1 != 0 && !load_t.contains(&net.table_of(r.1))).count();
+     assert!(missing == 0, "{missing} targets read a table that is not loaded (G2048_TDLOAD)");
+     let (held, train): (Vec<usize>, Vec<usize>) = (0..recs.len()).partition(|&i| recs[i].3);
++    let wp = net.w.as_mut_ptr() as usize;
++    let cw = if compact { let c = g2048::repr_tdw::TdW::build(&net, &train_t, train.iter().map(|&i| recs[i].0));
++        println!("tdtrace | compact weights: {} slots updated, {:.0} MB | {:.0} s", c.len(), c.bytes() as f64 / 1e6, t0.elapsed().as_secs_f64()); Some(c) } else { None };
++    let vv = |x: u64| -> f32 { match &cw { Some(c) => c.v(x), None => net.v(x) } };
+     let h1: Vec<(u64, f32, u32)> = opt(&a, "--h1").map_or(Vec::new(), |f| std::fs::read(f).expect("h1").chunks_exact(16).map(|c| (u64::from_le_bytes(c[0..8].try_into().unwrap()), f32::from_le_bytes(c[8..12].try_into().unwrap()), u32::from_le_bytes(c[12..16].try_into().unwrap()))).collect());
+     let h2: Vec<(u64, usize, usize)> = opt(&a, "--h2").map_or(Vec::new(), |f| std::fs::read_to_string(f).expect("h2").lines().filter_map(|l| { let v: Vec<&str> = l.split_whitespace().collect(); if v.len() < 3 { None } else { Some((u64::from_str_radix(v[0], 16).unwrap(), v[1].parse().unwrap(), v[2].parse().unwrap())) } }).collect());
+     let tb = &t;
+     let report = |net: &Net, tag: &str| {
+-        let (se, e, v): (f64, f64, f64) = held.par_iter().map(|&i| { let (x, x1, r, _) = recs[i]; let y = if x1 == 0 { 0.0 } else { r as f32 + net.v(x1) }; let vx = net.v(x); let d = (y - vx) as f64; (d * d, d, vx as f64) }).reduce(|| (0.0, 0.0, 0.0), |p, q| (p.0 + q.0, p.1 + q.1, p.2 + q.2));
++        let (se, e, v): (f64, f64, f64) = held.par_iter().map(|&i| { let (x, x1, r, _) = recs[i]; let y = if x1 == 0 { 0.0 } else { r as f32 + vv(x1) }; let vx = vv(x); let d = (y - vx) as f64; (d * d, d, vx as f64) }).reduce(|| (0.0, 0.0, 0.0), |p, q| (p.0 + q.0, p.1 + q.1, p.2 + q.2));
+         let n = held.len().max(1) as f64;
+         println!("tdtrace | {tag}: held-out TD error rms {:.1}, mean {:+.1} (target minus value), mean value {:.1} | {:.0} s", (se / n).sqrt(), e / n, v / n, t0.elapsed().as_secs_f64());
+         for &k in &train_t {
+-            let (se, e, v, c): (f64, f64, f64, f64) = held.par_iter().filter(|&&i| net.table_of(recs[i].0) == k).map(|&i| { let (x, x1, r, _) = recs[i]; let y = if x1 == 0 { 0.0 } else { r as f32 + net.v(x1) }; let vx = net.v(x); let d = (y - vx) as f64; (d * d, d, vx as f64, 1.0) }).reduce(|| (0.0, 0.0, 0.0, 0.0), |p, q| (p.0 + q.0, p.1 + q.1, p.2 + q.2, p.3 + q.3));
++            let (se, e, v, c): (f64, f64, f64, f64) = held.par_iter().filter(|&&i| net.table_of(recs[i].0) == k).map(|&i| { let (x, x1, r, _) = recs[i]; let y = if x1 == 0 { 0.0 } else { r as f32 + vv(x1) }; let vx = vv(x); let d = (y - vx) as f64; (d * d, d, vx as f64, 1.0) }).reduce(|| (0.0, 0.0, 0.0, 0.0), |p, q| (p.0 + q.0, p.1 + q.1, p.2 + q.2, p.3 + q.3));
+             let c1 = c.max(1.0);
+             println!("tdtrace |   table {k:2}: {c:8} held-out records, rms {:.1}, mean {:+.1}, mean value {:.1}", (se / c1).sqrt(), e / c1, v / c1);
+         }
+@@ -126,7 +135,7 @@
+         // outcome of the game (lost, won: until the 32768, which stops the game) and by source (m: files apart)
+         if mcbias {
+             for src in [false, true] { for oc in [0u8, 1u8] { for &k in &train_t {
+-                let (sb, sq, c): (f64, f64, f64) = held.par_iter().filter(|&&i| mc[i].2 == src && mc[i].1 == oc && net.table_of(recs[i].0) == k).map(|&i| { let d = (net.v(recs[i].0) - mc[i].0) as f64; (d, d * d, 1.0) }).reduce(|| (0.0, 0.0, 0.0), |p, q| (p.0 + q.0, p.1 + q.1, p.2 + q.2));
++                let (sb, sq, c): (f64, f64, f64) = held.par_iter().filter(|&&i| mc[i].2 == src && mc[i].1 == oc && net.table_of(recs[i].0) == k).map(|&i| { let d = (vv(recs[i].0) - mc[i].0) as f64; (d, d * d, 1.0) }).reduce(|| (0.0, 0.0, 0.0), |p, q| (p.0 + q.0, p.1 + q.1, p.2 + q.2));
+                 if c >= 50.0 { let sd = ((sq / c - (sb / c).powi(2)).max(0.0) / c).sqrt();
+                     println!("tdtrace |   mcbias {} {} table {k:2}: {c:8} records, value minus the real points {:+9.1} +- {:7.1}", if src { "m-files " } else { "held-out" }, if oc == 0 { "lost" } else { "won " }, sb / c, sd); } } } }
+         }
+@@ -141,7 +150,7 @@
+                 if g.iter().any(|r| !load_t.contains(&net.table_of(r.0))) { unl += 1; continue; }
+                 let rw = |r: &(u64, f32, u32)| (r.2 & 0x7fff_ffff) as f32;
+                 let bl = (0..k).max_by(|&p, &q| (rw(&g[p]) + g[p].1).partial_cmp(&(rw(&g[q]) + g[q].1)).unwrap()).unwrap();
+-                let bn = (0..k).max_by(|&p, &q| (rw(&g[p]) + net.v(g[p].0)).partial_cmp(&(rw(&g[q]) + net.v(g[q].0))).unwrap()).unwrap();
++                let bn = (0..k).max_by(|&p, &q| (rw(&g[p]) + vv(g[p].0)).partial_cmp(&(rw(&g[q]) + vv(g[q].0))).unwrap()).unwrap();
+                 let lmax = g.iter().map(|r| r.1).fold(f32::MIN, f32::max);
+                 nb += 1; if bl == bn { agree += 1; } if g[bn].1 >= lmax - 1.0 { tieok += 1; } }
+             println!("tdtrace |   h1: the labels' move on {:.2}% of {nb} boards, a move of the best win rate on {:.2}% ({unl} boards read a table not loaded)", 100.0 * agree as f64 / nb.max(1) as f64, 100.0 * tieok as f64 / nb.max(1) as f64);
+@@ -151,12 +160,12 @@
+             let (mut pb, mut n) = (0usize, 0usize);
+             for &(b, ma, mb) in &h2 { let (xa, ra) = tb.mv(b, ma); let (xb, rb) = tb.mv(b, mb);
+                 if !load_t.contains(&net.table_of(xa)) || !load_t.contains(&net.table_of(xb)) { continue; }
+-                n += 1; if rb as f32 + net.v(xb) > ra as f32 + net.v(xa) { pb += 1; } }
++                n += 1; if rb as f32 + vv(xb) > ra as f32 + vv(xa) { pb += 1; } }
+             println!("tdtrace |   h2: 1-ply prefers move b on {:.2}% of {n} decisions", 100.0 * pb as f64 / n.max(1) as f64);
+             // G2048_H2DUMP=F: per decision the board, then move, reward and value of every legal move (for comparisons of nets)
+             if let Ok(fname) = std::env::var("G2048_H2DUMP") { if tag == "before" {
+                 let mut o = String::new();
+-                for &(b, ma, mb) in &h2 { o += &format!("{b:016x} {ma} {mb}"); for d in 0..4 { let (x, r) = tb.mv(b, d); if x != b { o += &format!(" {d}:{r}:{:.1}", net.v(x)); } } o += "\n"; }
++                for &(b, ma, mb) in &h2 { o += &format!("{b:016x} {ma} {mb}"); for d in 0..4 { let (x, r) = tb.mv(b, d); if x != b { o += &format!(" {d}:{r}:{:.1}", vv(x)); } } o += "\n"; }
+                 std::fs::write(&fname, o).expect("h2dump"); } }
+         }
+     };
+@@ -167,7 +176,7 @@
+         let m = nt.max(12);
+         let acc = recs.par_iter().fold(|| vec![(0f64, 0f64, 0u64); m * (m + 1)], |mut acc, &(x, x1, r, _)| {
+             let (t0, t1) = (net.table_of(x), if x1 == 0 { m } else { net.table_of(x1) });
+-            let y = if x1 == 0 { 0.0 } else { r as f32 + net.v(x1) }; let d = (y - net.v(x)) as f64;
++            let y = if x1 == 0 { 0.0 } else { r as f32 + vv(x1) }; let d = (y - vv(x)) as f64;
+             let e = &mut acc[t0 * (m + 1) + t1]; e.0 += d; e.1 += d * d; e.2 += 1; acc
+         }).reduce(|| vec![(0f64, 0f64, 0u64); m * (m + 1)], |mut p, q| { for i in 0..p.len() { p[i].0 += q[i].0; p[i].1 += q[i].1; p[i].2 += q[i].2; } p });
+         for t0 in 0..m { for t1 in 0..=m { let e = acc[t0 * (m + 1) + t1]; if e.2 >= 200 {
+@@ -175,7 +184,6 @@
+             println!("tdtrace | pair {t0:2} -> {}: {:10} transitions, mean TD error {:+9.1} +- {:7.1}, rms {:8.1}", if t1 == m { "dead".to_string() } else { format!("{t1:4}") }, e.2, e.0 / n, sd, (e.1 / n).sqrt()); } } }
+     }
+     let np = net.pats.len(); let sh = net.sh;
+-    let wp = net.w.as_mut_ptr() as usize;
+     let mut order = train.clone();
+     let mut rng = seed ^ 0x9E3779B97F4A7C15;
+     for ep in 1..=epochs {
+@@ -185,9 +193,10 @@
+             let w = wp as *mut f32;
+             for &i in ch {
+                 let (x, x1, r, _) = recs[i];
+-                let y = if x1 == 0 { 0.0 } else { r as f32 + nr.v(x1) };
++                let y = if x1 == 0 { 0.0 } else { r as f32 + vv(x1) };
++                let step = eta * (y - vv(x)) / (8 * np) as f32;
++                if let Some(c) = &cw { c.update(x, step); continue; }
+                 let base = nr.stage_base(x);
+-                let step = eta * (y - nr.v(x)) / (8 * np) as f32;
+                 for s in syms(x) { for p in 0..np { unsafe { *w.add(base + ((p << sh) | nr.index(s, p))) += step; } } }
+             }
+         });
+@@ -197,6 +206,7 @@
+     // filled the job's memory cap with dirty pages on 2026-11-21 19:22)
+     drop(recs);
+     if epochs == 0 { println!("tdtrace | 0 epochs: no file written | {:.0} s", t0.elapsed().as_secs_f64()); return; }
++    if let Some(c) = &cw { c.write_out(path, out); println!("tdtrace | wrote {out} (tables {train_t:?}: the updated slots rewritten, the rest copied) | {:.0} s", t0.elapsed().as_secs_f64()); return; }
+     use std::os::unix::fs::FileExt;
+     let src = std::fs::File::open(path).expect("net");
+     let f = std::fs::File::create(out).expect("out");

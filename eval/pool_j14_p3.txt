@@ -1,0 +1,1 @@
+luck | /mnt/steamlibrary/g2048math/nets/j14_ema_f180.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/combo_w64b_16384.bin | 1024 games | seed 7 | 16384 100.00% | 32768 57.13% +- 1.55 (plain count) | 1.75 s per game per core

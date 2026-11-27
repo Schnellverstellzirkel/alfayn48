@@ -1,0 +1,38 @@
+3 rows, G = 6, 4 blocks: 831409920 states. Best start layout X.../XX../X... with one spawn: optimum 0.999894
+M3a. exact value of the greedy policy of the noisy guide from that start: sigma 0.01 -> 0.970874 | sigma 0.03 -> 0.889924 | sigma 0.1 -> 0.593244
+M3b sigma 0.01 delta 0.02: player that splits equally among the kept moves wins 0.939510; states with mass above 0: 158320235 (19.0424%), 39 s
+M3b  sigma 0.01  delta 0.02  t   1e-5  states      494248  share   0.05945%  value inside 0.939342  loss 0.060552
+M3b  sigma 0.01  delta 0.02  t   3e-7  states     4993456  share   0.60060%  value inside 0.996838  loss 0.003056
+M3b  sigma 0.01  delta 0.02  t   1e-7  states     8393015  share   1.00949%  value inside 0.998835  loss 0.001059
+M3b  sigma 0.01  delta 0.02  t   3e-8  states    13600199  share   1.63580%  value inside 0.999656  loss 0.000237
+M3b  sigma 0.01  delta 0.02  t   1e-9  states    36490015  share   4.38893%  value inside 0.999876  loss 0.000018
+M3b sigma 0.01 delta 0.05: player that splits equally among the kept moves wins 0.834171; states with mass above 0: 188068537 (22.6204%), 81 s
+M3b  sigma 0.01  delta 0.05  t   1e-5  states      566658  share   0.06816%  value inside 0.827127  loss 0.172767
+M3b  sigma 0.01  delta 0.05  t   3e-7  states     7112325  share   0.85545%  value inside 0.988825  loss 0.011069
+M3b  sigma 0.01  delta 0.05  t   1e-7  states    12096999  share   1.45500%  value inside 0.993645  loss 0.006249
+M3b  sigma 0.01  delta 0.05  t   3e-8  states    19576756  share   2.35465%  value inside 0.996675  loss 0.003219
+M3b  sigma 0.01  delta 0.05  t   1e-9  states    50346402  share   6.05555%  value inside 0.999849  loss 0.000045
+M3b sigma 0.03 delta 0.02: player that splits equally among the kept moves wins 0.875891; states with mass above 0: 137909445 (16.5874%), 118 s
+M3b  sigma 0.03  delta 0.02  t   1e-5  states      510578  share   0.06141%  value inside 0.769664  loss 0.230230
+M3b  sigma 0.03  delta 0.02  t   3e-7  states     5421627  share   0.65210%  value inside 0.984998  loss 0.014896
+M3b  sigma 0.03  delta 0.02  t   1e-7  states     9111245  share   1.09588%  value inside 0.990631  loss 0.009263
+M3b  sigma 0.03  delta 0.02  t   3e-8  states    14680328  share   1.76571%  value inside 0.994345  loss 0.005549
+M3b  sigma 0.03  delta 0.02  t   1e-9  states    37937486  share   4.56303%  value inside 0.998319  loss 0.001575
+M3b sigma 0.03 delta 0.05: player that splits equally among the kept moves wins 0.809711; states with mass above 0: 177920276 (21.3998%), 158 s
+M3b  sigma 0.03  delta 0.05  t   1e-5  states      555484  share   0.06681%  value inside 0.833727  loss 0.166167
+M3b  sigma 0.03  delta 0.05  t   3e-7  states     6923482  share   0.83274%  value inside 0.990771  loss 0.009123
+M3b  sigma 0.03  delta 0.05  t   1e-7  states    11802059  share   1.41952%  value inside 0.994182  loss 0.005712
+M3b  sigma 0.03  delta 0.05  t   3e-8  states    19125637  share   2.30039%  value inside 0.997401  loss 0.002493
+M3b  sigma 0.03  delta 0.05  t   1e-9  states    49110938  share   5.90695%  value inside 0.999790  loss 0.000103
+M3b sigma 0.1 delta 0.02: player that splits equally among the kept moves wins 0.591268; states with mass above 0: 124851070 (15.0168%), 193 s
+M3b  sigma  0.1  delta 0.02  t   1e-5  states      517101  share   0.06220%  value inside 0.389346  loss 0.610548
+M3b  sigma  0.1  delta 0.02  t   3e-7  states     6015670  share   0.72355%  value inside 0.856774  loss 0.143120
+M3b  sigma  0.1  delta 0.02  t   1e-7  states    10080182  share   1.21242%  value inside 0.900857  loss 0.099037
+M3b  sigma  0.1  delta 0.02  t   3e-8  states    16036372  share   1.92882%  value inside 0.930064  loss 0.069830
+M3b  sigma  0.1  delta 0.02  t   1e-9  states    39142403  share   4.70795%  value inside 0.958484  loss 0.041409
+M3b sigma 0.1 delta 0.05: player that splits equally among the kept moves wins 0.572128; states with mass above 0: 148404350 (17.8497%), 230 s
+M3b  sigma  0.1  delta 0.05  t   1e-5  states      523498  share   0.06297%  value inside 0.459119  loss 0.540775
+M3b  sigma  0.1  delta 0.05  t   3e-7  states     6570602  share   0.79030%  value inside 0.912169  loss 0.087724
+M3b  sigma  0.1  delta 0.05  t   1e-7  states    11169326  share   1.34342%  value inside 0.947031  loss 0.052863
+M3b  sigma  0.1  delta 0.05  t   3e-8  states    17977417  share   2.16228%  value inside 0.966320  loss 0.033574
+M3b  sigma  0.1  delta 0.05  t   1e-9  states    44744027  share   5.38170%  value inside 0.984371  loss 0.015523

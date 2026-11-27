@@ -1,0 +1,8 @@
+#!/bin/bash
+# blk2c.sh (networks agent 2026-11-22, THEORY 9.57: after the arrival, own games beat forced or filtered ones, master games as good):
+# arm c = d8 + our own rung-4 games only (no forced or opened arms), tables 2 to 10, from 16384, 3 passes, same held-out files as blk2
+export G2048_SUMSPLIT=24576,28672,30720,31744,32256,32512,32768 G2048_TIGHT=3 G2048_TMAP=5,5,5,6,7,8,9,10,2,3,4,6,7,8,9,10 G2048_TDLOAD=1,2,3,4,5,6,7,8,9,10
+T=/mnt/steamlibrary/g2048math/traces
+OURS="$T/r4_s30001.bin $T/r4_s30002.bin m:$T/r4_s30003.bin m:/mnt/steamlibrary/g2048math/tech_open/off0.trace"
+F="$(ls /mnt/steamlibrary/g2048math/macroxue/run/mx_d8_*.bin)"
+/mnt/steamlibrary/g2048math/tgt_net/release/tdtrace /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin 8x6 /mnt/steamlibrary/g2048math/nets/blk2c_f94.bin --tables 2,3,4,5,6,7,8,9,10 --lo 16384 --hi 65536 --eta 0.01 --epochs 3 --mcbias $F $OURS | grep -v "afterstates outside"

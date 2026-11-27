@@ -1,0 +1,41 @@
+585 arrangements seen on 4135494 boards, 203 listed (seen at least 10 times), they hold 99.975% of the boards
+    1241750 boards  14 13 12 11 / 10  8  .  . /  .  .  .  . /  .  .  .  .
+    1200093 boards  14 13 12 11 / 10  9  .  . /  .  .  .  . /  .  .  .  .
+     404526 boards  14 13 12 11 /  9  8  .  . /  .  .  .  . /  .  .  .  .
+     321332 boards  14 12 11 10 /  9  8  .  . /  .  .  .  . /  .  .  .  .
+     317208 boards  10 12 13 14 /  9  8  .  . /  .  .  .  . /  .  .  .  .
+     313967 boards  14 13 11 10 /  9  8  .  . /  .  .  .  . /  .  .  .  .
+     108955 boards  10 11 12 13 /  9  8  .  . /  .  .  .  . /  .  .  .  .
+      34604 boards   9 12 13 14 /  . 11 10  . /  .  .  .  . /  .  .  .  .
+      32146 boards  14 13 12 11 /  . 10  9  . /  .  .  .  . /  .  .  .  .
+      20058 boards  14 13 12 11 /  . 10  8  . /  .  .  .  . /  .  .  .  .
+      16868 boards  11 12 13 14 / 10  8  .  . /  .  .  .  . /  .  .  .  .
+      16180 boards  11 12 13 14 / 10  9  .  . /  .  .  .  . /  .  .  .  .
+--home 6: 42 home arrangements, a win counts in 94 of the 203 arrangements
+G = 8, 6 chain tiles, 10 free cells, 203 arrangements, half-sum up to 160, 118018283159 states, largest layer 2.84 GB of values (16 bits)
+  half-sum 156, 5.6% of the states, 72 s
+  half-sum 152, 10.1% of the states, 133 s
+  half-sum 148, 14.5% of the states, 196 s
+  half-sum 144, 18.8% of the states, 258 s
+  half-sum 140, 23.3% of the states, 323 s
+  half-sum 136, 27.5% of the states, 386 s
+  half-sum 132, 31.8% of the states, 449 s
+  half-sum 128, 36.1% of the states, 514 s
+  half-sum 124, 40.6% of the states, 583 s
+  half-sum 120, 45.0% of the states, 651 s
+  half-sum 116, 49.2% of the states, 718 s
+  half-sum 112, 53.3% of the states, 784 s
+  half-sum 108, 57.3% of the states, 851 s
+  half-sum 104, 61.1% of the states, 912 s
+  half-sum 99, 65.5% of the states, 985 s
+  half-sum 94, 69.8% of the states, 1058 s
+  half-sum 89, 73.8% of the states, 1126 s
+  half-sum 84, 77.4% of the states, 1187 s
+  half-sum 78, 81.3% of the states, 1254 s
+  half-sum 71, 85.3% of the states, 1321 s
+  half-sum 64, 88.9% of the states, 1383 s
+  half-sum 56, 92.4% of the states, 1444 s
+  half-sum 45, 96.1% of the states, 1505 s
+  half-sum 22, 99.7% of the states, 1565 s
+solved in 1571 s, 7.51e7 states per second
+mask table: 39185770024 states with advice (33.20% of all), eps 0.0002

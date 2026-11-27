@@ -1,0 +1,4 @@
+frames in play: 55
+luck | --umask 1: 333647 moves with advice, 23393 changed
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/combo_w64b_16384.bin | 768 games | seed 7 | 16384 100.00% | 32768 75.00% +- 1.56 (plain count) | 1.67 s per game per core
+32768 75.85% +- 1.21 luck-adjusted | plain count 75.00% +- 1.56 | 768 games | variance ratio 1.7

@@ -1,0 +1,4 @@
+frames in play: 55
+luck | --umask 3: 912999 moves with advice, 35964 changed
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/first_23552.bin | 2028 games | seed 18 | 16384 100.00% | 32768 76.28% +- 0.94 (plain count) | 0.92 s per game per core
+32768 75.44% +- 0.72 luck-adjusted | plain count 76.28% +- 0.94 | 2028 games | variance ratio 1.7

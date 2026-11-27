@@ -1,0 +1,5 @@
+luck | --labmask lab8R: 365175 moves with advice, 35162 changed
+luck | --labmask lab7L1: 625 moves with advice, 83 changed
+luck | --blkmask or --labmask: 365800 moves with advice from the table, 35245 of them changed the move of the search
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/f94_3ply_31744.bin | 3686 games | seed 7 | 16384 100.00% | 32768 77.46% +- 0.69 (plain count) | 0.06 s per game per core
+lab8R_f94_31744_p3 | f94_3ply_31744.bin | ply 3 --labmask /mnt/steamlibrary/g2048math/blk/lab8R --labmask /mnt/steamlibrary/g2048math/blk/lab7L1 --trace /mnt/steamlibrary/g2048math/blk/trace_lab8R.bin | 32768 77.20% +- 0.29 luck-adjusted | plain count 77.46% +- 0.69 | 3686 games | variance ratio 5.5 | 32 s wall

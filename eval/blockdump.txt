@@ -1,0 +1,7 @@
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/f94_3ply_31744.bin | 3686 games | seed 7 | 16384 100.00% | 32768 0.00% +- 0.00 (plain count) | 
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/f94_3ply_31744.bin | 3686 games | seed 7 | 16384 100.00% | 32768 0.00% +- 0.00 (plain count) | 
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/f94_3ply_31744.bin | 3686 games | seed 7 | 16384 100.00% | 32768 0.00% +- 0.00 (plain count) | 
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/f94_3ply_31744.bin | 3686 games | seed 7 | 16384 100.00% | 32768 0.00% +- 0.00 (plain count) | 
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/f94_3ply_31744.bin | 3686 games | seed 7 | 16384 100.00% | 32768 0.00% +- 0.00 (plain count) | 
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/f94_3ply_31744.bin | 3686 games | seed 7 | 16384 100.00% | 32768 0.00% +- 0.00 (plain count) | 
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/f94_3ply_31744.bin | 3686 games | seed 7 | 16384 100.00% | 32768 0.00% +- 0.00 (plain count) | 

@@ -1,0 +1,50 @@
+811 arrangements seen on 5448953 boards of tile sum 32256 and more, 72 listed (seen at least 100 times), they hold 99.872% of the boards
+G = 9 from 0, 72 arrangements in 2 families, tile sums 32256 to 32832, 146386209984 states (16 bits)
+   family 14 13 12 11 10 9 (G 9) : 6 chain tiles, chain sum 32256, 64 arrangements, first 14 13 12 11 / 10  9  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 11 10 (G 9) : 5 chain tiles, chain sum 31744, 8 arrangements, first 14 13 12 11 / 10  .  .  . /  .  .  .  . /  .  .  .  .
+probe: 3565 of 3567 boards are in the table
+  tile sum 32822, 2.7% of the states, 62 s
+  tile sum 32810, 5.6% of the states, 130 s
+  tile sum 32798, 8.2% of the states, 193 s
+  tile sum 32786, 10.9% of the states, 260 s
+  tile sum 32774, 13.5% of the states, 321 s
+  tile sum 32762, 16.2% of the states, 387 s
+  tile sum 32752, 18.7% of the states, 450 s
+  tile sum 32742, 21.1% of the states, 513 s
+  tile sum 32732, 23.6% of the states, 576 s
+  tile sum 32722, 26.1% of the states, 641 s
+  tile sum 32712, 28.5% of the states, 702 s
+  tile sum 32700, 31.3% of the states, 775 s
+  tile sum 32690, 33.8% of the states, 840 s
+  tile sum 32680, 36.2% of the states, 904 s
+  tile sum 32668, 38.9% of the states, 975 s
+  tile sum 32656, 41.5% of the states, 1045 s
+  tile sum 32644, 44.0% of the states, 1115 s
+  tile sum 32634, 46.1% of the states, 1176 s
+  tile sum 32624, 48.4% of the states, 1241 s
+  tile sum 32614, 50.5% of the states, 1303 s
+  tile sum 32604, 52.5% of the states, 1363 s
+  tile sum 32592, 54.9% of the states, 1431 s
+  tile sum 32580, 57.0% of the states, 1493 s
+  tile sum 32568, 59.2% of the states, 1556 s
+  tile sum 32554, 61.5% of the states, 1624 s
+  tile sum 32538, 63.9% of the states, 1691 s
+  tile sum 32522, 66.1% of the states, 1751 s
+  tile sum 32506, 68.3% of the states, 1812 s
+  tile sum 32490, 70.5% of the states, 1873 s
+  tile sum 32472, 72.8% of the states, 1939 s
+  tile sum 32452, 75.1% of the states, 2004 s
+  tile sum 32432, 77.2% of the states, 2064 s
+  tile sum 32406, 79.4% of the states, 2126 s
+  tile sum 32374, 81.4% of the states, 2186 s
+  tile sum 32320, 83.9% of the states, 2255 s
+  tile sum 32312, 86.1% of the states, 2316 s
+  tile sum 32304, 88.2% of the states, 2376 s
+  tile sum 32296, 90.3% of the states, 2436 s
+  tile sum 32286, 92.7% of the states, 2506 s
+  tile sum 32278, 94.7% of the states, 2566 s
+  tile sum 32268, 97.1% of the states, 2638 s
+  tile sum 32258, 99.5% of the states, 2710 s
+solved in 2727 s, 5.37e7 states per second
+mask table: 52095427137 states with advice (35.59% of all), eps 0.0002
+probe: mean value 0.84607 over 3565 boards (all 3567 boards, the others at 0: 0.84560) | lowest 0.0640, tenth 0.8460, median 0.8526, highest 0.8563

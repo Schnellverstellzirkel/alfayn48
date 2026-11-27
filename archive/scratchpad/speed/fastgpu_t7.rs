@@ -1,0 +1,357 @@
+//! fastgpu: the GPU side of a move server for the 3-ply network search (speed agent, 2026-11-17, SPEED.md "GPU for the
+//! network search"). It is src/gpuleaf.rs with three changes:
+//!   - the kernel gets G2048_TMAP (gpuleaf passes only G2048_SUMSPLIT and G2048_TIGHT, so with a network that uses TMAP,
+//!     such as f94, it read other tables than src/net.rs);
+//!   - the weights go to the GPU straight from the network's buffer (no second copy of 5.9 GB in memory);
+//!   - one request may hold the chance nodes of thousands of games (the buffers grow as needed).
+//! `eval(1, nodes)` returns for each afterstate the value of its last chance layer, the same f32 as Search::flast
+//! (checked bit for bit by src/bin/gpucheck.rs). `eval(0, boards)` returns Net::v.
+use crate::{args, cuda::Cuda, net::Net};
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::Mutex;
+
+type Req = (usize, Vec<u64>, Sender<Vec<f32>>);
+pub struct GpuNodes { tx: Mutex<Sender<Req>> }
+struct Borrowed(*const f32, usize, u32);
+unsafe impl Send for Borrowed {}
+
+impl GpuNodes {
+    /// compile the kernels and load the weights of `net` on the GPU. Returns when the weights are there: the borrow of
+    /// `net` ends with this call.
+    pub fn start(net: &Net, net_name: &str) -> anyhow::Result<Self> { Self::start_folded(net, net_name, 63) }
+    /// `start` for a network whose weights were relabelled in memory (weight i at i ^ (i >> sh), SPEED.md "Ready to
+    /// merge" item 6): the GPU gets them back in file order, which is the order its kernels index. sh = 63: file order.
+    pub fn start_folded(net: &Net, net_name: &str, sh: u32) -> anyhow::Result<Self> {
+        let (tx, rx) = channel::<Req>();
+        let (ready_tx, ready_rx) = channel::<anyhow::Result<()>>();
+        let w = Borrowed(net.w.as_ptr(), net.w.len(), sh); let stages = net.stages;
+        let pats: Vec<String> = crate::net::patterns(net_name).iter().map(|s| s.to_string()).collect();
+        std::thread::spawn(move || { let w = w; if let Err(e) = serve(w, stages, pats, rx, &ready_tx) { let _ = ready_tx.send(Err(e)); } });
+        ready_rx.recv()??;
+        Ok(GpuNodes { tx: Mutex::new(tx) })
+    }
+    /// values of the boards, in order: kind 0 = V(a), kind 1 = the value of the chance node of depth 1 (Search::flast)
+    pub fn eval(&self, kind: usize, boards: Vec<u64>) -> Vec<f32> {
+        if boards.is_empty() { return vec![]; }
+        let (rtx, rrx) = channel();
+        self.tx.lock().unwrap().send((kind, boards, rtx)).unwrap();
+        rrx.recv().unwrap()
+    }
+}
+
+fn serve(w: Borrowed, stages: usize, pats: Vec<String>, rx: Receiver<Req>, ready: &Sender<anyhow::Result<()>>) -> anyhow::Result<()> {
+    let cu = Cuda::open()?;
+    let src = include_str!("../kernels/td.cu").replace("#include \"board.cuh\"", include_str!("../kernels/board.cuh")) + include_str!("../kernels/fastleaf.cu");
+    let ts = pats[0].len();
+    let cells: Vec<String> = pats.iter().flat_map(|p| p.chars().map(|c| c.to_digit(16).unwrap().to_string())).collect();
+    let mut opts = vec![format!("-DTS={ts}"), format!("-DNP={}", pats.len()), format!("-DPATS={{{}}}", cells.join(",")),
+                format!("-DSTAGES={stages}"), "-DLOADW=__ldg".into(),
+                // no fused multiply-add: the CPU computes sum + p * best with two roundings, and so must the kernel
+                // (with the compiler's default, 109 of 60,797 chance nodes differed from the CPU in the last bit)
+                "-fmad=false".into()];
+    // the choice of the table: the same three environment variables as src/net.rs and gpu_eval
+    if let Ok(v) = std::env::var("G2048_SUMSPLIT") { opts.push(format!("-DSUMSPLIT={v}")); }
+    if let Ok(v) = std::env::var("G2048_TIGHT") { opts.push(format!("-DTIGHT={v}")); }
+    if let Ok(v) = std::env::var("G2048_TMAP") { opts.push(format!("-DTMAP={v}")); }
+    let o: Vec<&str> = opts.iter().map(|s| s.as_str()).collect();
+    let ks = cu.compile(&src, &["leaf_values", "chance1_values", "ch_insert", "ch_value", "ch_combine"], &o)?;
+    let dw = cu.alloc(w.1 * 4)?;
+    let ws = unsafe { std::slice::from_raw_parts(w.0, w.1) };
+    if w.2 >= 63 { cu.upload(dw, ws)?; } else {
+        // relabelled in memory: one pattern block (2^24 weights) at a time back to file order
+        let n = 1usize << 24; let mut tmp = vec![0f32; n];
+        for (k, blk) in ws.chunks(n).enumerate() { for i in 0..blk.len() { tmp[i] = blk[i ^ (i >> w.2)]; } cu.upload(dw + (k * n * 4) as u64, &tmp[..blk.len()])?; } }
+    let mut cap = 1usize << 20;
+    let (mut db, mut dv) = (cu.alloc(cap * 8)?, cu.alloc(cap * 4)?);
+    let dedup = std::env::var("G2048_GPUDEDUP").map_or(true, |v| v != "0");
+    let (mut hcap, mut dk, mut dhv) = (0usize, 0u64, 0u64);
+    ready.send(Ok(())).unwrap();
+    while let Ok(first) = rx.recv() {
+        let mut reqs = vec![first];
+        while let Ok(r) = rx.try_recv() { reqs.push(r); }
+        for kind in 0..2 {
+            let mine: Vec<&Req> = reqs.iter().filter(|r| r.0 == kind).collect();
+            if mine.is_empty() { continue; }
+            let all: Vec<u64> = mine.iter().flat_map(|r| r.1.iter().copied()).collect();
+            let n = all.len();
+            if n > cap { cu.free(db); cu.free(dv); cap = n.next_power_of_two(); db = cu.alloc(cap * 8)?; dv = cu.alloc(cap * 4)?; }
+            cu.upload(db, &all)?;
+            let ni = n as i32;
+            if kind == 1 && dedup {
+                let size = (n * 64).next_power_of_two().max(1 << 16);
+                if size > hcap { if hcap > 0 { cu.free(dk); cu.free(dhv); } hcap = size; dk = cu.alloc(size * 8)?; dhv = cu.alloc(size * 4)?; }
+                cu.zero(dk, size * 8)?;
+                let (mask, su) = ((size - 1) as u32, size as u32);
+                cu.launch(&ks[2], ((n * 32 + 127) / 128) as u32, 128, 0, &mut args!(db, ni, dk, mask))?;
+                cu.launch(&ks[3], ((size + 127) / 128) as u32, 128, 0, &mut args!(dw, dk, dhv, su))?;
+                cu.launch(&ks[4], ((n + 127) / 128) as u32, 128, 0, &mut args!(dw, db, dv, ni, dk, dhv, mask))?;
+            } else {
+                cu.launch(&ks[kind], ((n + 127) / 128) as u32, 128, 0, &mut args!(dw, db, dv, ni))?;
+            }
+            let mut v = vec![0f32; n];
+            cu.download(dv, &mut v)?;
+            let mut off = 0;
+            for r in mine { let m = r.1.len(); let _ = r.2.send(v[off..off + m].to_vec()); off += m; }
+        }
+    }
+    Ok(())
+}
+
+/// The 3-ply search of a board, as the luck tools need it: for each legal move d its afterstate, its reward, its score
+/// (`Search::scores(b, 3)[d]`: reward + value with two chance layers), and for every new tile on the afterstate (in the
+/// order of the cells, the 2 before the 4) the state value of the board that tile gives (`Search::state_v(board, 3, 1)`,
+/// 0 for a dead board).
+pub struct Move3 { pub ok: [bool; 4], pub x: [u64; 4], pub r: [u32; 4], pub sc: [f32; 4], pub fb: [[f32; 32]; 4],
+    /// bit k of dead[d]: the board after the k-th new tile on the afterstate of move d has no legal move (its state value is None)
+    pub dead: [u32; 4] }
+impl Move3 {
+    /// the move `Search::choose_v(b, 3)` picks: the first best score in the order left, right, up, down
+    pub fn best(&self) -> Option<usize> { let mut b: Option<(f32, usize)> = None; for d in 0..4 { if self.ok[d] && b.map_or(true, |(v, _)| self.sc[d] > v) { b = Some((self.sc[d], d)); } } b.map(|x| x.1) }
+    /// the index of the new tile that turns the afterstate of move d into `next` (cells in order, the 2 before the 4)
+    fn slot(&self, d: usize, next: u64) -> usize { let x = self.x[d]; let diff = next ^ x; let i = (diff.trailing_zeros() / 4) as u64; let tile = (next >> (4 * i)) & 0xF;
+        let below = (0..i).filter(|&c| (x >> (4 * c)) & 0xF == 0).count(); 2 * below + tile as usize - 1 }
+    /// the state value of `next` = afterstate of move d plus one new tile
+    pub fn state_v(&self, d: usize, next: u64) -> f32 { self.fb[d][self.slot(d, next)] }
+    /// the move d whose afterstate plus one new tile (a 2 or a 4 on an empty cell) is `s`, if any
+    fn parent_of(&self, s: u64) -> Option<usize> { (0..4).find(|&d| { if !self.ok[d] { return false; } let x = self.x[d]; let diff = s ^ x; if diff == 0 || s & x != x { return false; }
+        let i = diff.trailing_zeros() / 4; (x >> (4 * i)) & 0xF == 0 && diff >> (4 * i) <= 2 }) }
+}
+/// `Move3` of every board of the list with one request to the GPU. The last chance layer (every afterstate two moves
+/// down, without repeats) is computed by the GPU; the two layers above it are computed here with the operations of
+/// Search::fbest and Search::fchance in their order (f32 reward + value, strictly greater in the order of the moves,
+/// f64 sum of 0.9 or 0.1 times the best, divided by the number of empty cells, cast to f32). Checked bit for bit
+/// against Search::scores by src/bin/gpucheck.rs. Not valid with G2048_LEAFMIN or a pruned search (cprob > 0).
+pub fn batch3(t: &crate::board::Tables, gpu: &GpuNodes, boards: &[u64]) -> Vec<Move3> { batch3_with(t, boards, |nodes| gpu.eval(1, nodes)) }
+/// `batch3` with the values of the chance nodes of depth 1 given by `eval` (one call, the nodes without repeats)
+pub fn batch3_with(t: &crate::board::Tables, boards: &[u64], eval: impl FnOnce(Vec<u64>) -> Vec<f32>) -> Vec<Move3> {
+    use crate::board::count_empty;
+    let mut index: std::collections::HashMap<u64, u32> = std::collections::HashMap::with_capacity(boards.len() * 64);
+    let mut list: Vec<u64> = Vec::new();
+    // per board: for each legal move and each new tile, the replies as (node, reward)
+    let mut item: Vec<(u32, u32, u8)> = Vec::new(); let mut start: Vec<usize> = Vec::with_capacity(boards.len() + 1);
+    let mut out: Vec<Move3> = Vec::with_capacity(boards.len());
+    for &s0 in boards { start.push(item.len());
+        let mut m = Move3 { ok: [false; 4], x: [0; 4], r: [0; 4], sc: [0.0; 4], fb: [[0.0; 32]; 4], dead: [0; 4] };
+        for d in 0..4 { let (x, r) = t.mv(s0, d); if x == s0 { continue; } m.ok[d] = true; m.x[d] = x; m.r[d] = r;
+            let sp = t.spawned(x);
+            for i in 0..16 { if (x >> (4 * i)) & 0xF != 0 { continue; } for tile in [1u64, 2] { let s = x | tile << (4 * i); let (x4, r4) = t.mv4(&sp, i, tile);
+                let k = (0..4).filter(|&q| x4[q] != s).count() as u8; if k == 0 { item.push((u32::MAX, 0, 0)); }
+                for q in 0..4 { if x4[q] != s { let n = *index.entry(x4[q]).or_insert_with(|| { list.push(x4[q]); list.len() as u32 - 1 }); item.push((n, r4[q], k)); } } } } }
+        out.push(m); }
+    let vals = if list.is_empty() { Vec::new() } else { eval(list) };
+    for (g, m) in out.iter_mut().enumerate() { let mut j = start[g];
+        for d in 0..4 { if !m.ok[d] { continue; } let ne = count_empty(m.x[d]) as usize; let mut sum = 0f64;
+            for k in 0..2 * ne { let it = item[j]; let mut best: Option<f32> = None;
+                if it.2 == 0 { j += 1; } else { for _ in 0..it.2 { let (n, r, _) = item[j]; let v = r as f32 + vals[n as usize]; if best.map_or(true, |bv| v > bv) { best = Some(v); } j += 1; } }
+                let fb = best.unwrap_or(0.0); m.fb[d][k] = fb; if best.is_none() { m.dead[d] |= 1 << k; }
+                sum += (if k & 1 == 0 { 0.9f64 } else { 0.1f64 }) * fb as f64; }
+            m.sc[d] = m.r[d] as f32 + (sum / ne as f64) as f32; } }
+    out
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Games in flight: the search of luck with its last chance layer on the GPU, without a change of luck's game loop.
+//
+// Each game runs on its own thread (the rayon pool is made large: `--gpuflight K` games at once). `GS` wraps the
+// `Search` of a game and answers the calls luck makes (scores, choose_v, choose, state_v, state_vp, after_v) with the
+// same f32 as `Search`: it first walks the tree of the call down to the chance nodes of depth 1, asks the `Flight` for
+// the ones it does not hold yet and sleeps; the `Flight` sends the requests of all sleeping games to the GPU in one
+// batch; then `GS` computes the upper layers on the CPU with the operations of Search::fbest and Search::fchance in
+// their order. Every other use of the search goes to the wrapped `Search` (GS derefs to it).
+// ---------------------------------------------------------------------------------------------------------------------
+use crate::board::{count_empty, Tables};
+use crate::search::Search;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::sync::Condvar;
+use std::time::{Duration, Instant};
+
+#[derive(Default, Clone, Copy)]
+pub struct Mul64;
+impl std::hash::BuildHasher for Mul64 { type Hasher = MulH; fn build_hasher(&self) -> MulH { MulH(0) } }
+pub struct MulH(u64);
+impl std::hash::Hasher for MulH {
+    fn finish(&self) -> u64 { self.0 }
+    fn write(&mut self, b: &[u8]) { for &x in b { self.0 = (self.0 ^ x as u64).wrapping_mul(0x100000001B3); } }
+    fn write_u64(&mut self, x: u64) { self.0 = ((self.0 ^ x).wrapping_mul(0x9E3779B97F4A7C15)).rotate_left(29); }
+    fn write_u32(&mut self, x: u32) { self.write_u64(x as u64); }
+}
+
+struct FState { active: usize, queue: Vec<(Vec<u64>, Sender<Vec<f32>>)>, first: Option<Instant>, stop: bool }
+/// the batcher of the games in flight: one GPU request for all the games that wait
+pub struct Flight { gpu: GpuNodes, st: Mutex<FState>, cv: Condvar, pub batches: std::sync::atomic::AtomicU64, pub nodes: std::sync::atomic::AtomicU64, frac: f64, wait: Duration, t0: Instant, gpu_ns: std::sync::atomic::AtomicU64 }
+/// A batch leaves when the share FLIGHT_FRAC of the live games waits, or when the first waiting game has waited
+/// FLIGHT_WAIT_US microseconds. With the share at 1 the games and the GPU take turns (every game waits while the GPU
+/// works); at one half, half of the games compute while the GPU serves the other half. G2048_FLIGHT_FRAC and
+/// G2048_FLIGHT_WAIT_US override the defaults (for tuning).
+const FLIGHT_FRAC: f64 = 0.5;
+const FLIGHT_WAIT_US: u64 = 1500;
+
+/// `--gpuflight K` on the command line: make the rayon pool K threads large (K games in flight). Call it first in main.
+pub fn flight_pool() {
+    let a: Vec<String> = std::env::args().collect();
+    if let Some(i) = a.iter().position(|x| x == "--gpuflight") { let k: usize = a[i + 1].parse().expect("--gpuflight K");
+        CORES.store(std::thread::available_parallelism().map_or(1, |n| n.get()), std::sync::atomic::Ordering::Relaxed);
+        rayon::ThreadPoolBuilder::new().num_threads(k).stack_size(4 << 20).build_global().expect("--gpuflight: the rayon pool exists already"); }
+}
+static CORES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// the CPUs this process may run on when the games are in flight (the pool is larger than that), else the pool size
+pub fn cores() -> usize { let c = CORES.load(std::sync::atomic::Ordering::Relaxed); if c > 0 { c } else { rayon::current_num_threads() } }
+
+impl Flight {
+    /// with `--gpuflight K` on the command line: the weights of `net` go to the GPU and the batcher starts. Else None.
+    pub fn from_args(net: &Net, net_name: &str) -> Option<&'static Flight> { Self::from_args_folded(net, net_name, 63) }
+    /// `from_args` for a network relabelled in memory with shift `sh` (see GpuNodes::start_folded)
+    pub fn from_args_folded(net: &Net, net_name: &str, sh: u32) -> Option<&'static Flight> {
+        if !std::env::args().any(|x| x == "--gpuflight") { return None; }
+        assert!(std::env::var("G2048_LEAFMIN").is_err(), "--gpuflight does not know G2048_LEAFMIN");
+        let gpu = GpuNodes::start_folded(net, net_name, sh).expect("--gpuflight: no GPU");
+        let envf = |k: &str, d: f64| std::env::var(k).ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(d);
+        let f: &'static Flight = Box::leak(Box::new(Flight { gpu, st: Mutex::new(FState { active: 0, queue: Vec::new(), first: None, stop: false }), cv: Condvar::new(), batches: Default::default(), nodes: Default::default(),
+            frac: envf("G2048_FLIGHT_FRAC", FLIGHT_FRAC), wait: Duration::from_micros(envf("G2048_FLIGHT_WAIT_US", FLIGHT_WAIT_US as f64) as u64), t0: Instant::now(), gpu_ns: Default::default() }));
+        std::thread::spawn(move || f.run());
+        Some(f)
+    }
+    fn run(&self) {
+        loop {
+            let mut st = self.st.lock().unwrap();
+            while st.queue.is_empty() && !st.stop { st = self.cv.wait(st).unwrap(); }
+            if st.stop { return; }
+            // wait until every live game waits, or until the first one has waited long enough
+            loop { if st.queue.len() as f64 >= (st.active as f64 * self.frac).max(1.0) { break; }
+                let left = self.wait.checked_sub(st.first.unwrap().elapsed()); let Some(left) = left else { break };
+                st = self.cv.wait_timeout(st, left).unwrap().0; }
+            let batch = std::mem::take(&mut st.queue); st.first = None; drop(st);
+            let all: Vec<u64> = batch.iter().flat_map(|r| r.0.iter().copied()).collect();
+            self.batches.fetch_add(1, std::sync::atomic::Ordering::Relaxed); self.nodes.fetch_add(all.len() as u64, std::sync::atomic::Ordering::Relaxed);
+            let tg = Instant::now(); let v = self.gpu.eval(1, all); self.gpu_ns.fetch_add(tg.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed); let mut off = 0;
+            for r in batch { let m = r.0.len(); let _ = r.1.send(v[off..off + m].to_vec()); off += m; }
+        }
+    }
+    fn request(&self, nodes: Vec<u64>, chan: &(Sender<Vec<f32>>, Receiver<Vec<f32>>)) -> Vec<f32> {
+        // the batcher is woken by the first request of a batch (it starts its clock) and by the one that completes the
+        // share, not by every request (256 wake-ups per batch cost more system time than the search itself)
+        let wake = { let mut st = self.st.lock().unwrap(); if st.first.is_none() { st.first = Some(Instant::now()); } st.queue.push((nodes, chan.0.clone()));
+            st.queue.len() == 1 || st.queue.len() as f64 >= (st.active as f64 * self.frac).max(1.0) };
+        if wake { self.cv.notify_one(); }
+        chan.1.recv().unwrap()
+    }
+    fn enter(&self) { self.st.lock().unwrap().active += 1; }
+    fn leave(&self) { self.st.lock().unwrap().active -= 1; self.cv.notify_all(); }
+    /// one line for the log: how the batches went
+    pub fn report(&self) -> String { let (b, n) = (self.batches.load(std::sync::atomic::Ordering::Relaxed), self.nodes.load(std::sync::atomic::Ordering::Relaxed));
+        format!("{} requests to the GPU, {:.0} chance nodes per request, {:.1} s since the GPU was ready, the GPU busy {:.1} s of them", b, n as f64 / b.max(1) as f64, self.t0.elapsed().as_secs_f64(), self.gpu_ns.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e9) }
+}
+
+/// The search of one game in flight. `GS::new(search, flight)`: with `flight` None, or a pruned search (cprob > 0), or a
+/// squeeze table, every call goes to `search` unchanged.
+pub struct GS<'a> { s: Search<'a>, fl: Option<&'a Flight>, map: RefCell<HashMap<u64, f32, Mul64>>, memo: RefCell<HashMap<(u64, u32), f32, Mul64>>,
+    seen: RefCell<HashSet<(u64, u32), Mul64>>, stack: RefCell<Vec<(u64, u32)>>, chan: (Sender<Vec<f32>>, Receiver<Vec<f32>>),
+    /// the 3-ply search of the last board asked (board, record): scores, choose_v and the state values of luck read it
+    m3: RefCell<Option<(u64, Move3)>> }
+impl<'a> std::ops::Deref for GS<'a> { type Target = Search<'a>; fn deref(&self) -> &Search<'a> { &self.s } }
+impl<'a> Drop for GS<'a> { fn drop(&mut self) { if let Some(f) = self.fl { f.leave(); } } }
+impl<'a> GS<'a> {
+    pub fn new(s: Search<'a>, fl: Option<&'a Flight>) -> Self {
+        let fl = if s.cprob == 0.0 && s.sq.is_none() { fl } else { None };
+        if let Some(f) = fl { f.enter(); }
+        GS { s, fl, map: RefCell::new(HashMap::with_capacity_and_hasher(1 << 12, Mul64)), memo: RefCell::new(HashMap::default()),
+             seen: RefCell::new(HashSet::with_capacity_and_hasher(1 << 10, Mul64)), stack: RefCell::new(Vec::with_capacity(256)), chan: channel(), m3: RefCell::new(None) }
+    }
+    #[inline(always)] fn t(&self) -> &Tables { self.s.t }
+    /// make sure the values of the chance nodes of depth 1 under the given chance nodes (afterstate, depth >= 1) are held
+    fn ensure(&self, roots: &[(u64, u32)]) {
+        let fl = self.fl.unwrap();
+        // a long run of moves chosen by tables never passes new_root: keep the tables bounded here too (every public call
+        // asks for what it needs through this function before it reads, so a clear at its start loses nothing)
+        { let mut m = self.map.borrow_mut(); if m.len() > 100_000 { m.clear(); self.memo.borrow_mut().clear(); } }
+        // the usual case after the search of the board: every node asked is already held
+        { let map = self.map.borrow(); let memo = self.memo.borrow();
+          if roots.iter().all(|&(a, depth)| if depth == 1 { map.contains_key(&a) } else { memo.contains_key(&(a, depth)) }) { return; } }
+        let mut pending: Vec<u64> = Vec::new(); let mut seen = self.seen.borrow_mut(); seen.clear();
+        { let map = self.map.borrow(); let memo = self.memo.borrow(); let t = self.t();
+          let mut stack = self.stack.borrow_mut(); stack.clear(); stack.extend_from_slice(roots);
+          while let Some((a, depth)) = stack.pop() {
+              if !seen.insert((a, depth)) { continue; }
+              if depth == 1 { if !map.contains_key(&a) { pending.push(a); } continue; }
+              if memo.contains_key(&(a, depth)) { continue; }
+              let sp = t.spawned(a);
+              for i in 0..16 { if (a >> (4 * i)) & 0xF != 0 { continue; } for tile in [1u64, 2] { let s = a | tile << (4 * i); let (x4, _) = t.mv4(&sp, i, tile);
+                  for q in 0..4 { if x4[q] != s { stack.push((x4[q], depth - 1)); } } } } } }
+        if pending.is_empty() { return; }
+        drop(seen);
+        let vals = fl.request(pending.clone(), &self.chan);
+        let mut map = self.map.borrow_mut(); for (a, v) in pending.into_iter().zip(vals) { map.insert(a, v); }
+    }
+    /// Search::fchance for depth >= 1 (the nodes must be held: `ensure` first)
+    fn fchance(&self, a: u64, depth: u32) -> f32 {
+        if depth == 1 { return *self.map.borrow().get(&a).expect("GS: a chance node was not asked for"); }
+        if let Some(&v) = self.memo.borrow().get(&(a, depth)) { return v; }
+        let ne = count_empty(a);
+        let v = if ne == 0 { self.s.net.v(a) } else { let mut sum = 0.0f64;
+            for i in 0..16 { if (a >> (4 * i)) & 0xF != 0 { continue; }
+                for (tile, p) in [(1u64, 0.9f64), (2u64, 0.1f64)] { let s = a | (tile << (4 * i));
+                    sum += p * self.fbest(s, depth - 1).map_or(0.0, |(v, _)| v) as f64; } }
+            (sum / ne as f64) as f32 };
+        self.memo.borrow_mut().insert((a, depth), v); v
+    }
+    /// Search::fbest for depth >= 1
+    fn fbest(&self, s: u64, depth: u32) -> Option<(f32, usize)> {
+        let mut best: Option<(f32, usize)> = None;
+        for d in 0..4 { let (x, r) = self.t().mv(s, d); if x == s { continue; }
+            let v = r as f32 + self.fchance(x, depth);
+            if best.map_or(true, |(bv, _)| v > bv) { best = Some((v, d)); } }
+        best
+    }
+    fn afters(&self, s: u64, depth: u32) -> Vec<(u64, u32)> { let mut v = Vec::with_capacity(4); for d in 0..4 { let x = self.t().mv(s, d).0; if x != s { v.push((x, depth)); } } v }
+    /// a new board to move: the values held for earlier boards are not needed again (their tile sums are lower), so
+    /// the tables of the game stay small and in the cache of its core
+    fn new_root(&self) { let mut m = self.map.borrow_mut(); if m.len() > 2048 { m.clear(); self.memo.borrow_mut().clear(); } }
+    /// the 3-ply record of board b, computed with one request to the batcher unless it is the record held
+    fn root3(&self, b: u64) { if let Some((rb, _)) = &*self.m3.borrow() { if *rb == b { return; } }
+        let fl = self.fl.unwrap(); let m = batch3_with(self.t(), &[b], |nodes| fl.request(nodes, &self.chan)).pop().unwrap();
+        *self.m3.borrow_mut() = Some((b, m)); }
+    pub fn scores(&self, b: u64, ply: u32) -> [Option<f32>; 4] {
+        if self.fl.is_none() || ply < 2 { return self.s.scores(b, ply); }
+        if ply == 3 { self.root3(b); let g = self.m3.borrow(); let m = &g.as_ref().unwrap().1; let mut o = [None; 4]; for d in 0..4 { if m.ok[d] { o[d] = Some(m.sc[d]); } } return o; }
+        self.new_root();
+        self.ensure(&self.afters(b, ply - 1));
+        let mut o = [None; 4];
+        for d in 0..4 { let (x, r) = self.t().mv(b, d); if x != b { o[d] = Some(r as f32 + self.fchance(x, ply - 1)); } }
+        o
+    }
+    pub fn choose_v(&self, b: u64, ply: u32) -> Option<(u64, u32, usize, f32)> {
+        if self.fl.is_none() || ply < 2 { return self.s.choose_v(b, ply); }
+        if ply == 3 { self.root3(b); let g = self.m3.borrow(); let m = &g.as_ref().unwrap().1; return m.best().map(|d| (m.x[d], m.r[d], d, m.sc[d])); }
+        self.new_root();
+        self.ensure(&self.afters(b, ply - 1));
+        self.fbest(b, ply - 1).map(|(v, d)| { let (x, r) = self.t().mv(b, d); (x, r, d, v) })
+    }
+    pub fn choose(&self, b: u64, ply: u32) -> Option<(u64, u32, usize)> {
+        if self.fl.is_none() || ply < 2 { return self.s.choose(b, ply); }
+        self.choose_v(b, ply).map(|(x, r, d, _)| (x, r, d))
+    }
+    pub fn state_v(&self, s: u64, ply: u32, depth: u32) -> Option<f32> {
+        if self.fl.is_none() || depth == 0 { return self.s.state_v(s, ply, depth); }
+        // a board that is one new tile after a move of the board just searched at 3 plies: its value is in the record
+        if depth == 1 { if let Some((_, m)) = &*self.m3.borrow() { if let Some(d) = m.parent_of(s) { let k = m.slot(d, s); return if m.dead[d] >> k & 1 != 0 { None } else { Some(m.fb[d][k]) }; } } }
+        self.ensure(&self.afters(s, depth));
+        self.fbest(s, depth).map(|(v, _)| v)
+    }
+    pub fn state_vp(&self, s: u64, ply: u32, depth: u32, prob: f32) -> Option<f32> {
+        if self.fl.is_none() || depth == 0 { return self.s.state_vp(s, ply, depth, prob); }
+        self.state_v(s, ply, depth)
+    }
+    pub fn after_v(&self, a: u64, ply: u32, depth: u32) -> f32 {
+        if self.fl.is_none() { return self.s.after_v(a, ply, depth); }
+        assert!(depth >= 1); self.ensure(&[(a, depth)]); self.fchance(a, depth)
+    }
+    /// a hint before luck values every new tile on the afterstate `x` with `state_vp(x + tile, ply, depth, ..)`: one
+    /// request for all of them in place of one per tile (needed when a table chose the move and no search ran on the board)
+    pub fn prepare_after(&self, x: u64, depth: u32) {
+        if self.fl.is_none() || depth == 0 { return; }
+        let mut roots = Vec::new();
+        for i in 0..16 { if (x >> (4 * i)) & 0xF != 0 { continue; } for tile in [1u64, 2] { roots.extend(self.afters(x | tile << (4 * i), depth)); } }
+        self.ensure(&roots);
+    }
+}

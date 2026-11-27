@@ -1,0 +1,2 @@
+B=/mnt/steamlibrary/g2048math/tgt_lean/release/blkud; S=/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/sq/shp
+/usr/bin/time -v $B 8 $S/pool_shapes.bin --smin 32512 --scap 32912 --target 15 --dup 10 --u16 --min 1 --ring 400 2 --outv 0 --probe $S/pool_shapes.bin $S/probe_ring0.txt 2>&1 | grep -v "^   family\|tile sum [0-9]*, " | grep -i "probe\|states\|ring\|Maximum resident\|Elapsed\|error\|panic"

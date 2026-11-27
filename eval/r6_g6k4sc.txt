@@ -1,0 +1,28 @@
+== /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/r6_scale/out_b34_g6k4_sc.txt
+3 rows, G = 6, 4 blocks: 831409920 states. Best start layout X.../XX../X... with one spawn: optimum 0.999894
+M3a. exact value of the greedy policy of the noisy guide from that start: sigma 0.01 -> 0.970874 | sigma 0.03 -> 0.889924 | sigma 0.1 -> 0.593244
+SC reach: 284125003 states reachable from the start (34.1739% of all 831409920), 94 layers with a reachable state, win 0.000027 dead 0.999973, 199 s
+SC optimal policy: win 0.999894 + dead 0.000106 = 1.000000000; states with a visit probability above 0: 83600526 (10.0553%), 324 s
+SC layers 94 | neff sum 14126 max 600 mean 150.3 | n99 sum 167889 max 5941 mean 1786.1 | n999 sum 715912 max 22359 mean 7616.1 | sum of mass x neff 9360
+SCA t  1.00e-2 states         679 share   0.000082% value 0.000346 loss 0.999548, 334 s
+SCA t  3.16e-3 states        2235 share   0.000269% value 0.029249 loss 0.970645, 334 s
+SCA t  1.00e-3 states        5624 share   0.000676% value 0.202623 loss 0.797271, 334 s
+SCA t  3.16e-4 states       12434 share   0.001496% value 0.479794 loss 0.520100, 344 s
+SCA t  1.00e-4 states       25026 share   0.003010% value 0.730717 loss 0.269177, 344 s
+SCA t  3.16e-5 states       45886 share   0.005519% value 0.873797 loss 0.126097, 344 s
+SCA t  1.00e-5 states       79705 share   0.009587% value 0.943492 loss 0.056402, 355 s
+SCA t  3.16e-6 states      130974 share   0.015753% value 0.973733 loss 0.026161, 355 s
+SCA t  1.00e-6 states      206578 share   0.024847% value 0.987772 loss 0.012122, 355 s
+SCA t  3.16e-7 states      315119 share   0.037902% value 0.994074 loss 0.005820, 367 s
+SCA t  1.00e-7 states      477453 share   0.057427% value 0.997176 loss 0.002718, 367 s
+SCA t  3.16e-8 states      718862 share   0.086463% value 0.998589 loss 0.001305, 367 s
+SCA t  1.00e-8 states     1095761 share   0.131796% value 0.999287 loss 0.000607, 384 s
+SCA t  3.16e-9 states     1681140 share   0.202204% value 0.999607 loss 0.000287, 384 s
+SCA t  1.00e-9 states     2590697 share   0.311603% value 0.999757 loss 0.000137, 384 s
+SCA t 3.16e-10 states     3950899 share   0.475205% value 0.999829 loss 0.000065, 412 s
+SCA t 1.00e-10 states     5909633 share   0.710797% value 0.999864 loss 0.000030, 412 s
+SCA t 3.16e-11 states     8577135 share   1.031637% value 0.999881 loss 0.000013, 412 s
+SCA t 1.00e-11 states    12016841 share   1.445357% value 0.999888 loss 0.000006, 468 s
+SCA t 3.16e-12 states    16216114 share   1.950435% value 0.999892 loss 0.000002, 468 s
+SCA t 1.00e-12 states    21065971 share   2.533765% value 0.999893 loss 0.000001, 468 s
+sc wall 469.19 s rss 2574076 kB

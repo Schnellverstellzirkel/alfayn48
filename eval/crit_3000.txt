@@ -1,0 +1,94 @@
+game 1 move 1950: 1-ply move 0, 2-ply move 3, gap 10234, adv 7621
+  board                      after the 1-ply move       after the 2-ply move      
+   16384   128     4     2    16384   128     4     2    16384     .     .     .
+    4096    32     4    16     4096    32     4    16     4096   128     .     2
+      32     4     .     2       32     4     2     .       32    32     .    16
+       4     .     .     .        4     .     .     .        4     4     8     2
+  move 0: reward     0, V    195465, B1    195505, B1 - V       40
+  move 1: reward     0, V    194177, B1    193480, B1 - V     -698
+  move 2: reward     8, V    184639, B1    198482, B1 - V    13843
+  move 3: reward     8, V    185224, B1    203118, B1 - V    17894
+game 4 move 1890: 1-ply move 1, 2-ply move 0, gap 26470, adv 3700
+  board                      after the 1-ply move       after the 2-ply move      
+       2     4  4096 16384        2     4  4096 16384        2     4  4096 16384
+       .     2    64     4        .     2    64     4        2    64     4     .
+       .    32     2     8        .    32     2     8       32     2     8     .
+       .     2     .     4        .     .     2     4        2     4     .     .
+  move 0: reward     0, V    164838, B1    198852, B1 - V    34014
+  move 1: reward     0, V    191308, B1    195152, B1 - V     3844
+  move 3: reward     0, V     64523, B1    169042, B1 - V   104519
+game 7 move 1900: 1-ply move 3, 2-ply move 0, gap 805, adv 7254
+  board                      after the 1-ply move       after the 2-ply move      
+       2     4     4     2        .     .     4     2        2     8     2     .
+       .     4     2    16        .     8     2    16        4     2    16     .
+       4    16  2048    32        2    16  2048    32        4    16  2048    32
+       .     8 16384  2048        4     8 16384  2048        8 16384  2048     .
+  move 0: reward     8, V    194742, B1    201462, B1 - V     6721
+  move 1: reward     8, V    192618, B1    191477, B1 - V    -1140
+  move 2: reward     8, V    182394, B1    190542, B1 - V     8147
+  move 3: reward     8, V    195547, B1    194209, B1 - V    -1338
+game 8 move 5115: 1-ply move 2, 2-ply move 3, gap 4913, adv 3298
+  board                      after the 1-ply move       after the 2-ply move      
+     512    16     .     .      512    16     8     4      512    16     .     .
+    2048    64     8     2     2048    64    64     2     2048    64     8     .
+    8192   128    64     2     8192   128     4     .     8192   128    64     2
+   16384   256     4     2    16384   256     .     .    16384   256     4     4
+  move 1: reward     0, V     -3191, B1     95244, B1 - V    98436
+  move 2: reward     4, V    148187, B1    142933, B1 - V    -5254
+  move 3: reward     4, V    143274, B1    146231, B1 - V     2956
+game 9 move 5555: 1-ply move 0, 2-ply move 2, gap 1943, adv 3819
+  board                      after the 1-ply move       after the 2-ply move      
+   16384   512     4     4    16384   512     8     .    16384   512     4     4
+    8192   256     8     2     8192   256     8     2     8192   256     8     4
+    2048   128    32     2     2048   128    32     2     2048   128    32     .
+    1024    64     8     .     1024    64     8     .     1024    64     8     .
+  move 0: reward     8, V    132821, B1    126162, B1 - V    -6659
+  move 1: reward     8, V     74772, B1     99690, B1 - V    24918
+  move 2: reward     4, V    130882, B1    129985, B1 - V     -897
+  move 3: reward     4, V    129809, B1    128995, B1 - V     -814
+game 11 move 6815: 1-ply move 0, 2-ply move 1, gap 1070, adv 5883
+  board                      after the 1-ply move       after the 2-ply move      
+       .     4     4     2        8     2     .     .        .     .     8     2
+       2    16     8     4        2    16     8     4        2    16     8     4
+       8   512   128    16        8   512   128    16        8   512   128    16
+   16384  8192  4096  2048    16384  8192  4096  2048    16384  8192  4096  2048
+  move 0: reward     8, V     77785, B1     75663, B1 - V    -2122
+  move 1: reward     8, V     76716, B1     81546, B1 - V     4830
+  move 2: reward     0, V     12504, B1     -5204, B1 - V   -17708
+game 12 move 5535: 1-ply move 3, 2-ply move 1, gap 1262, adv 4554
+  board                      after the 1-ply move       after the 2-ply move      
+       2   512 16384     2        .   512 16384     2        2   512 16384     2
+       2     8   256  8192        4     8   256  8192        2     8   256  8192
+      16    16   128  2048       16    16   128  2048        .    32   128  2048
+       2    32    64  1024        2    32    64  1024        2    32    64  1024
+  move 0: reward    32, V    -28539, B1       508, B1 - V    29048
+  move 1: reward    32, V    103748, B1    109832, B1 - V     6085
+  move 2: reward     4, V     87285, B1     94892, B1 - V     7607
+  move 3: reward     4, V    105037, B1    105306, B1 - V      269
+game 13 move 3020: 1-ply move 0, 2-ply move 2, gap 1944, adv 3569
+  board                      after the 1-ply move       after the 2-ply move      
+     256     4     .     .      256     4     .     .      256     4    32     2
+    2048    32     .     2     2048    32     2     .     2048    32     8     4
+    4096   256    32     4     4096   256    32     4     4096   256     .     8
+   16384    16     8     8    16384    16    16     .    16384    16     .     .
+  move 0: reward    16, V    166934, B1    162213, B1 - V    -4721
+  move 1: reward    16, V    -24541, B1     88308, B1 - V   112850
+  move 2: reward     0, V    165006, B1    165799, B1 - V      793
+game 14 move 880: 1-ply move 2, 2-ply move 1, gap 1436, adv 5414
+  board                      after the 1-ply move       after the 2-ply move      
+       .     .   128   256        2     2   128   256        .     .   128   256
+       2     2    32   512        8     8    32   512        .     4    32   512
+       8     8    16 16384        4     4    16 16384        .    16    16 16384
+       4     4     2  1024        .     .     2  1024        .     8     2  1024
+  move 0: reward    28, V     27193, B1    160865, B1 - V   133672
+  move 1: reward    28, V    217970, B1    221611, B1 - V     3641
+  move 2: reward     0, V    219434, B1    216225, B1 - V    -3209
+game 15 move 7395: 1-ply move 2, 2-ply move 1, gap 475, adv 8397
+  board                      after the 1-ply move       after the 2-ply move      
+       .    64   128  2048        2    64   128  2048        .    64   128  2048
+       2    16   256  4096        8    16   256  4096        2    16   256  4096
+       8     4   512  8192        2     4   512  8192        8     4   512  8192
+       2     2  1024 16384        .     2  1024 16384        .     4  1024 16384
+  move 0: reward     4, V    -59671, B1     63236, B1 - V   122908
+  move 1: reward     4, V    220487, B1    219831, B1 - V     -655
+  move 2: reward     0, V    220966, B1    211438, B1 - V    -9528

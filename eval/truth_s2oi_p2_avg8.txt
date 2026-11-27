@@ -1,0 +1,22 @@
+truth s2oi_p2_avg8.bin | 2000 pool games | adv > 300 | 4 continued games per move | one board in 10 | 37132 boards | 8446 s
+scores of a move = reward + value. V = network, B1 = one-move backup, G = continued 1-ply games. a1 = 1-ply move, a2 = 2-ply move.
+adv 300 to 1000: 27688 boards | gap 2856 adv 514
+  a1: V 179137 | B1 178937 | G 177544 +- 468 | G - V -1592 +- 402 | G - B1 -1393 +- 401 | reaches 32768 42.30% | empty cells 3.35
+  a2: V 176281 | B1 179452 | G 177502 +- 468 | G - V 1221 +- 406 | G - B1 -1949 +- 402 | reaches 32768 42.36% | empty cells 3.27
+  G(a2) - G(a1) -42 +- 565 | reaches 32768: a2 - a1 0.06% +- 0.21
+adv 1000 to 3000: 7225 boards | gap 6934 adv 1614
+  a1: V 170167 | B1 169539 | G 168633 +- 1002 | G - V -1535 +- 782 | G - B1 -906 +- 782 | reaches 32768 40.57% | empty cells 3.12
+  a2: V 163233 | B1 171152 | G 169281 +- 1000 | G - V 6047 +- 805 | G - B1 -1872 +- 781 | reaches 32768 40.57% | empty cells 3.00
+  G(a2) - G(a1) 648 +- 1070 | reaches 32768: a2 - a1 0.01% +- 0.38
+adv 3000 to 10000: 1866 boards | gap 12457 adv 4995
+  a1: V 146905 | B1 145048 | G 144562 +- 2246 | G - V -2342 +- 1500 | G - B1 -486 +- 1495 | reaches 32768 34.73% | empty cells 2.70
+  a2: V 134448 | B1 150042 | G 146692 +- 2213 | G - V 12244 +- 1566 | G - B1 -3350 +- 1462 | reaches 32768 35.18% | empty cells 2.57
+  G(a2) - G(a1) 2130 +- 2004 | reaches 32768: a2 - a1 0.46% +- 0.71
+adv 10000 to inf: 353 boards | gap 28806 adv 17633
+  a1: V 109085 | B1 101683 | G 103679 +- 5260 | G - V -5407 +- 3114 | G - B1 1996 +- 3061 | reaches 32768 27.41% | empty cells 2.31
+  a2: V 80280 | B1 119316 | G 108567 +- 5030 | G - V 28287 +- 3674 | G - B1 -10749 +- 2867 | reaches 32768 30.59% | empty cells 2.22
+  G(a2) - G(a1) 4889 +- 4103 | reaches 32768: a2 - a1 3.19% +- 1.56
+adv 300 to inf: 37132 boards | gap 4379 adv 1116
+  a1: V 175106 | B1 174671 | G 173451 +- 422 | G - V -1655 +- 346 | G - B1 -1221 +- 345 | reaches 32768 41.44% | empty cells 3.26
+  a2: V 170727 | B1 175787 | G 173699 +- 421 | G - V 2972 +- 352 | G - B1 -2088 +- 345 | reaches 32768 41.54% | empty cells 3.17
+  G(a2) - G(a1) 248 +- 482 | reaches 32768: a2 - a1 0.10% +- 0.17

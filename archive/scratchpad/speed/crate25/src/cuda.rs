@@ -1,0 +1,203 @@
+//! Minimal CUDA driver + NVRTC loader (same approach as the evolution simulator: load at run time, compile the
+//! kernel source with NVRTC for the device's exact architecture, launch through the driver API).
+use anyhow::{bail, Context, Result};
+use std::ffi::{c_char, c_int, c_uint, c_void, CString};
+use std::path::PathBuf;
+
+type CuResult = c_int;
+pub type DevPtr = u64;
+
+macro_rules! sym {
+    ($lib:expr, $name:literal) => {
+        *$lib.get(concat!($name, "\0").as_bytes()).with_context(|| format!("symbol {}", $name))?
+    };
+}
+
+pub struct Cuda {
+    init: unsafe extern "C" fn(c_uint) -> CuResult,
+    device_get: unsafe extern "C" fn(*mut c_int, c_int) -> CuResult,
+    device_attr: unsafe extern "C" fn(*mut c_int, c_int, c_int) -> CuResult,
+    primary_retain: unsafe extern "C" fn(*mut *mut c_void, c_int) -> CuResult,
+    ctx_set: unsafe extern "C" fn(*mut c_void) -> CuResult,
+    module_load: unsafe extern "C" fn(*mut *mut c_void, *const c_void) -> CuResult,
+    get_function: unsafe extern "C" fn(*mut *mut c_void, *mut c_void, *const c_char) -> CuResult,
+    mem_alloc: unsafe extern "C" fn(*mut DevPtr, usize) -> CuResult,
+    mem_free: unsafe extern "C" fn(DevPtr) -> CuResult,
+    htod: unsafe extern "C" fn(DevPtr, *const c_void, usize) -> CuResult,
+    dtoh: unsafe extern "C" fn(*mut c_void, DevPtr, usize) -> CuResult,
+    memset: unsafe extern "C" fn(DevPtr, u8, usize) -> CuResult,
+    launch: unsafe extern "C" fn(*mut c_void, c_uint, c_uint, c_uint, c_uint, c_uint, c_uint, c_uint, *mut c_void,
+                                 *mut *mut c_void, *mut *mut c_void) -> CuResult,
+    sync: unsafe extern "C" fn() -> CuResult,
+    func_attr: unsafe extern "C" fn(*mut c_int, c_int, *mut c_void) -> CuResult,
+    // nvrtc
+    create_prog: unsafe extern "C" fn(*mut *mut c_void, *const c_char, *const c_char, c_int, *const *const c_char,
+                                      *const *const c_char) -> c_int,
+    compile: unsafe extern "C" fn(*mut c_void, c_int, *const *const c_char) -> c_int,
+    log_size: unsafe extern "C" fn(*mut c_void, *mut usize) -> c_int,
+    log: unsafe extern "C" fn(*mut c_void, *mut c_char) -> c_int,
+    cubin_size: unsafe extern "C" fn(*mut c_void, *mut usize) -> c_int,
+    cubin: unsafe extern "C" fn(*mut c_void, *mut c_char) -> c_int,
+    pub arch: String,
+    _libs: Vec<libloading::Library>,
+}
+
+fn nvrtc_path() -> Result<PathBuf> {
+    if let Some(p) = std::env::var_os("G2048_NVRTC") { return Ok(p.into()); }
+    let home = std::env::var("HOME")?;
+    let p = PathBuf::from(home).join(".local/share/evolution-cuda/venv/lib/python3.12/site-packages/nvidia/cu13/lib/libnvrtc.so.13");
+    if p.exists() { return Ok(p); }
+    bail!("no libnvrtc found; set G2048_NVRTC")
+}
+
+pub struct Kernel(*mut c_void);
+impl Kernel { /// the CUfunction, for launches on a stream of the caller (fastgpu.rs G2048_GRAPH)
+    pub fn raw(&self) -> *mut c_void { self.0 } }
+unsafe impl Send for Cuda {}
+unsafe impl Sync for Cuda {}
+
+fn ck(r: CuResult, what: &str) -> Result<()> {
+    if r != 0 { bail!("CUDA error {} in {}", r, what) }
+    Ok(())
+}
+
+impl Cuda {
+    pub fn open() -> Result<Self> {
+        unsafe {
+            let drv = libloading::Library::new("libcuda.so.1")?;
+            let np = nvrtc_path()?;
+            // the builtins library must be loaded globally first when NVRTC sits outside the loader path
+            let mut libs = Vec::new();
+            for e in std::fs::read_dir(np.parent().unwrap())?.flatten() {
+                let n = e.file_name().to_string_lossy().to_string();
+                if n.starts_with("libnvrtc-builtins.so.") {
+                    let l = libloading::os::unix::Library::open(Some(e.path()), libc_flags())?;
+                    libs.push(libloading::Library::from(l));
+                    break;
+                }
+            }
+            let nv = libloading::Library::new(&np)?;
+            let mut c = Cuda {
+                init: sym!(drv, "cuInit"),
+                device_get: sym!(drv, "cuDeviceGet"),
+                device_attr: sym!(drv, "cuDeviceGetAttribute"),
+                primary_retain: sym!(drv, "cuDevicePrimaryCtxRetain"),
+                ctx_set: sym!(drv, "cuCtxSetCurrent"),
+                module_load: sym!(drv, "cuModuleLoadData"),
+                get_function: sym!(drv, "cuModuleGetFunction"),
+                mem_alloc: sym!(drv, "cuMemAlloc_v2"),
+                mem_free: sym!(drv, "cuMemFree_v2"),
+                htod: sym!(drv, "cuMemcpyHtoD_v2"),
+                dtoh: sym!(drv, "cuMemcpyDtoH_v2"),
+                memset: sym!(drv, "cuMemsetD8_v2"),
+                launch: sym!(drv, "cuLaunchKernel"),
+                sync: sym!(drv, "cuCtxSynchronize"),
+                func_attr: sym!(drv, "cuFuncGetAttribute"),
+                create_prog: sym!(nv, "nvrtcCreateProgram"),
+                compile: sym!(nv, "nvrtcCompileProgram"),
+                log_size: sym!(nv, "nvrtcGetProgramLogSize"),
+                log: sym!(nv, "nvrtcGetProgramLog"),
+                cubin_size: sym!(nv, "nvrtcGetCUBINSize"),
+                cubin: sym!(nv, "nvrtcGetCUBIN"),
+                arch: String::new(),
+                _libs: vec![],
+            };
+            libs.push(drv);
+            libs.push(nv);
+            c._libs = libs;
+            ck((c.init)(0), "cuInit")?;
+            let mut dev = 0;
+            ck((c.device_get)(&mut dev, 0), "cuDeviceGet")?;
+            let (mut ma, mut mi) = (0, 0);
+            ck((c.device_attr)(&mut ma, 75, dev), "attr")?;
+            ck((c.device_attr)(&mut mi, 76, dev), "attr")?;
+            c.arch = format!("sm_{}{}", ma, mi);
+            let mut ctx = std::ptr::null_mut();
+            ck((c.primary_retain)(&mut ctx, dev), "ctx")?;
+            ck((c.ctx_set)(ctx), "ctx set")?;
+            Ok(c)
+        }
+    }
+
+    /// Compile CUDA source with NVRTC; `defines` are extra -D options. Returns the loaded module's kernels by name.
+    pub fn compile(&self, src: &str, names: &[&str], opts: &[&str]) -> Result<Vec<Kernel>> {
+        unsafe {
+            let s = CString::new(src)?;
+            let mut prog = std::ptr::null_mut();
+            if (self.create_prog)(&mut prog, s.as_ptr(), c"k.cu".as_ptr(), 0, std::ptr::null(), std::ptr::null()) != 0 {
+                bail!("nvrtcCreateProgram")
+            }
+            let mut all: Vec<CString> = vec![CString::new(format!("--gpu-architecture={}", self.arch))?,
+                                             CString::new("-std=c++17")?, CString::new("-default-device")?];
+            for o in opts { all.push(CString::new(*o)?); }
+            let ptrs: Vec<*const c_char> = all.iter().map(|c| c.as_ptr()).collect();
+            let r = (self.compile)(prog, ptrs.len() as c_int, ptrs.as_ptr());
+            let mut n = 0usize;
+            (self.log_size)(prog, &mut n);
+            let mut buf = vec![0u8; n.max(1)];
+            (self.log)(prog, buf.as_mut_ptr() as *mut c_char);
+            let log = String::from_utf8_lossy(&buf[..n.saturating_sub(1)]).to_string();
+            if r != 0 { bail!("NVRTC compile failed:\n{}", log) }
+            if !log.trim().is_empty() { eprintln!("nvrtc: {}", log.trim()); }
+            (self.cubin_size)(prog, &mut n);
+            let mut bin = vec![0u8; n];
+            (self.cubin)(prog, bin.as_mut_ptr() as *mut c_char);
+            let mut module = std::ptr::null_mut();
+            ck((self.module_load)(&mut module, bin.as_ptr() as *const c_void), "module load")?;
+            let mut out = vec![];
+            for name in names {
+                let mut f = std::ptr::null_mut();
+                let cn = CString::new(*name)?;
+                ck((self.get_function)(&mut f, module, cn.as_ptr()), name)?;
+                out.push(Kernel(f));
+            }
+            Ok(out)
+        }
+    }
+
+    /// Size of the GPU's L2 cache in bytes (device attribute 38).
+    pub fn l2_bytes(&self) -> i64 {
+        let (mut dev, mut v) = (0, 0);
+        unsafe { (self.device_get)(&mut dev, 0); (self.device_attr)(&mut v, 38, dev); }
+        v as i64
+    }
+
+    /// Registers per thread and local (spill) bytes of a kernel.
+    pub fn regs(&self, k: &Kernel) -> (i32, i32) {
+        let (mut r, mut l) = (0, 0);
+        unsafe { (self.func_attr)(&mut r, 4, k.0); (self.func_attr)(&mut l, 3, k.0); }
+        (r, l)
+    }
+
+    pub fn alloc(&self, bytes: usize) -> Result<DevPtr> {
+        let mut p = 0;
+        unsafe { ck((self.mem_alloc)(&mut p, bytes.max(1)), "alloc")?; }
+        Ok(p)
+    }
+    pub fn free(&self, p: DevPtr) { unsafe { (self.mem_free)(p); } }
+    pub fn upload<T: Copy>(&self, p: DevPtr, data: &[T]) -> Result<()> {
+        unsafe { ck((self.htod)(p, data.as_ptr() as *const c_void, std::mem::size_of_val(data)), "htod") }
+    }
+    pub fn download<T: Copy>(&self, p: DevPtr, data: &mut [T]) -> Result<()> {
+        unsafe { ck((self.dtoh)(data.as_mut_ptr() as *mut c_void, p, std::mem::size_of_val(data)), "dtoh") }
+    }
+    pub fn zero(&self, p: DevPtr, bytes: usize) -> Result<()> {
+        unsafe { ck((self.memset)(p, 0, bytes), "memset") }
+    }
+    /// Launch with arguments given as pointers to their values.
+    pub fn launch(&self, k: &Kernel, grid: u32, block: u32, shared: u32, args: &mut [*mut c_void]) -> Result<()> {
+        unsafe {
+            ck((self.launch)(k.0, grid, 1, 1, block, 1, 1, shared, std::ptr::null_mut(), args.as_mut_ptr(),
+                             std::ptr::null_mut()), "launch")
+        }
+    }
+    pub fn sync(&self) -> Result<()> { unsafe { ck((self.sync)(), "sync") } }
+}
+
+fn libc_flags() -> c_int { 0x00002 | 0x00100 } // RTLD_NOW | RTLD_GLOBAL
+
+/// Shorthand to build a kernel argument list.
+#[macro_export]
+macro_rules! args {
+    ($($x:expr),* $(,)?) => { [$( &$x as *const _ as *mut std::ffi::c_void ),*] };
+}

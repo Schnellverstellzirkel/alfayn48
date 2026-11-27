@@ -1,0 +1,2 @@
+--- bt_b (SUMSPLIT=30720 TIGHT=3) from scratch, 4096 games, seed 20261111, 3-ply on the CPU (fast path, native build, 7 threads on 7 cores)
+plys 3 | 4096 games | score 532231 | 16384 96.56% | 32768 59.74% | 65536 0.00% | 0.0% of moves at another depth than the last | 5.64 s per game per core

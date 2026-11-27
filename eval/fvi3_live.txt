@@ -1,0 +1,16 @@
+      0-     30 s |     273.6 M moves | made   6667 died  15709 | rate  29.80% +- 0.31 | corrections 0
+     30-     60 s |     322.9 M moves | made  10537 died  24981 | rate  29.67% +- 0.24 | corrections 0
+     60-     90 s |     322.4 M moves | made  10532 died  24883 | rate  29.74% +- 0.24 | corrections 0
+     90-    120 s |     321.6 M moves | made  10726 died  24603 | rate  30.36% +- 0.24 | corrections 0
+    120-    150 s |      60.8 M moves | made   1996 died   4667 | rate  29.96% +- 0.56 | corrections 2356455
+    150-    180 s |       9.2 M moves | made    282 died    693 | rate  28.92% +- 1.45 | corrections 2399562
+    180-    210 s |      11.0 M moves | made    353 died    885 | rate  28.51% +- 1.28 | corrections 2972089
+    210-    240 s |       9.2 M moves | made    335 died    848 | rate  28.32% +- 1.31 | corrections 2534323
+    240-    270 s |      11.0 M moves | made    421 died    974 | rate  30.18% +- 1.23 | corrections 3052088
+    270-    300 s |       9.4 M moves | made    319 died    859 | rate  27.08% +- 1.29 | corrections 2622296
+    300-    330 s |      11.8 M moves | made    470 died   1097 | rate  29.99% +- 1.16 | corrections 3283292
+    330-    360 s |       9.2 M moves | made    334 died    861 | rate  27.95% +- 1.30 | corrections 2559300
+    360-    390 s |      11.0 M moves | made    446 died   1046 | rate  29.89% +- 1.19 | corrections 3077304
+    390-    420 s |       9.2 M moves | made    346 died    883 | rate  28.15% +- 1.28 | corrections 2571492
+    420-    450 s |      11.0 M moves | made    426 died   1066 | rate  28.55% +- 1.17 | corrections 3086620
+    450-    480 s |       7.9 M moves | made    296 died    742 | rate  28.52% +- 1.40 | corrections 2206343

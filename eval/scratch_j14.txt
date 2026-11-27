@@ -1,0 +1,2 @@
+luck | score-mode tables: 75.3% of the games use one, 219.9 table moves per such game
+luck | /mnt/steamlibrary/g2048math/nets/j14_ema_f120.bin | ply 3,31744:4 with policy edcb:10:9:/mnt/steamlibrary/g2048math/sq3s_f94_edcb_10_9.pol | from an empty board | 768 games | seed 7 | 16384 96.22% | 32768 62.63% +- 1.75 (plain count) | 3.98 s per game per core

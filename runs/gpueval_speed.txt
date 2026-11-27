@@ -1,0 +1,3 @@
+gpu_eval 3-ply | 8192 games in the cohort | 39394 moves per second over the first 66 s | - block 128 shared 0 regs/spill (255, 0)
+gpu_eval 3-ply | 8192 games in the cohort | 39394 moves per second over the first 66 s | -DBATCH block 128 shared 0 regs/spill (254, 0)
+gpu_eval 3-ply | 8192 games in the cohort | 40625 moves per second over the first 64 s | -DBATCH block 32 shared 40000 regs/spill (254, 0)

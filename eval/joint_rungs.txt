@@ -1,0 +1,20 @@
+== 08:15 j11b moving average (rate 0.000078125, window 80 x 120 s), 15 folds | 32768 51.08% +- 0.16 luck-adjusted | pla
+runs/emawatch_j11b_ema.txt: 8192 games, 51.60% make the 32768
+  from 30720: reached by  81.84% |  92.53% +- 0.32 go on to 31744
+  from 31744: reached by  75.72% |  93.25% +- 0.32 go on to 32256
+  from 32256: reached by  70.61% |  94.71% +- 0.29 go on to 32512
+  from 32512: reached by  66.87% |  95.31% +- 0.29 go on to 32640
+  from 32640: reached by  63.73% |  95.52% +- 0.29 go on to 32704
+  from 32704: reached by  60.88% |  97.91% +- 0.20 go on to 32736
+  from 32736: reached by  59.61% |  98.03% +- 0.20 go on to 32766
+  from 32766: reached by  58.44% |  88.30% +- 0.46 go on to the 32768 tile
+== 08:46 j11b moving average (rate 0.000078125, window 80 x 120 s), 30 folds | 32768 50.79% +- 0.17 luck-adjusted | pla
+runs/emawatch_j11b_ema.txt: 8192 games, 51.25% make the 32768
+  from 30720: reached by  82.10% |  92.39% +- 0.32 go on to 31744
+  from 31744: reached by  75.85% |  93.39% +- 0.32 go on to 32256
+  from 32256: reached by  70.84% |  94.21% +- 0.31 go on to 32512
+  from 32512: reached by  66.74% |  94.99% +- 0.30 go on to 32640
+  from 32640: reached by  63.39% |  95.96% +- 0.27 go on to 32704
+  from 32704: reached by  60.83% |  97.67% +- 0.21 go on to 32736
+  from 32736: reached by  59.41% |  97.82% +- 0.21 go on to 32766
+  from 32766: reached by  58.12% |  88.17% +- 0.47 go on to the 32768 tile

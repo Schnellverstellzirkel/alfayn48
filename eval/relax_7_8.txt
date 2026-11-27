@@ -1,0 +1,27 @@
+G = 7, 8 blocks, 8 free cells: 1674 block layouts up to symmetry, 9650276874 states, largest layer 0.56 GB
+  half-sum 88 done, 29.0% of the states, 62 s
+  half-sum 71 done, 48.9% of the states, 124 s
+  half-sum 58 done, 65.8% of the states, 184 s
+  half-sum 44 done, 82.1% of the states, 246 s
+  half-sum 20 done, 97.9% of the states, 306 s
+  half-sum 0 done, 100.0% of the states, 316 s
+solved in 316 s, wrote /mnt/steamlibrary/g2048math/relax_7_8.bin
+value from an empty region with one random spawn, over the 1674 block layouts: best 0.89752, 10% 0.86381, median 0.76368, 90% 0.63159, worst 0.45015
+      1 0.89752 XXXX/XXXX/..../....
+      2 0.89708 ..XX/..XX/XX../XX..
+      3 0.89708 X..X/..XX/.XX./XX..
+      4 0.89708 ..XX/X.X./.X.X/XX..
+      5 0.89708 ..XX/XX../..XX/XX..
+      6 0.89708 XX../..XX/..XX/XX..
+      7 0.89708 X..X/.XX./..XX/XX..
+      8 0.89708 X.X./..XX/.X.X/XX..
+      9 0.89707 X..X/.XX./.XX./X..X
+     10 0.89707 .X.X/XX../..XX/X.X.
+     11 0.89707 .XX./XXXX/X..X/....
+     12 0.89707 ..X./XXXX/XX.X/....
+   1671 0.49296 XXXX/..../X..X/X..X
+   1672 0.48860 X..X/...X/XXXX/X...
+   1673 0.45015 X.XX/...X/X.../XX.X
+   1674 0.45015 X.XX/X.../...X/XX.X
+  rows layout XXXX/XXXX/..../.... : place 1 of 1674, 0.89752
+  snake layout XXXX/XXXX/..../.... : place 1 of 1674, 0.89752

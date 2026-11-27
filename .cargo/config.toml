@@ -1,0 +1,4 @@
+# Build for this machine's CPU (Zen 4: BMI2 pext, AVX-512). Measured on the 8x6 network: leaf evaluation 247 ns -> 202 ns,
+# 3-ply search +16%, same values bit for bit as the generic build (JOURNAL.md, 2026-11-10).
+[build]
+rustflags = ["-C", "target-cpu=native"]

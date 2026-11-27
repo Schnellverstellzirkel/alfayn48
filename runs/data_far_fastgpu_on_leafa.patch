@@ -1,0 +1,65 @@
+--- src/fastgpu.rs	2026-11-22 22:16:52.004973008 +0100
++++ src/fastgpu.rs	2026-11-22 22:16:52.041500593 +0100
+@@ -89,7 +89,7 @@
+             let set: libloading::Symbol<unsafe extern "C" fn(u32) -> i32> = lib.get(b"cuCtxSetFlags")?;
+             let r = set(f); if r != 0 { anyhow::bail!("cuCtxSetFlags({f}) failed: {r}"); } std::mem::forget(lib); }
+     }
+-    let src = include_str!("../kernels/td.cu").replace("#include \"board.cuh\"", include_str!("../kernels/board.cuh")) + include_str!("../kernels/fastleaf.cu");
++    let src = include_str!("../kernels/td.cu").replace("#include \"board.cuh\"", include_str!("../kernels/board.cuh")) + crate::repr_far::FAR_CU + include_str!("../kernels/fastleaf.cu");
+     let ts = pats[0].len();
+     let cells: Vec<String> = pats.iter().flat_map(|p| p.chars().map(|c| c.to_digit(16).unwrap().to_string())).collect();
+     let mut opts = vec![format!("-DTS={ts}"), format!("-DNP={}", pats.len()), format!("-DPATS={{{}}}", cells.join(",")),
+@@ -105,6 +105,8 @@
+     if let Ok(v) = std::env::var("G2048_SUMSPLIT") { opts.push(format!("-DSUMSPLIT={v}")); }
+     if let Ok(v) = std::env::var("G2048_TIGHT") { opts.push(format!("-DTIGHT={v}")); }
+     if let Ok(v) = std::env::var("G2048_TMAP") { opts.push(format!("-DTMAP={v}")); }
++    // G2048_LEAFFAR (repr_far::FAR_CU): the far-row term on the leaves of the card, the same bits as search::lv
++    if let Some(v) = crate::repr_far::far_opts() { opts.extend(v); }
+     let o: Vec<&str> = opts.iter().map(|s| s.as_str()).collect();
+     let ks = cu.compile(&src, &["leaf_values", "chance1_values", "ch_insert", "ch_value", "ch_combine", "ch_pack", "ch_value_packed", "ch_insert_o", "ch_value_o", "ch_combine_o", "ch_insert_p", "ch_value_p", "ch_combine_p", "ch_insert_q", "ch_hist", "ch_scan_a", "ch_scan_b", "ch_scatter", "ch_ecnt", "ch_elist", "ch_insert_c", "ch_insert_cz"], &o)?;
+     let dw = if let Some(d) = shared { d } else { cu.alloc(w.1 * 4)? };
+@@ -364,6 +366,9 @@
+ /// the CPUs this process may run on when the games are in flight (the pool is larger than that), else the pool size
+ pub fn cores() -> usize { let c = CORES.load(std::sync::atomic::Ordering::Relaxed); if c > 0 { c } else { rayon::current_num_threads() } }
+ 
++/// the G2048_LEAF* settings the card kernels implement (or that do not change a value); --gpuflight refuses any other G2048_LEAF*.
++/// Whoever puts a leaf setting into kernels/fastleaf.cu adds its names here.
++pub const CARD_LEAF_OK: &[&str] = &["G2048_LEAFCACHE", "G2048_LEAFDUMP", "G2048_LEAFFAR", "G2048_LEAFA", "G2048_LEAFC", "G2048_LEAFLO"];
+ impl Flight {
+     /// with `--gpuflight K` on the command line: the weights of `net` go to the GPU and the batcher starts. Else None.
+     pub fn from_args(net: &Net, net_name: &str) -> Option<&'static Flight> { Self::from_args_folded(net, net_name, 63) }
+@@ -371,6 +376,10 @@
+     pub fn from_args_folded(net: &Net, net_name: &str, sh: u32) -> Option<&'static Flight> {
+         if !std::env::args().any(|x| x == "--gpuflight") { return None; }
+         assert!(std::env::var("G2048_LEAFMIN").is_err(), "--gpuflight does not know G2048_LEAFMIN");
++        // data agent 2026-11-22: a leaf setting of search.rs that the card does not implement would leave the card leaves raw
++        // and the arm would play as base. Refuse every G2048_LEAF* setting outside CARD_LEAF_OK.
++        for (k, _) in std::env::vars() { if k.starts_with("G2048_LEAF") && !CARD_LEAF_OK.contains(&k.as_str()) {
++            panic!("--gpuflight does not implement {k}: its card leaves would play without it. Run on the CPU (PLAYER_FLIGHT=0) or implement it in kernels/fastleaf.cu and add it to CARD_LEAF_OK"); } }
+         // A GPU without room (another job holds it, or has started and not yet taken its memory) is not an error of the
+         // run: wait and try again, every 20 s for up to G2048_GPUWAIT seconds (default 3600; 0 = fail at once). 2026-11-19.
+         let wait: u64 = std::env::var("G2048_GPUWAIT").ok().and_then(|v| v.parse().ok()).unwrap_or(3600); let t0 = Instant::now(); let mut tries = 0u32;
+--- kernels/fastleaf.cu	2026-11-22 22:16:52.008101569 +0100
++++ kernels/fastleaf.cu	2026-11-22 22:16:52.041745179 +0100
+@@ -1,9 +1,18 @@
+-#ifdef LEAFA
+-// G2048_LEAFA (architecture agent, 2026-11-22): the concave leaf map of search.rs leafu, on every value() of the kernels below
++#if defined(LEAFA) || defined(FAR_CB)
++// G2048_LEAFA (architecture agent, 2026-11-22): the concave leaf map of search.rs leafu, on every value() of the kernels below.
++// G2048_LEAFFAR (data agent, 2026-11-22): the far-row term (src/repr_far.rs FAR_CU) before the map, as search::lv does (lv0, then leafu).
+ template <typename T> __device__ __forceinline__ float leafv_(const T *__restrict__ W, u64 x) {
+-    float v = value(W, x); u64 ls = 0; for (int q = 0; q < 16; q++) { u32 e = (u32)((x >> (4 * q)) & 15); if (e) ls += 1ull << e; }
++    float v = value(W, x);
++#ifdef FAR_CB
++    v = leaf_far(x, v);
++#endif
++#ifdef LEAFA
++    u64 ls = 0; for (int q = 0; q < 16; q++) { u32 e = (u32)((x >> (4 * q)) & 15); if (e) ls += 1ull << e; }
+     if (ls < LEAFLO) return v;
+     return (float)(LEAFC * expm1(LEAFA * (double)v / LEAFC) / expm1(LEAFA));
++#else
++    return v;
++#endif
+ }
+ #define value(W, x) leafv_(W, x)
+ #endif

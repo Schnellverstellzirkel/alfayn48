@@ -1,0 +1,24 @@
+32768 98.62% +- 0.25 luck-adjusted | plain count 98.52% +- 0.38 | 1013 games | variance ratio 2.3
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/first_14592.bin | 1013 games | seed 1 | 16384 98.22% | 32768 98.22% +- 0.42 (plain count) | 0.17 s per game per core
+32768 97.85% +- 0.23 luck-adjusted | plain count 98.22% +- 0.42 | 1013 games | variance ratio 3.3
+32768 99.22% +- 0.22 luck-adjusted | plain count 99.01% +- 0.31 | 1013 games | variance ratio 1.9
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/first_14592.bin | 1013 games | seed 2 | 16384 98.72% | 32768 98.72% +- 0.35 (plain count) | 0.17 s per game per core
+32768 98.34% +- 0.26 luck-adjusted | plain count 98.72% +- 0.35 | 1013 games | variance ratio 1.9
+32768 98.62% +- 0.26 luck-adjusted | plain count 98.72% +- 0.35 | 1013 games | variance ratio 1.9
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/first_14592.bin | 1013 games | seed 3 | 16384 97.43% | 32768 97.43% +- 0.50 (plain count) | 0.17 s per game per core
+32768 97.61% +- 0.26 luck-adjusted | plain count 97.43% +- 0.50 | 1013 games | variance ratio 3.7
+32768 98.83% +- 0.25 luck-adjusted | plain count 98.62% +- 0.37 | 1013 games | variance ratio 2.2
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/first_14592.bin | 1013 games | seed 4 | 16384 97.24% | 32768 97.24% +- 0.52 (plain count) | 0.17 s per game per core
+32768 97.23% +- 0.26 luck-adjusted | plain count 97.24% +- 0.52 | 1013 games | variance ratio 3.8
+32768 98.70% +- 0.22 luck-adjusted | plain count 99.11% +- 0.29 | 1013 games | variance ratio 1.8
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/first_14592.bin | 1013 games | seed 5 | 16384 98.03% | 32768 98.03% +- 0.44 (plain count) | 0.17 s per game per core
+32768 97.71% +- 0.23 luck-adjusted | plain count 98.03% +- 0.44 | 1013 games | variance ratio 3.6
+32768 99.21% +- 0.24 luck-adjusted | plain count 98.62% +- 0.37 | 1013 games | variance ratio 2.3
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/first_14592.bin | 1013 games | seed 6 | 16384 97.83% | 32768 97.83% +- 0.46 (plain count) | 0.16 s per game per core
+32768 97.84% +- 0.23 luck-adjusted | plain count 97.83% +- 0.46 | 1013 games | variance ratio 3.9
+32768 99.19% +- 0.20 luck-adjusted | plain count 99.31% +- 0.26 | 1013 games | variance ratio 1.7
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/first_14592.bin | 1013 games | seed 7 | 16384 97.24% | 32768 97.24% +- 0.52 (plain count) | 0.17 s per game per core
+32768 97.89% +- 0.24 luck-adjusted | plain count 97.24% +- 0.52 | 1013 games | variance ratio 4.5
+32768 98.75% +- 0.25 luck-adjusted | plain count 98.42% +- 0.39 | 1013 games | variance ratio 2.4
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/first_14592.bin | 1013 games | seed 8 | 16384 97.93% | 32768 97.93% +- 0.45 (plain count) | 0.18 s per game per core
+32768 97.59% +- 0.25 luck-adjusted | plain count 97.93% +- 0.45 | 1013 games | variance ratio 3.1

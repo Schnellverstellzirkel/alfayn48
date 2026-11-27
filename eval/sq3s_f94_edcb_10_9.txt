@@ -1,0 +1,15 @@
+G = 9, top row edcb, walls 2^10 2^9, score mode with the network /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin: 41841412812 states, 6867 s
+  share of the states by stored direction (0..3 of Tables::mv): 0.2572 0.2062 0.1928 0.3438
+  value from an empty region (one random spawn) by wall columns (A, B), table and network 1-ply estimate:
+    (0,1) 224352.8 199494.2
+    (0,2) 215003.3 194920.5
+    (0,3) 203481.4 193256.4
+    (1,0) 214253.5 176997.0
+    (1,2) 225448.2 198284.5
+    (1,3) 213817.9 194423.7
+    (2,0) 208427.5 173321.1
+    (2,1) 219422.4 188199.4
+    (2,3) 222575.3 192563.6
+    (3,0) 201143.4 185786.9
+    (3,1) 211968.6 192337.8
+    (3,2) 220435.7 195746.8

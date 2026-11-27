@@ -1,0 +1,22 @@
+G = 7, chain [14, 13, 12, 11, 9, 8, 7], 8 placements, 9 free cells: 322828856 states, largest layer 0.02 GB
+  half-sum 0 done, 100.0% of the states, 21 s
+solved in 21 s | stored moves by direction [89387927, 77708934, 100575280, 55156715] | wrote /mnt/steamlibrary/g2048math/tb/f94_f94p_g7_14_13_12_11_9_8_7.pol
+G = 7, chain [14, 13, 12, 10, 9, 8, 7], 13 placements, 9 free cells: 524596891 states, largest layer 0.03 GB
+  half-sum 0 done, 100.0% of the states, 34 s
+solved in 34 s | stored moves by direction [147854727, 111789465, 159548769, 105403930] | wrote /mnt/steamlibrary/g2048math/tb/f94_f94p_g7_14_13_12_10_9_8_7.pol
+G = 7, chain [14, 13, 11, 10, 9, 8, 7], 18 placements, 9 free cells: 726364926 states, largest layer 0.04 GB
+  half-sum 0 done, 100.0% of the states, 48 s
+solved in 48 s | stored moves by direction [212627452, 166001022, 232912097, 114824355] | wrote /mnt/steamlibrary/g2048math/tb/f94_f94p_g7_14_13_11_10_9_8_7.pol
+G = 7, chain [14, 12, 11, 10, 9, 8, 7], 23 placements, 9 free cells: 928132961 states, largest layer 0.05 GB
+  half-sum 0 done, 100.0% of the states, 62 s
+solved in 62 s | stored moves by direction [282101136, 217208284, 302631217, 126192324] | wrote /mnt/steamlibrary/g2048math/tb/f94_f94p_g7_14_12_11_10_9_8_7.pol
+f94p_g7_14_13_12_9_8_7: already solved
+G = 7, chain [14, 12, 11, 9, 8, 7], 6 placements, 10 free cells: 1694851494 states, largest layer 0.08 GB
+  half-sum 0 done, 100.0% of the states, 131 s
+solved in 131 s | stored moves by direction [508823691, 404580149, 634999533, 146448121] | wrote /mnt/steamlibrary/g2048math/tb/f94_f94p_g7_14_12_11_9_8_7.pol
+G = 7, chain [14, 13, 12, 10, 8, 7], 6 placements, 10 free cells: 1694851494 states, largest layer 0.08 GB
+  half-sum 0 done, 100.0% of the states, 135 s
+solved in 135 s | stored moves by direction [542280942, 389470508, 580543387, 182556657] | wrote /mnt/steamlibrary/g2048math/tb/f94_f94p_g7_14_13_12_10_8_7.pol
+G = 7, chain [14, 13, 12, 11, 9, 7], 6 placements, 10 free cells: 1694851494 states, largest layer 0.08 GB
+  half-sum 0 done, 100.0% of the states, 127 s
+solved in 127 s | stored moves by direction [534104091, 370554586, 590062869, 200129948] | wrote /mnt/steamlibrary/g2048math/tb/f94_f94p_g7_14_13_12_11_9_7.pol

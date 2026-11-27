@@ -1,0 +1,1 @@
+luck | /mnt/steamlibrary/g2048math/nets/tmp_r5_f94_q16_as_f32.bin | ply 3 | from /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/r5_net16/pool_row_x2.bin | 2048 games | seed 7 | 16384 100.00% | 32768 74.37% +- 0.96 (plain count) | 0.16 s per game per core

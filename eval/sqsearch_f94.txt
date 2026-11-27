@@ -1,0 +1,7 @@
+3686 games at 3-ply, seed 7, weights /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin, table /mnt/steamlibrary/g2048math/sq_top14_f94.bin, from the pool /mnt/steamlibrary/g2048math/pools/f94_3ply_31744.bin
+  network alone: 32768 in 75.39% | enters the table region 89.6% | from there 80.5%
+  table decides inside: 32768 in 77.43% | enters the table region 89.6% | from there 82.7%
+  search with table leaves: 32768 in 77.92% | enters the table region 89.6% | from there 83.3%
+  network alone -> table decides inside: lost 339, gained 414, sign test p = 0.0070
+  network alone -> search with table leaves: lost 299, gained 392, sign test p = 0.0005
+  table decides inside -> search with table leaves: lost 270, gained 288, sign test p = 0.4718

@@ -1,0 +1,83 @@
+# networks agent 2026-11-26: death-time head. Logistic n-tuple model of "the game dies within H moves" on boards to move, trained on the
+# base traces (live conf a81d905e0877, seeds 1 to 3) without the 400 test games of tech A's list; boards with tile sum 16384 to 32767.
+# Tuples on the canonical orientation (largest packed of the 8 symmetries): 4 rows, 4 columns, 9 squares, plus one-hot empty cells,
+# adjacent equal pairs and tile-sum band. Scores the test rows (rows.txt) into head.f32. head.py DIR H
+import sys, numpy as np, time
+D = sys.argv[1]; H = 20; XS = int(sys.argv[2]); INP, OUTP = sys.argv[3], sys.argv[4]   # head2: train without base seed XS, score INP
+TR = '/mnt/steamlibrary/g2048math/traces/base/c_a81d905e0877_empty_4000_{}'
+test = set()
+rng = np.random.default_rng(7); SH = np.arange(16, dtype=np.uint64) * np.uint64(4)
+def cells(b): return ((b[:, None] >> SH) & np.uint64(15)).astype(np.int64)
+def tsum(c): return np.where(c > 0, 1 << c, 0).sum(1)
+P8 = []
+g = np.arange(16).reshape(4, 4)
+for t in (g, g.T):
+    for f in (t, t[::-1], t[:, ::-1], t[::-1, ::-1]): P8.append(f.reshape(-1))
+def canon(c):
+    best = None; bk = None
+    for p in P8:
+        cc = c[:, p]  # lexicographic max over the 16 nibbles, cell 0 most significant
+        k = np.zeros(len(c), dtype=np.uint64)
+        for i in range(16): k = (k << np.uint64(4)) | cc[:, i].astype(np.uint64)
+        if best is None: best, bk = cc.copy(), k
+        else: m = k > bk; best[m] = cc[m]; bk = np.where(m, k, bk)
+    return best
+TUP = [[4 * r + x for x in range(4)] for r in range(4)] + [[4 * y + c for y in range(4)] for c in range(4)] + \
+      [[4 * r + c, 4 * r + c + 1, 4 * r + c + 4, 4 * r + c + 5] for r in range(3) for c in range(3)]
+NT = len(TUP); OFF_E = NT * 65536; OFF_M = OFF_E + 17; OFF_S = OFF_M + 25; NW = OFF_S + 17
+def feats(b):
+    c = cells(b); e = (c == 0).sum(1); cc = canon(c)
+    m = np.zeros(len(b), dtype=np.int64)
+    for r in range(4):
+        for x in range(3):
+            a, z = c[:, 4 * r + x], c[:, 4 * r + x + 1]; m += (a == z) & (a > 0)
+            a, z = c[:, 4 * x + r], c[:, 4 * x + r + 4]; m += (a == z) & (a > 0)
+    s = np.clip((tsum(c) - 16384) // 1024, 0, 16)
+    X = np.empty((len(b), NT + 3), dtype=np.int64)
+    for j, t in enumerate(TUP): X[:, j] = j * 65536 + cc[:, t[0]] + 16 * cc[:, t[1]] + 256 * cc[:, t[2]] + 4096 * cc[:, t[3]]
+    X[:, NT] = OFF_E + e; X[:, NT + 1] = OFF_M + np.minimum(m, 24); X[:, NT + 2] = OFF_S + s
+    return X
+t0 = time.time(); Bs, Ys, Gs = [], [], []; nl = nw = 0
+for seed in [x for x in (1, 2, 3) if x != XS]:
+    d = np.fromfile(TR.format(seed) + '.tr', '<u8'); z = np.flatnonzero(d == 0); st = np.r_[0, z[:-1] + 1]
+    won = [l.startswith('1') for l in open(TR.format(seed) + '.out')]
+    for gi in range(len(z)):
+        if f'{seed}_{gi}' in test: continue
+        B = d[st[gi]:z[gi]:2]
+        if len(B) < 50: continue
+        ts = tsum(cells(B[-1:]))[0]
+        if ts < 16384: continue
+        T = tsum(cells(B)); win = np.flatnonzero((T >= 16384) & (T < 32768))
+        if len(win) == 0: continue
+        if won[gi]: pick = rng.choice(win, min(200, len(win)), replace=False); y = np.zeros(len(pick)); nw += 1
+        else:
+            last = win[win >= len(B) - 1 - 80]; early = win[win < len(B) - 1 - 80]
+            pick = np.r_[last, rng.choice(early, min(200, len(early)), replace=False) if len(early) else []].astype(np.int64)
+            y = ((len(B) - 1 - pick) < H).astype(float); nl += 1
+        Bs.append(B[pick]); Ys.append(y); Gs.append(np.full(len(pick), seed * 10000 + gi))
+    del d
+B = np.concatenate(Bs); Y = np.concatenate(Ys); G = np.concatenate(Gs)
+print(f'head: {nl} lost and {nw} won training games, {len(B)} boards, {int(Y.sum())} within {H} moves of death ({time.time()-t0:.0f} s)', flush=True)
+X = feats(B); print(f'features {time.time()-t0:.0f} s', flush=True)
+gid = np.unique(G); val = np.isin(G, rng.choice(gid, len(gid) // 10, replace=False)); tr = ~val
+def auc(s, y):
+    o = np.argsort(s, kind='mergesort'); r = np.empty(len(s)); r[o] = np.arange(1, len(s) + 1)
+    # average ranks for ties
+    ss = s[o]; i = 0
+    while i < len(ss):
+        j = i
+        while j + 1 < len(ss) and ss[j + 1] == ss[i]: j += 1
+        if j > i: r[o[i:j + 1]] = (i + j + 2) / 2
+        i = j + 1
+    n1 = y.sum(); n0 = len(y) - n1; return (r[y == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0)
+def train(lam, ep):
+    w = np.zeros(NW); h = np.full(NW, 1e-6); b0 = np.log(Y[tr].mean() / (1 - Y[tr].mean())); idx = np.flatnonzero(tr)
+    for e in range(ep):
+        rng.shuffle(idx)
+        for k in range(0, len(idx), 32768):
+            i = idx[k:k + 32768]; Xi = X[i]; z = b0 + w[Xi].sum(1); p = 1 / (1 + np.exp(-z)); gr = p - Y[i]
+            gw = np.zeros(NW); np.add.at(gw, Xi.ravel(), np.repeat(gr, Xi.shape[1])); u = np.unique(Xi); gw[u] += lam * len(i) * w[u]
+            h += gw * gw; w -= 0.1 * gw / np.sqrt(h)
+    return w, b0
+w, b0 = train(1e-4, 2); print(f'head2 without seed {XS}: validation AUC {auc(b0 + w[X[val]].sum(1), Y[val]):.4f} ({time.time()-t0:.0f} s)', flush=True)
+tb = np.fromfile(INP, '<u8'); z = np.concatenate([b0 + w[feats(tb[k:k + 200000])].sum(1) for k in range(0, len(tb), 200000)]); z.astype(np.float32).tofile(OUTP); print('scored', len(tb))

@@ -1,0 +1,405 @@
+//! rails: a 2048 player made of techniques only. No network, no table, no tree search.
+//!   rails GAMES SEED [--v N] [--deaths K] [--trace FILE]
+//! The board is read with the corner at the top left and the rows packed to the left (the rails):
+//!   16384 8192 4096 2048 / 1024 512 256 128 / ...   the chain runs along the rows in reading order.
+//! Each technique is a recogniser on the board and a plan (the moves it allows or prefers). Versions add techniques
+//! one by one so that the effect of each can be measured (--v N plays with the techniques 0..=N).
+//!   0  the rails: up and left are free, right only when the top row is locked, down only when nothing else moves;
+//!      among the allowed moves take the one that keeps the most tile mass in order along the chain.
+//!   1  the forced move: prefer the move after which no new tile can leave the player without a move that keeps the rails.
+//!   2  the sorted register: no tile to the right of a smaller one in its row, none under a smaller one in its column.
+//!   3  the valve: right may only move the two lower rows (a row that slides right opens its head cell to a small tile).
+//!   4  the snake (read from the master's games): the second row runs back under the top row; right and down are allowed
+//!      when they leave the top row as it is; order and mass are measured along the snake.
+//!   5  an answer to every new tile: a move is judged by the board after the new tile and the best reply on the rails.
+//!   6  the entry cell: no small tile on the cell where the next chain tile has to go (the mass waiting behind it is lost).
+//!   7  the register only receives at its small end: in the two upper rows a tile behind a smaller one is locked in.
+//!   8  the big end of the second row stands at the turn: the cell under the end of the top row holds the largest tile of
+//!      the second row (as a hard ban on left it loses: 9% reach the 2048; as a preference it is measured with --w8).
+//!   9  the turn must not be inverted: the end of the top row at least as large as the tile under it.
+//!  10  the combination (from the master's corrections): a short line of merging moves, a drop included, judged at its end.
+//!  11  the second row is packed against the turn (no tile of it with an empty cell on its right).
+//!  12  read the board from its best corner: the rails are laid along the edge where the board is in the best order.
+//!  13  the top row only takes tiles in order: no lift of a tile into the top row behind a smaller one while another rail move exists.
+//!  14  the wall: a full left column under the corner; with it standing, down is a rail move (the corner stays).
+//!  15  the reversible slide: when every rail move would break the order of the top row, slide the row right and come back.
+//!  20  the twin rails: the top row is a counter fed at its end; lower rows are slid until a tile stands under its twin.
+//!  --w16 W: technique 16, the top row full (the master's move keeps it full in 90% of the boards where moves differ on it).
+//!  --w17 W: technique 17, no tile behind a smaller one inside the top row (full mass of the tile as the price).
+//!  --w18 W: technique 18, the second row full (the master's second row is full on 77% of its boards, the player's on 57%).
+//!  21  mass moves up (another reading of the master): a tile is worth more the higher it stands; top row in order; twins under twins.
+//!  22  parallel rows with the feed at the end of the top row (the master's second row runs the same way as the first).
+//!  --reopen [--rmin E]: technique 19, the reopening: open cells behind the top row's tiles are filled at once by an up that keeps the order.
+//!  --w23 W: technique 23, twins must be able to meet (distance between the two closest tiles of a value, beyond touching).
+//!  25  runs along the snake: every break of the order along the snake discounts everything behind it (--gamma).
+//!  --reg N: technique 26, no move that locks more mass behind a smaller tile in the first N cells of the snake (while another rail move exists).
+//!  --turnfill [--tfany]: technique 27, close the turn at once (slide the second row right when the cell under the top row's end is empty).
+//!  --off1 F: technique 28, a stiff board is worth less: after a new tile, a board with one rail move only counts F of its value.
+//!  --wempabs W (default 8), --wemp W (default 0): an empty cell is worth W points at every stage. (Until 2026-11-17 18:00 it was
+//!      worth 1/64 of the largest tile, which made the player pay for room with order: the 4096 in 45%, now 55%.)
+//! Prints how often each tile is reached and, with --deaths K, the last boards of K lost games.
+use g2048::board::*;
+use rayon::prelude::*;
+
+fn cell(b: Board, i: usize) -> u32 { ((b >> (4 * i)) & 15) as u32 }
+fn val(e: u32) -> u64 { if e == 0 { 0 } else { 1u64 << e } }
+fn fmt(b: Board) -> String { (0..4).map(|r| (0..4).map(|c| { let e = cell(b, 4 * r + c); if e == 0 { " .".to_string() } else { format!("{:2}", e) } }).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join(" / ") }
+/// a row is locked when it is full and no two neighbours are equal: left and right do not change it
+fn row_locked(b: Board, r: usize) -> bool { (0..4).all(|c| cell(b, 4 * r + c) != 0) && (0..3).all(|c| cell(b, 4 * r + c) != cell(b, 4 * r + c + 1)) }
+/// tile mass in order along the chain (reading order), stopping at the first tile larger than the one before it or at a hole
+fn chain_mass(b: Board) -> u64 { let mut m = 0u64; let mut prev = 16u32;
+    for i in 0..16 { let e = cell(b, i); if e == 0 || e > prev { break; } m += val(e); prev = e; } m }
+fn empties(b: Board) -> u64 { (0..16).filter(|&i| cell(b, i) == 0).count() as u64 }
+fn pairs(b: Board) -> u64 { let mut s = 0u64;
+    for r in 0..4 { for c in 0..4 { let e = cell(b, 4 * r + c); if e == 0 { continue; }
+        if c < 3 && cell(b, 4 * r + c + 1) == e { s += val(e); } if r < 3 && cell(b, 4 * r + 4 + c) == e { s += val(e); } } } s }
+
+/// technique 2, the sorted register: in a row a tile must not stand to the right of a smaller one, in a column not under a
+/// smaller one (it cannot merge toward the corner until the small one is gone). Returns the mass of the tiles out of order.
+fn disorder(b: Board) -> u64 { let mut s = 0u64;
+    for r in 0..4 { for c in 0..3 { let (x, y) = (cell(b, 4 * r + c), cell(b, 4 * r + c + 1)); if y > x && x != 0 { s += val(y) - val(x); } } }
+    for c in 0..4 { for r in 0..3 { let (x, y) = (cell(b, 4 * r + c), cell(b, 4 * r + 4 + c)); if y > x && x != 0 { s += val(y) - val(x); } } }
+    s }
+/// the snake: the chain runs along the top row from the corner, comes back along the second row, and so on
+const SNAKE: [usize; 16] = [0, 1, 2, 3, 7, 6, 5, 4, 8, 9, 10, 11, 15, 14, 13, 12];
+fn snake_mass(b: Board) -> u64 { let mut m = 0u64; let mut prev = 16u32;
+    for &i in &SNAKE { let e = cell(b, i); if e == 0 || e > prev { break; } m += val(e); prev = e; } m }
+/// mass out of order along the snake (a tile after a smaller one), and in the columns of the two upper rows
+fn snake_disorder(b: Board) -> u64 { let mut s = 0u64;
+    for w in SNAKE.windows(2) { let (x, y) = (cell(b, w[0]), cell(b, w[1])); if y > x && x != 0 { s += val(y) - val(x); } }
+    s }
+/// technique 6, the entry cell: the tile right after the ordered part of the snake must not be larger than the one before
+/// it (a small tile sits on the cell where the next chain tile has to go). Returns the mass that waits behind the blocker.
+fn blocked(b: Board) -> u64 { let mut prev = 16u32; let mut i = 0;
+    while i < 16 { let e = cell(b, SNAKE[i]); if e == 0 || e > prev { break; } prev = e; i += 1; }
+    if i >= 16 || cell(b, SNAKE[i]) == 0 { return 0; }
+    // everything after the blocker that is at least as large as the blocker's predecessor could not join the chain
+    (i..16).map(|j| cell(b, SNAKE[j])).filter(|&e| e > prev).map(val).sum() }
+/// technique 7, the register only receives at its small end: in the two upper rows (the first eight cells of the snake)
+/// a tile after a smaller one is locked in. Returns the full mass of the tiles that stand behind a smaller one there.
+fn register_break(b: Board) -> u64 { let mut s = 0u64; let mut low = 16u32;
+    for &i in &SNAKE[0..8] { let e = cell(b, i); if e == 0 { continue; } if e > low { s += val(e); } else { low = e; } } s }
+/// technique 8 (soft form), the big end of the second row stands at the turn: the cell under the end of the top row must
+/// hold the largest tile of the second row. Returns what is missing there (the largest tile of the row minus that cell).
+fn turn_gap(b: Board) -> u64 { let mx = (4..8).map(|i| cell(b, i)).max().unwrap(); val(mx) - val(cell(b, 7)) }
+/// technique 9, the turn must not be inverted: the end of the top row must be at least as large as the tile under it
+/// (the large end of the second row). A small tile on the end of the top row can only grow by a merge from below, and the
+/// second row's large end stands in the way. Returns the mass that is the wrong way round at the two turns of the snake.
+fn turn_inverted(b: Board) -> u64 { let mut s = 0u64;
+    let (a, c) = (cell(b, 3), cell(b, 7)); if c > a { s += val(c) - val(a); }
+    s }
+/// technique 11, the second row is packed against the turn: number of tiles of the second row with an empty cell on their
+/// right. (With the top row packed left and the second row packed right, left and right can never both be dead moves:
+/// the fully packed staircase `11 6 1 . / 2 1 . . / 1 . . .` has no rail move and its forced slide loses the corner.)
+fn loose_second_row(b: Board) -> u64 { let mut n = 0; let mut hole = false; for c in (4..8).rev() { if cell(b, c) == 0 { hole = true; } else if hole { n += 1; } } n }
+/// mass out of order inside the top row (a tile behind a smaller one)
+fn register_top_disorder(b: Board) -> u64 { let mut s = 0u64; let mut low = 16u32; for i in 0..4 { let e = cell(b, i); if e == 0 { continue; } if e > low { s += val(e); } else { low = e; } } s }
+/// technique 23, twins must be able to meet: for every value that stands twice or more on the board, the distance in moves
+/// between its two closest tiles beyond touching, times the value. Unmerged twins far apart are waste: each one holds a cell.
+fn twin_distance(b: Board) -> u64 { let mut s = 0u64;
+    for e in 1..15u32 { let pos: Vec<usize> = (0..16).filter(|&i| cell(b, i) == e).collect(); if pos.len() < 2 { continue; }
+        let mut best = 99i32; for x in 0..pos.len() { for y in x + 1..pos.len() { let d = (pos[x] as i32 / 4 - pos[y] as i32 / 4).abs() + (pos[x] as i32 % 4 - pos[y] as i32 % 4).abs(); if d < best { best = d; } } }
+        s += (best - 1).max(0) as u64 * val(e); } s }
+struct Player { v: usize, t: Tables, w2: f64, w6: f64, w7: f64, w8: f64, w9: f64, w11: f64, w14: f64, wv: f64, wh: f64, we: f64, h1: f64, wfeed: f64, gamma: f64, hole_breaks: bool, reg: usize, off1: f64, wemp: f64, wempabs: f64, wpair: f64, turnfill: bool, tf_any: u32, reopen: bool, reopen_min: u32, w16: f64, w17: f64, w18: f64, w23: f64, down_ok: bool, cdisc: f64, coff: f64, clen: usize, cwhen: u64, margin: f64, off: f64, tiles_ahead: usize, deep_empties: u64 }
+impl Player {
+    /// the technique score of a board after a move
+    fn score(&self, a: Board) -> f64 {
+        let mx = val(max_exp(a));
+        // version 25, runs along the snake: the board read along the snake is a sequence of descending runs (the chain, then what
+        // stands behind the first tile out of order, and so on). Every break of the order discounts everything behind it: a
+        // sorted register at every level, the working rows included.
+        if self.v == 25 { let (mut sc, mut w, mut prev) = (0f64, 1f64, 16u32);
+            for &i in &SNAKE { let e = cell(a, i); if e == 0 { if self.hole_breaks { prev = 0; } continue; } if e > prev { w *= self.gamma; } sc += val(e) as f64 * w; prev = e; }
+            return sc + 0.25 * mx as f64 * empties(a) as f64 / 16.0 + 0.5 * pairs(a) as f64 - self.w8 * turn_gap(a) as f64; }
+        // version 22, parallel rows with the feed at the end (the master's line `10 9 7 3 / 5 6 4 3`): both rows run from the left,
+        // the top row is fed at its end by the cell under it, which must hold a tile not larger than the end tile.
+        if self.v == 22 { let feed = { let (t, u) = (cell(a, 3), cell(a, 7)); if u > t && t != 0 { val(u) - val(t) } else { 0 } };
+            return chain_mass(a) as f64 + 0.25 * mx as f64 * empties(a) as f64 / 16.0 + 0.5 * pairs(a) as f64 - self.w2 * disorder(a) as f64 - self.wfeed * feed as f64; }
+        // version 21, mass moves up: every tile wants to merge into the row above (to stand under its twin and be pressed up), so
+        // a tile is worth more the higher it stands; the top row must stay in order with the largest tile in the corner; a tile
+        // standing under its twin is worth half of what its merge will bring; room to slide counts.
+        if self.v == 21 { let h = [1.0, self.h1, self.h1 * self.h1, self.h1 * self.h1 * self.h1]; let mut s = 0f64;
+            for r in 0..4 { for c in 0..4 { let e = cell(a, 4 * r + c); if e == 0 { continue; } s += val(e) as f64 * h[r];
+                if r < 3 && cell(a, 4 * r + 4 + c) == e { s += 0.5 * val(e) as f64 * (h[r] - h[r + 1]); } } }
+            if cell(a, 0) != max_exp(a) { s -= mx as f64; }
+            return s - self.w17 * register_top_disorder(a) as f64 + self.we * mx as f64 * empties(a) as f64 / 16.0 - self.w2 * disorder(a) as f64; }
+        // version 20, the twin rails (read from the master's line from `10 8 5 3 / . 3 4 6`): the top row is a counter fed at its end;
+        // the rows below are slid left and right until a tile stands under its twin, then pressed up. What counts: the top row
+        // in order, tiles standing under their twin, twins side by side in the lower rows, room to slide.
+        if self.v >= 20 { let mut top = 0u64; let mut prev = 16u32; for i in 0..4 { let e = cell(a, i); if e == 0 || e > prev { break; } top += val(e); prev = e; }
+            let (mut vt, mut ht) = (0u64, 0u64);
+            for r in 0..3 { for c in 0..4 { let e = cell(a, 4 * r + c); if e != 0 && cell(a, 4 * r + 4 + c) == e { vt += val(e); } } }
+            for r in 1..4 { for c in 0..3 { let e = cell(a, 4 * r + c); if e != 0 && cell(a, 4 * r + c + 1) == e { ht += val(e); } } }
+            return top as f64 + self.wv * vt as f64 + self.wh * ht as f64 + self.we * mx as f64 * empties(a) as f64 / 16.0 - self.w2 * disorder(a) as f64; }
+        if self.v >= 4 { return snake_mass(a) as f64 + self.wemp * mx as f64 * empties(a) as f64 / 16.0 + self.wempabs * empties(a) as f64 + self.wpair * pairs(a) as f64 - self.w2 * snake_disorder(a) as f64
+            - if self.v >= 6 { self.w6 * blocked(a) as f64 } else { 0.0 } - if self.v >= 7 { self.w7 * register_break(a) as f64 } else { 0.0 }
+            - if self.v >= 8 { self.w8 * turn_gap(a) as f64 } else { 0.0 } - if self.v >= 9 { self.w9 * turn_inverted(a) as f64 } else { 0.0 }
+            - if self.v >= 11 { self.w11 * loose_second_row(a) as f64 * mx as f64 / 128.0 } else { 0.0 }
+            + if self.v >= 14 { self.w14 * (1..4).filter(|&r| cell(a, 4 * r) != 0).count() as f64 * mx as f64 / 64.0 } else { 0.0 }
+            + self.w16 * (0..4).filter(|&i| cell(a, i) != 0).count() as f64 * mx as f64 / 16.0 - self.w17 * register_top_disorder(a) as f64
+            + self.w18 * (4..8).filter(|&i| cell(a, i) != 0).count() as f64 * mx as f64 / 16.0 - if self.w23 != 0.0 { self.w23 * twin_distance(a) as f64 } else { 0.0 }; }
+        chain_mass(a) as f64 + 0.25 * mx as f64 * empties(a) as f64 / 16.0 + 0.5 * pairs(a) as f64 - if self.v >= 2 { self.w2 * disorder(a) as f64 } else { 0.0 }
+    }
+    /// the moves that keep the rails on board b (all legal moves if none does)
+    fn allowed(&self, b: Board) -> Vec<(usize, Board)> {
+        let legal: Vec<(usize, Board)> = [UP, LEFT, RIGHT, DOWN].iter().map(|&d| (d, self.t.mv(b, d).0)).filter(|x| x.1 != b).collect();
+        let row0 = |x: Board| x & 0xFFFF;
+        let row1 = |x: Board| (x >> 16) & 0xFFFF;
+        // technique 8, one-way rows: the second row of the snake only moves toward the turn (to the right). Left is a rail
+        // move only when it leaves the second row as it is. (Seen in the lost games: `1 2 5 5` merged to the left gives
+        // `1 2 6 .`, the 64 one cell from the turn and the turn cell open to a small tile.)
+        // technique 14, the wall: a full left column under the corner keeps the corner when the board is pressed down. With the wall
+        // standing, down is a rail move if it leaves the corner and the wall where they are (the tiles of the top row come back
+        // with the next up, in the same order). The master builds such a wall of small tiles right after every big merge.
+        let col0 = |x: Board| x & 0x000F_000F_000F_000F; let wall = (0..4).all(|r| cell(b, 4 * r) != 0);
+        let _ = row1; let mut al: Vec<(usize, Board)> = legal.iter().copied().filter(|&(d, a)| d == UP || d == LEFT || (d == RIGHT && row0(a) == row0(b)) || (d == DOWN && if self.v >= 14 { wall && col0(a) == col0(b) && self.down_ok } else { row0(a) == row0(b) })).collect();
+        // technique 13, the top row only takes tiles in order: a move that puts a tile into the top row behind a smaller one
+        // (an up that lifts the large end of the second row into a hole after a small tile) is not a rail move, as long as
+        // another rail move exists.
+        if self.v >= 13 { let ordered = |x: Board| { let mut prev = 16u32; let mut ok = true; for i in 0..4 { let e = cell(x, i); if e == 0 { continue; } if e > prev { ok = false; } prev = e; } ok };
+            if ordered(b) { let keep: Vec<(usize, Board)> = al.iter().copied().filter(|&(_, a)| ordered(a)).collect(); if !keep.is_empty() { al = keep; } } }
+        // technique 26, the register only receives at its small end: a move that locks more mass behind a smaller tile in the
+        // first `reg` cells of the snake is not a rail move while another rail move exists. (The games die at the carry with
+        // every tile of the chain on the board and out of order: tile sum at the death 4,048 for a largest tile of 2048.)
+        if self.reg > 0 { let brk = |x: Board| { let mut s = 0u64; let mut low = 16u32; for &i in &SNAKE[0..self.reg] { let e = cell(x, i); if e == 0 { continue; } if e > low { s += val(e); } else { low = e; } } s };
+            let b0 = brk(b); let keep: Vec<(usize, Board)> = al.iter().copied().filter(|&(_, a)| brk(a) <= b0).collect(); if !keep.is_empty() { al = keep; } }
+        if al.is_empty() { legal } else { al } }
+    /// technique 5, an answer to every new tile: the value of a move is what the board is worth after the new tile and my best
+    /// reply, averaged over the new tiles (a dead board is worth nothing)
+    /// the same, looking n new tiles ahead (n = 1 is `answered`); only when few cells are empty, where a new tile decides
+    fn ahead(&self, a: Board, n: usize) -> f64 { if n <= 1 || empties(a) > self.deep_empties { return self.answered(a); }
+        let (mut sum, mut tot) = (0f64, 0f64);
+        for i in 0..16 { if cell(a, i) != 0 { continue; } for (e, w) in [(1u64, 0.9), (2u64, 0.1)] { let b2 = a | e << (4 * i); tot += w;
+            let al = self.allowed(b2); if al.is_empty() { continue; }
+            let rails = al.iter().any(|&(d, x)| d == UP || d == LEFT || x & 0xFFFF == b2 & 0xFFFF);
+            let nr = al.iter().filter(|&&(d, x)| d == UP || d == LEFT || x & 0xFFFF == b2 & 0xFFFF).count();
+            let best = al.iter().map(|&(_, x)| self.ahead(x, n - 1)).fold(f64::MIN, f64::max); sum += w * if !rails { self.off * best } else if nr == 1 { self.off1 * best } else { best }; } }
+        if tot > 0.0 { sum / tot } else { self.score(a) } }
+    fn answered(&self, a: Board) -> f64 { let (mut sum, mut tot) = (0f64, 0f64);
+        for i in 0..16 { if cell(a, i) != 0 { continue; } for (e, w) in [(1u64, 0.9), (2u64, 0.1)] { let b2 = a | e << (4 * i); tot += w;
+            let al = self.allowed(b2); if al.is_empty() { continue; }
+            // a reply outside the rails (the top row moves) is worth half
+            let rails = al.iter().any(|&(d, x)| d == UP || d == LEFT || x & 0xFFFF == b2 & 0xFFFF);
+            let nr = al.iter().filter(|&&(d, x)| d == UP || d == LEFT || x & 0xFFFF == b2 & 0xFFFF).count();
+            let best = al.iter().map(|&(_, x)| self.score(x)).fold(f64::MIN, f64::max); sum += w * if !rails { self.off * best } else if nr == 1 { self.off1 * best } else { best }; } }
+        if tot > 0.0 { sum / tot } else { self.score(a) } }
+    /// technique 10, the combination: from a board, the best line of up to n moves in which every move merges something
+    /// (new tiles are not counted: a combination is short). Returns the technique score at the end of the best line.
+    fn combo(&self, a: Board, n: usize) -> f64 { let base = self.score(a); if n == 0 { return base; }
+        let mut best = base;
+        for d in 0..4 { let (x, r) = self.t.mv(a, d); if x == a || r == 0 { continue; } let v = self.cdisc * self.combo(x, n - 1); if v > best { best = v; } }
+        best }
+    fn choose(&self, b: Board) -> Option<usize> {
+        let legal: Vec<(usize, Board)> = [UP, LEFT, RIGHT, DOWN].iter().map(|&d| (d, self.t.mv(b, d).0)).filter(|x| x.1 != b).collect();
+        if legal.is_empty() { return None; }
+        // technique 0, the rails: which moves are allowed
+        // technique 3, the valve: right may only move the working rows. With v >= 3 it must leave the two upper rows as they are
+        // (a row that slides to the right opens its head cell, and a small tile takes it).
+        let rows01 = |x: Board| x & 0xFFFF_FFFF;
+        // technique 4, the snake rails: the second row runs back under the top row. Any move is allowed that leaves the top row
+        // as it is or only merges inside it toward the corner (up and left always; right and down only if the top row stays).
+        let row0 = |x: Board| x & 0xFFFF;
+        let allowed: Vec<(usize, Board)> = legal.iter().copied().filter(|&(d, a)| if self.v >= 4 { d == UP || d == LEFT || row0(a) == row0(b) } else { d == UP || d == LEFT || (d == RIGHT && if self.v >= 3 { rows01(a) == rows01(b) } else { row_locked(b, 0) }) }).collect();
+        // technique 19, the reopening: the top row has open cells behind its tiles and up fills at least one of them with a tile
+        // that keeps the row in order: press up at once (every other move lets a small new tile take the cell).
+        if self.reopen { let ordered = |x: Board| { let mut prev = 16u32; let mut ok = true; for i in 0..4 { let e = cell(x, i); if e == 0 { continue; } if e > prev { ok = false; } prev = e; } ok };
+            let n0 = (0..4).filter(|&i| cell(b, i) != 0).count();
+            if n0 < 4 && cell(b, 0) != 0 && ordered(b) { if let Some(&(d, a)) = legal.iter().find(|x| x.0 == UP) {
+                let n1 = (0..4).filter(|&i| cell(a, i) != 0).count(); let lifted_min = (0..4).filter(|&i| cell(b, i) == 0 && cell(a, i) != 0).map(|i| cell(a, i)).min().unwrap_or(0);
+                if n1 > n0 && ordered(a) && lifted_min >= self.reopen_min { return Some(d); } } } }
+        // technique 27, close the turn at once: the top row is full, the cell under its end is empty and the second row holds
+        // tiles: slide the second row to the turn now (right), before a small tile takes the turn cell.
+        if self.turnfill && (0..4).all(|i| cell(b, i) != 0) && cell(b, 7) == 0 && (4..7).any(|i| cell(b, i) != 0) {
+            if let Some(&(d, a)) = legal.iter().find(|x| x.0 == RIGHT) { if a & 0xFFFF == b & 0xFFFF && cell(a, 7) != 0 && cell(a, 7) <= cell(b, 3).max(self.tf_any) { return Some(d); } } }
+        // technique 15, the reversible slide: when the top row is in order and every rail move would put a tile into it out of
+        // order (or no rail move exists), slide the top row to the right instead. The row keeps its order, the next left
+        // brings it back, and only a new tile on the corner cell (one chance in the number of empty cells) can spoil it.
+        if self.v >= 15 { let ordered = |x: Board| { let mut prev = 16u32; let mut ok = true; for i in 0..4 { let e = cell(x, i); if e == 0 { continue; } if e > prev { ok = false; } prev = e; } ok };
+            let rail: Vec<(usize, Board)> = legal.iter().copied().filter(|&(d, a)| d == UP || d == LEFT || a & 0xFFFF == b & 0xFFFF).collect();
+            if ordered(b) && cell(b, 0) != 0 && rail.iter().all(|&(_, a)| !ordered(a)) {
+                if let Some(&(d, a)) = legal.iter().find(|&&(d, a)| d == RIGHT && ordered(a) && (0..4).filter(|&i| cell(a, i) != 0).count() == (0..4).filter(|&i| cell(b, i) != 0).count()) { let _ = a; return Some(d); } } }
+        let al13 = self.allowed(b); let cand = if self.v >= 13 { &al13 } else if allowed.is_empty() { &legal } else { &allowed };
+        let mut best = cand[0]; let mut bs = f64::MIN;
+        if self.v >= 10 {
+            // every legal move is a candidate: a rail move by its usual value or by a combination that starts with it, a move
+            // off the rails (a drop, a slide of the top row) only by the combination it starts
+            // the rail moves by their usual value; a move off the rails (a drop, a slide of the top row) only on a crowded board
+            // (at most `cwhen` empty cells) and only if the combination it starts ends better than the best rail move
+            for &(d, a) in cand { let s = self.ahead(a, self.tiles_ahead); if s > bs { bs = s; best = (d, a); } }
+            if !allowed.is_empty() && empties(b) <= self.cwhen { for &(d, a) in &legal { if cand.iter().any(|x| x.0 == d) { continue; }
+                let c = self.coff * self.combo(a, self.clen); if c > bs { bs = c; best = (d, a); } } }
+            return Some(best.0); }
+        for &(d, a) in cand { let mut s = if self.v >= 5 { self.ahead(a, self.tiles_ahead) } else { self.score(a) };
+            // technique 1, the forced move: a new tile must not leave me without a move that keeps the rails.
+            // Share of the new tiles (2 or 4 on each empty cell) after which neither up nor left (nor right on a locked row) moves.
+            if self.v >= 1 && self.v < 5 { let (mut bad, mut tot) = (0f64, 0f64);
+                for i in 0..16 { if cell(a, i) != 0 { continue; } for (e, w) in [(1u64, 0.9), (2u64, 0.1)] { let b2 = a | e << (4 * i); tot += w;
+                    let ok = self.t.mv(b2, UP).0 != b2 || self.t.mv(b2, LEFT).0 != b2 || (row_locked(b2, 0) && self.t.mv(b2, RIGHT).0 != b2)
+                        || (self.v >= 4 && [RIGHT, DOWN].iter().any(|&d2| { let a2 = self.t.mv(b2, d2).0; a2 != b2 && a2 & 0xFFFF == b2 & 0xFFFF })); if !ok { bad += w; } } }
+                if tot > 0.0 { s -= 4.0 * val(max_exp(a)) as f64 * bad / tot; } }
+            if s > bs { bs = s; best = (d, a); } }
+        Some(best.0)
+    }
+}
+
+static PST: [std::sync::atomic::AtomicU64; 6] = [std::sync::atomic::AtomicU64::new(0), std::sync::atomic::AtomicU64::new(0), std::sync::atomic::AtomicU64::new(0), std::sync::atomic::AtomicU64::new(0), std::sync::atomic::AtomicU64::new(0), std::sync::atomic::AtomicU64::new(0)];
+static CAUSE: [std::sync::atomic::AtomicU64; 6] = [std::sync::atomic::AtomicU64::new(0), std::sync::atomic::AtomicU64::new(0), std::sync::atomic::AtomicU64::new(0), std::sync::atomic::AtomicU64::new(0), std::sync::atomic::AtomicU64::new(0), std::sync::atomic::AtomicU64::new(0)];
+static FORCED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0); static GF: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0); static LATE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+fn main() {
+    let a: Vec<String> = std::env::args().collect(); let games: usize = a[1].parse().unwrap(); let seed: u64 = a[2].parse().unwrap();
+    let opt = |n: &str| a.iter().position(|s| s == n).map(|i| a[i + 1].clone());
+    let v: usize = opt("--v").map_or(0, |x| x.parse().unwrap()); let deaths: usize = opt("--deaths").map_or(0, |x| x.parse().unwrap());
+    let keep: usize = opt("--hist").map_or(6, |x| x.parse().unwrap()); let watch: usize = opt("--watch").map_or(0, |x| x.parse().unwrap()); let wtop = a.iter().any(|x| x == "--wtop"); let wlast = a.iter().any(|x| x == "--wlast"); let wopen: u32 = opt("--wopen").map_or(0, |x| x.parse().unwrap()); let wfatal: usize = opt("--wfatal").map_or(0, |x| x.parse().unwrap());
+    let p = Player { v, t: Tables::new(), w2: opt("--w2").map_or(0.5, |x| x.parse().unwrap()), w6: opt("--w6").map_or(0.0, |x| x.parse().unwrap()), w7: opt("--w7").map_or(0.0, |x| x.parse().unwrap()), w8: opt("--w8").map_or(1.0, |x| x.parse().unwrap()), w9: opt("--w9").map_or(0.0, |x| x.parse().unwrap()), w11: opt("--w11").map_or(1.0, |x| x.parse().unwrap()), w14: opt("--w14").map_or(1.0, |x| x.parse().unwrap()), down_ok: !a.iter().any(|x| x == "--nodown"), wv: opt("--wv").map_or(2.0, |x| x.parse().unwrap()), wh: opt("--wh").map_or(1.0, |x| x.parse().unwrap()), we: opt("--we").map_or(0.25, |x| x.parse().unwrap()), w16: opt("--w16").map_or(0.0, |x| x.parse().unwrap()), w17: opt("--w17").map_or(0.0, |x| x.parse().unwrap()), w18: opt("--w18").map_or(0.0, |x| x.parse().unwrap()), h1: opt("--h1").map_or(0.6, |x| x.parse().unwrap()), wfeed: opt("--wfeed").map_or(1.0, |x| x.parse().unwrap()), reopen: a.iter().any(|x| x == "--reopen"), reopen_min: opt("--rmin").map_or(1, |x| x.parse().unwrap()), w23: opt("--w23").map_or(0.0, |x| x.parse().unwrap()), gamma: opt("--gamma").map_or(0.5, |x| x.parse().unwrap()), hole_breaks: a.iter().any(|x| x == "--holebreaks"), reg: opt("--reg").map_or(0, |x| x.parse().unwrap()), turnfill: a.iter().any(|x| x == "--turnfill"), tf_any: if a.iter().any(|x| x == "--tfany") { 16 } else { 0 }, off1: opt("--off1").map_or(1.0, |x| x.parse().unwrap()), wemp: opt("--wemp").map_or(0.0, |x| x.parse().unwrap()), wpair: opt("--wpair").map_or(0.5, |x| x.parse().unwrap()), wempabs: opt("--wempabs").map_or(8.0, |x| x.parse().unwrap()), cdisc: opt("--cdisc").map_or(0.97, |x| x.parse().unwrap()), coff: opt("--coff").map_or(0.9, |x| x.parse().unwrap()), clen: opt("--clen").map_or(3, |x| x.parse().unwrap()), cwhen: opt("--cwhen").map_or(0, |x| x.parse().unwrap()), margin: opt("--margin").map_or(0.1, |x| x.parse().unwrap()), off: opt("--off").map_or(0.5, |x| x.parse().unwrap()), tiles_ahead: opt("--ahead").map_or(1, |x| x.parse().unwrap()), deep_empties: opt("--when").map_or(16, |x| x.parse().unwrap()) };
+    // --eval HEX: the value the techniques give to each move of one board (cells in reading order, low nibble first in the hex word)
+    if let Some(h) = opt("--eval") { let b = u64::from_str_radix(&h, 16).unwrap(); println!("board {}", fmt(b));
+        for d in [LEFT, RIGHT, UP, DOWN] { let a = p.t.mv(b, d).0; if a == b { continue; }
+            println!("   {:5}: after {}   one tile ahead {:.1}   {} tiles ahead {:.1}   rail move: {}", ["left", "right", "up", "down"][d], fmt(a), p.answered(a), p.tiles_ahead, p.ahead(a, p.tiles_ahead), p.allowed(b).iter().any(|x| x.0 == d)); }
+        println!("   chosen: {:?}", p.choose(b).map(|d| ["left", "right", "up", "down"][d])); return; }
+    // --imitate FILE [--igames N] [--show K] [--phase E]: read the games of a master (boards as u64, games separated by a zero word),
+    // turn each board so that its chain runs along the top row from the top left corner, and compare the move of the
+    // techniques with the master's move. Prints the agreement by stage of the game and K boards of stage E where they differ.
+    if let Some(f) = opt("--imitate") { let raw: Vec<u64> = std::fs::read(&f).unwrap().chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect();
+        let ig: usize = opt("--igames").map_or(200, |x| x.parse().unwrap()); let show: usize = opt("--show").map_or(0, |x| x.parse().unwrap()); let phase: u32 = opt("--phase").map_or(0, |x| x.parse().unwrap());
+        use g2048::blkt::fsym; let names = ["left", "right", "up", "down"];
+        // direction map: the move d on a board is the move dm[k][d] on the board turned by k
+        let tb = &p.t; let test: Board = 0x0123_4012_3401_2340; let mut dm = [[9usize; 4]; 8];
+        for k in 0..8 { for d in 0..4 { let want = fsym(tb.mv(test, d).0, k); for d2 in 0..4 { if tb.mv(fsym(test, k), d2).0 == want { dm[k][d] = d2; } } assert!(dm[k][d] < 4); } }
+        let (mut agree, mut tot) = ([0u64; 16], [0u64; 16]); let mut conf = [[0u64; 4]; 4]; let mut shown = 0; let (mut g, mut i) = (0usize, 0usize);
+        let feats: Vec<(&str, Box<dyn Fn(Board) -> f64>)> = vec![
+            ("more empty cells", Box::new(|a| empties(a) as f64)),
+            ("the largest tile stays in the corner", Box::new(|a| (cell(a, 0) == max_exp(a)) as u8 as f64)),
+            ("the top row stays as it is or merges", Box::new(|a| -(register_top_disorder(a) as f64))),
+            ("more mass in order along the top row", Box::new(|a| { let mut m = 0u64; let mut prev = 16u32; for i in 0..4 { let e = cell(a, i); if e == 0 || e > prev { break; } m += val(e); prev = e; } m as f64 })),
+            ("more mass in order along the snake", Box::new(|a| snake_mass(a) as f64)),
+            ("more mass in order along parallel rows", Box::new(|a| chain_mass(a) as f64)),
+            ("less disorder in rows and columns", Box::new(|a| -(disorder(a) as f64))),
+            ("less disorder along the snake", Box::new(|a| -(snake_disorder(a) as f64))),
+            ("the large end of the second row at the turn", Box::new(|a| -(turn_gap(a) as f64))),
+            ("the second row packed to the right", Box::new(|a| -(loose_second_row(a) as f64))),
+            ("the second row packed to the left", Box::new(|a| { let mut n = 0; let mut hole = false; for c in 4..8 { if cell(a, c) == 0 { hole = true; } else if hole { n += 1; } } -(n as f64) })),
+            ("more twins side by side or one over the other", Box::new(|a| pairs(a) as f64)),
+            ("more tiles standing under their twin", Box::new(|a| { let mut v = 0u64; for r in 0..3 { for c in 0..4 { let e = cell(a, 4 * r + c); if e != 0 && cell(a, 4 * r + 4 + c) == e { v += val(e); } } } v as f64 })),
+            ("the top row full", Box::new(|a| (0..4).filter(|&i| cell(a, i) != 0).count() as f64)),
+            ("the left column full", Box::new(|a| (0..4).filter(|&r| cell(a, 4 * r) != 0).count() as f64)),
+            ("the bottom row not empty", Box::new(|a| ((12..16).any(|i| cell(a, i) != 0)) as u8 as f64)),
+            ("the largest merge made now", Box::new(|a| { let mut c = [0u8; 16]; for i in 0..16 { c[cell(a, i) as usize] += 1; } (1..16).rev().find(|&e| c[e] > 0).unwrap_or(0) as f64 * 0.0 + max_exp(a) as f64 })),
+        ];
+        let mut fstat: Vec<(u64, u64, f64)> = vec![(0, 0, 0.0); feats.len()]; let mut mst = [0u64; 6];
+        // the master's move by the state of the two upper rows (locked = full, no equal neighbours) and by which moves would change them
+        let mut by: std::collections::BTreeMap<String, [u64; 4]> = std::collections::BTreeMap::new(); let showdown: usize = opt("--showdown").map_or(0, |x| x.parse().unwrap()); let mut downs = 0usize;
+        while i + 1 < raw.len() && g < ig { let (b, b2) = (raw[i], raw[i + 1]); i += 1; if b == 0 { continue; } if b2 == 0 { g += 1; continue; }
+            // the master's move: the move after which b2 is the board plus one new tile
+            let md = (0..4).find(|&d| { let a = tb.mv(b, d).0; a != b && { let x = a ^ b2; x != 0 && (a & b2) == a && { let j = x.trailing_zeros() / 4; (x >> (4 * j)) <= 2 && (a >> (4 * j)) & 15 == 0 } } });
+            let Some(md) = md else { continue };
+            let k = (0..8).max_by_key(|&k| (if v >= 4 { snake_mass(fsym(b, k)) } else { chain_mass(fsym(b, k)) }, 8 - k)).unwrap(); let nb = fsym(b, k); let mdn = dm[k][md];
+            if mdn == DOWN && row_locked(nb, 0) && max_exp(nb) >= 10 && downs < showdown { downs += 1; println!("   master drops: {}  ->  {}", fmt(nb), fmt(tb.mv(nb, DOWN).0)); }
+            // which principle does the master obey: for each feature, among the boards where the legal moves differ on it, how often
+            // the master's move is (one of) the best for it
+            if max_exp(nb) >= 9 { let afters: Vec<(usize, Board)> = (0..4).map(|d| (d, tb.mv(nb, d).0)).filter(|x| x.1 != nb).collect();
+                if afters.len() >= 2 { for (fi, f) in feats.iter().enumerate() { let vals: Vec<(usize, f64)> = afters.iter().map(|&(d, a)| (d, (f.1)(a))).collect();
+                    let (mn, mxv) = vals.iter().fold((f64::MAX, f64::MIN), |acc, x| (acc.0.min(x.1), acc.1.max(x.1))); if mxv - mn < 1e-9 { continue; }
+                    fstat[fi].1 += 1; if vals.iter().any(|x| x.0 == mdn && x.1 >= mxv - 1e-9) { fstat[fi].0 += 1; }
+                    // chance level: share of the legal moves that are best
+                    fstat[fi].2 += vals.iter().filter(|x| x.1 >= mxv - 1e-9).count() as f64 / vals.len() as f64; } } }
+            if max_exp(nb) >= 9 { mst[0] += 1; let full = (0..4).all(|i| cell(nb, i) != 0); if full { mst[1] += 1; if row_locked(nb, 0) { mst[2] += 1; } }
+                if (4..8).all(|i| cell(nb, i) != 0) { mst[3] += 1; } mst[4] += empties(nb); if cell(nb, 0) == max_exp(nb) { mst[5] += 1; } }
+            let Some(rd) = p.choose(nb) else { continue }; let e = max_exp(b) as usize; tot[e] += 1; conf[rd][mdn] += 1;
+            if max_exp(b) >= 10 { let l0 = row_locked(nb, 0); let l1 = row_locked(nb, 1);
+                let ch = |d: usize, r: usize| { let a = tb.mv(nb, d).0; a != nb && (a >> (16 * r)) & 0xFFFF != (nb >> (16 * r)) & 0xFFFF };
+                let key = format!("top row {} | second row {} | left would move the second row: {} | right would: {}", if l0 { "locked" } else { "open  " }, if l1 { "locked" } else { "open  " }, if ch(LEFT, 1) { "yes" } else { "no " }, if ch(RIGHT, 1) { "yes" } else { "no " });
+                by.entry(key).or_insert([0; 4])[mdn] += 1; }
+            if rd == mdn { agree[e] += 1; } else if shown < show && (phase == 0 || e as u32 == phase) { shown += 1; println!("   {}   techniques: {}, master: {}", fmt(nb), names[rd], names[mdn]); } }
+        let (ta, tt): (u64, u64) = (agree.iter().sum(), tot.iter().sum()); println!("rails v{} against the master's moves ({} games, {} moves): the same move in {:.2}%", v, g, tt, 100.0 * ta as f64 / tt as f64);
+        for e in 6..15 { if tot[e] > 0 { println!("   largest tile {:5}: {:6.2}% of {} moves", 1u64 << e, 100.0 * agree[e] as f64 / tot[e] as f64, tot[e]); } }
+        println!("   the master's boards with a 512 or more: top row full {:.1}%, full and locked {:.1}%, second row full {:.1}%, largest tile in the corner {:.1}%, empty cells {:.2} on average",
+            100.0 * mst[1] as f64 / mst[0] as f64, 100.0 * mst[2] as f64 / mst[0] as f64, 100.0 * mst[3] as f64 / mst[0] as f64, 100.0 * mst[5] as f64 / mst[0] as f64, mst[4] as f64 / mst[0] as f64);
+        println!("   which principle the master obeys (boards with a 512 or more, only where the legal moves differ on it): its move is best for the principle | a random legal move would be");
+        let mut order: Vec<usize> = (0..feats.len()).collect(); order.sort_by(|&x, &y| { let (a, b) = (fstat[x], fstat[y]); (b.0 as f64 / b.1.max(1) as f64 - b.2 / b.1.max(1) as f64).partial_cmp(&(a.0 as f64 / a.1.max(1) as f64 - a.2 / a.1.max(1) as f64)).unwrap() });
+        for fi in order { let x = fstat[fi]; if x.1 > 0 { println!("     {:48} {:5.1}% | {:5.1}%   (on {:.1}% of the boards)", feats[fi].0, 100.0 * x.0 as f64 / x.1 as f64, 100.0 * x.2 / x.1 as f64, 100.0 * x.1 as f64 / tot.iter().sum::<u64>().max(1) as f64); } }
+        println!("   the master's move by the state of the upper rows (share of left, right, up, down; boards with a 1024 or more):");
+        for (k, c) in &by { let t: u64 = c.iter().sum(); if t > 2000 { println!("     {} : {:5.1}% {:5.1}% {:5.1}% {:5.1}%  ({} moves)", k, 100.0 * c[0] as f64 / t as f64, 100.0 * c[1] as f64 / t as f64, 100.0 * c[2] as f64 / t as f64, 100.0 * c[3] as f64 / t as f64, t); } }
+        println!("   techniques' move (rows) against the master's move (columns: left right up down):");
+        for r in 0..4 { println!("     {:5} {:8} {:8} {:8} {:8}", names[r], conf[r][0], conf[r][1], conf[r][2], conf[r][3]); }
+        return; }
+    // --line HEX WEIGHTS ARCH [--n N]: the master (network, 3-ply) plays N moves from the board, with the new tiles of this seed
+    if let Some(i) = a.iter().position(|s| s == "--line") { let mut b = u64::from_str_radix(&a[i + 1], 16).unwrap(); let net = g2048::net::Net::load(&a[i + 2], &a[i + 3]); let tb = Tables::new();
+        let s = g2048::search::Search::new(&net, &tb); let n: usize = opt("--n").map_or(14, |x| x.parse().unwrap()); let mut rng = Rng(seed.wrapping_mul(0x9E3779B97F4A7C15) + 7);
+        for _ in 0..n { let sc = s.scores(b, 3); let (mut bd, mut bs) = (4usize, f32::MIN); for q in 0..4 { if let Some(v) = sc[q] { if v > bs { bs = v; bd = q; } } }
+            if bd == 4 { println!("      {}   dead", fmt(b)); break; }
+            println!("      {}   {}   (techniques: {})", fmt(b), ["left", "right", "up", "down"][bd], p.choose(b).map_or("-", |d| ["left", "right", "up", "down"][d])); b = spawn(tb.mv(b, bd).0, &mut rng); }
+        return; }
+    // --coach WEIGHTS ARCH [--cply P] [--cmin E] [--cshow K]: a master (the network with a P-ply search) watches the games of the
+    // techniques and marks every move by what it loses against the master's own choice (in the master's points). Prints
+    // the K worst moves on boards whose largest tile is 2^E or more: the board, the move played, the master's move.
+    if let Some(i) = a.iter().position(|s| s == "--coach") { let net = g2048::net::Net::load(&a[i + 1], &a[i + 2]); let tb = Tables::new();
+        let cply: u32 = opt("--cply").map_or(2, |x| x.parse().unwrap()); let cmin: u32 = opt("--cmin").map_or(9, |x| x.parse().unwrap()); let cshow: usize = opt("--cshow").map_or(20, |x| x.parse().unwrap()); let cemp: u64 = opt("--cemp").map_or(0, |x| x.parse().unwrap());
+        let names = ["left", "right", "up", "down"];
+        let all: Vec<Vec<(f32, Board, usize, usize)>> = (0..games).into_par_iter().map(|g| { let s = g2048::search::Search::new(&net, &tb); let mut rng = Rng(seed.wrapping_mul(0x9E3779B97F4A7C15).wrapping_add(g as u64 * 0x2545F4914F6CDD1D + 1));
+            let mut b = new_game(&mut rng); let mut out = Vec::new();
+            loop { let Some(d) = p.choose(b) else { break };
+                if max_exp(b) >= cmin && empties(b) >= cemp { let sc = s.scores(b, cply); let (mut bd, mut bs) = (d, f32::MIN); for q in 0..4 { if let Some(v) = sc[q] { if v > bs { bs = v; bd = q; } } }
+                    if let Some(v) = sc[d] { if bd != d { out.push((bs - v, b, d, bd)); } } }
+                b = spawn(p.t.mv(b, d).0, &mut rng); }
+            out.sort_by(|x, y| y.0.partial_cmp(&x.0).unwrap()); out.truncate(40); out }).collect();
+        let mut flat: Vec<(f32, Board, usize, usize)> = all.into_iter().flatten().collect(); flat.sort_by(|x, y| y.0.partial_cmp(&x.0).unwrap());
+        println!("rails v{}: the {} moves the master marks worst (loss in the master's points), boards with a tile of {} or more:", v, cshow, 1u64 << cmin);
+        for x in flat.iter().take(cshow) { println!("   {:9.0}   {}   played {}, master {}", x.0, fmt(x.1), names[x.2], names[x.3]); }
+        return; }
+    // direction map: the move d on a board is the move dm[k][d] on the board turned by k
+    let dm: [[usize; 4]; 8] = { let test: Board = 0x0123_4012_3401_2340; let mut m = [[9usize; 4]; 8];
+        for k in 0..8 { for d in 0..4 { let want = g2048::blkt::fsym(p.t.mv(test, d).0, k); for d2 in 0..4 { if p.t.mv(g2048::blkt::fsym(test, k), d2).0 == want { m[k][d] = d2; } } assert!(m[k][d] < 4); } } m };
+    let res: Vec<(u32, u64, Vec<Board>)> = (0..games).into_par_iter().map(|g| { let mut rng = Rng(seed.wrapping_mul(0x9E3779B97F4A7C15).wrapping_add(g as u64 * 0x2545F4914F6CDD1D + 1));
+        let mut b = new_game(&mut rng); let mut hist: Vec<Board> = Vec::new(); let mut moves = 0u64; let (mut forced, mut first_forced) = (0u64, 0u64); let mut recent: Vec<(Board, usize)> = Vec::new(); let mut seen: Option<Vec<(Board, usize)>> = None; let mut frame = 0usize; let mut cause = 5usize; let mut cause_exp = 0u32; let mut since = 99usize; let mut fatal: Option<(Board, usize, usize, bool)> = None;
+        loop { hist.push(b); if hist.len() > keep { hist.remove(0); }
+            // technique 12, read the board from its best corner: the rails are laid from the corner and along the edge where the
+            // board is in the best order (the master re-forms after every big merge). The frame changes only for a clear gain.
+            if p.v >= 12 { let cur = p.score(g2048::blkt::fsym(b, frame)); let (mut bk, mut bv) = (frame, cur);
+                for k in 0..8 { let v = p.score(g2048::blkt::fsym(b, k)); if v > bv { bv = v; bk = k; } }
+                if bv > cur * (1.0 + p.margin) + 1.0 { frame = bk; } }
+            let fb = if p.v >= 12 { g2048::blkt::fsym(b, frame) } else { b };
+            let Some(fd) = p.choose(fb) else { break }; let d = if p.v >= 12 { (0..4).find(|&q| dm[frame][q] == fd).unwrap() } else { fd };
+            let a = p.t.mv(b, d).0;
+            { let fa = if p.v >= 12 { g2048::blkt::fsym(a, frame) } else { a };
+              let topbad = |x: Board| max_exp(x) >= 9 && (cell(x, 0) < cell(x, 1) || cell(x, 1) < cell(x, 2) || (cell(x, 2) < cell(x, 3) && cell(x, 3) >= 6));
+              if topbad(fa) && !topbad(fb) { let railmove = p.allowed(fb).iter().any(|x| x.0 == UP || x.0 == LEFT || x.1 & 0xFFFF == fb & 0xFFFF);
+                  cause = if !railmove { 0 } else if fd == UP { 1 } else if fd == LEFT { 2 } else if fd == DOWN { 3 } else { 4 }; cause_exp = max_exp(b);
+                  let nal = p.allowed(fb).len(); fatal = Some((fb, fd, nal, railmove)); } }
+            if watch > 0 && g < watch && seen.is_none() && !wlast { recent.push((b, d)); if recent.len() > 7 { recent.remove(0); }
+                let topbad = |x: Board| max_exp(x) >= 9 && (cell(x, 0) < cell(x, 1) || cell(x, 1) < cell(x, 2));
+                if (wtop && topbad(a) && !topbad(b)) || (!wtop && register_break(a) >= 64 && register_break(b) < 64) { let mut w = recent.clone(); w.push((a, 4)); seen = Some(w); } }
+            // --wlast: the same watch, but keep the LAST time the top row went out of order (the one the game never repaired)
+            if watch > 0 && g < watch && wlast { recent.push((b, d)); if recent.len() > 9 { recent.remove(0); }
+                let topbad = |x: Board| max_exp(x) >= 9 && (cell(x, 0) < cell(x, 1) || cell(x, 1) < cell(x, 2) || cell(x, 2) < cell(x, 3) && cell(x, 3) >= 6);
+                if topbad(a) && !topbad(b) { let mut w = recent.clone(); w.push((a, 4)); seen = Some(w); } } if d != UP && d != LEFT && a & 0xFFFF != b & 0xFFFF { forced += 1; if first_forced == 0 { first_forced = moves + 1; } }
+            // --wopen E: print the boards of the first games from the moment a tile 2^E is made
+            if wopen > 0 && g < 3 { if max_exp(a) == wopen && max_exp(b) < wopen { since = 0; println!("  game {}: the {} is made", g, 1u64 << wopen); }
+                if since < 16 { println!("      {}   {}   frame {}", fmt(b), ["left", "right", "up", "down"][d], frame); since += 1; } }
+            if max_exp(b) >= 9 { let fbb = if p.v >= 12 { g2048::blkt::fsym(b, frame) } else { b }; PST[0].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if (0..4).all(|i| cell(fbb, i) != 0) { PST[1].fetch_add(1, std::sync::atomic::Ordering::Relaxed); if row_locked(fbb, 0) { PST[2].fetch_add(1, std::sync::atomic::Ordering::Relaxed); } }
+                if (4..8).all(|i| cell(fbb, i) != 0) { PST[3].fetch_add(1, std::sync::atomic::Ordering::Relaxed); } PST[4].fetch_add(empties(fbb), std::sync::atomic::Ordering::Relaxed);
+                if cell(fbb, 0) == max_exp(fbb) { PST[5].fetch_add(1, std::sync::atomic::Ordering::Relaxed); } }
+            b = spawn(a, &mut rng); moves += 1; }
+        if watch > 0 && g < watch { if let Some(w) = &seen { let mut o = format!("  game {}: the register breaks (a tile of 64 or more behind a smaller one in the two upper rows)\n", g); for (h, m) in w { o += &format!("      {}   {}\n", fmt(*h), ["left", "right", "up", "down", ""][*m]); } print!("{}", o); } }
+        FORCED.fetch_add(forced, std::sync::atomic::Ordering::Relaxed); if forced > 0 { GF.fetch_add(1, std::sync::atomic::Ordering::Relaxed); LATE.fetch_add(moves - first_forced, std::sync::atomic::Ordering::Relaxed); }
+        CAUSE[cause].fetch_add(1, std::sync::atomic::Ordering::Relaxed); let _ = cause_exp;
+        if wfatal > 0 && g < wfatal { if let Some((fb, fd, nal, rm)) = fatal { println!("   fatal: {}   played {}   ({} rail moves{})", fmt(fb), ["left", "right", "up", "down"][fd], if rm { nal } else { 0 }, if rm { "" } else { ", forced" }); } }
+        (max_exp(b), moves, hist) }).collect();
+    { let c: Vec<u64> = CAUSE.iter().map(|x| x.load(std::sync::atomic::Ordering::Relaxed)).collect(); let t: u64 = c.iter().sum();
+      println!("   the last time the top row went out of order (never repaired): no rail move was left {:.1}% | an up move {:.1}% | a left move {:.1}% | a down move {:.1}% | a right move {:.1}% | the top row was in order at the end {:.1}%",
+        100.0 * c[0] as f64 / t as f64, 100.0 * c[1] as f64 / t as f64, 100.0 * c[2] as f64 / t as f64, 100.0 * c[3] as f64 / t as f64, 100.0 * c[4] as f64 / t as f64, 100.0 * c[5] as f64 / t as f64); }
+    { let q: Vec<f64> = PST.iter().map(|x| x.load(std::sync::atomic::Ordering::Relaxed) as f64).collect();
+      println!("   the player's boards with a 512 or more: top row full {:.1}%, full and locked {:.1}%, second row full {:.1}%, largest tile in the corner {:.1}%, empty cells {:.2} on average", 100.0 * q[1] / q[0], 100.0 * q[2] / q[0], 100.0 * q[3] / q[0], 100.0 * q[5] / q[0], q[4] / q[0]); }
+    println!("   moves that broke the top row (forced, no rail move was left): {:.2} per game, in {:.1}% of the games; those games last {:.0} more moves after the first one",
+        FORCED.load(std::sync::atomic::Ordering::Relaxed) as f64 / games as f64, 100.0 * GF.load(std::sync::atomic::Ordering::Relaxed) as f64 / games as f64, LATE.load(std::sync::atomic::Ordering::Relaxed) as f64 / GF.load(std::sync::atomic::Ordering::Relaxed).max(1) as f64);
+    let n = res.len() as f64; println!("rails v{}: {} games, mean length {:.0} moves", v, games, res.iter().map(|x| x.1 as f64).sum::<f64>() / n);
+    for e in 9..=15 { let c = res.iter().filter(|x| x.0 >= e).count(); println!("   reach {:5}: {:6.2}%", 1u64 << e, 100.0 * c as f64 / n); }
+    // where the order of the snake first breaks on the last board of each game (0 to 15 = position along the snake, 16 = whole)
+    { let mut at = [0u64; 5]; for x in &res { let b = *x.2.last().unwrap(); let mut prev = 16u32; let mut i = 0; while i < 16 { let e = cell(b, SNAKE[i]); if e == 0 || e > prev { break; } prev = e; i += 1; } at[(i / 4).min(4)] += 1; }
+      println!("   last board: the snake is in order up to the top row {:.1}%, second row {:.1}%, third row {:.1}%, bottom row {:.1}%, all sixteen cells {:.1}%", 100.0 * at[0] as f64 / n, 100.0 * at[1] as f64 / n, 100.0 * at[2] as f64 / n, 100.0 * at[3] as f64 / n, 100.0 * at[4] as f64 / n); }
+    // tile sum at the death, by largest tile reached: how far into the next stage the games get
+    { for e in 10..14u32 { let mut v: Vec<u64> = res.iter().filter(|x| x.0 == e).map(|x| { let b = *x.2.last().unwrap(); (0..16).map(|i| val(cell(b, i))).sum::<u64>() }).collect(); if v.len() < 20 { continue; } v.sort();
+        println!("   games that end with a largest tile of {:5} ({} games): tile sum at the death: tenth {}, median {}, ninetieth {} (the next tile needs {})", 1u64 << e, v.len(), v[v.len() / 10], v[v.len() / 2], v[v.len() * 9 / 10], 2u64 << e); } }
+    if deaths > 0 { let mut r: Vec<&(u32, u64, Vec<Board>)> = res.iter().collect(); r.sort_by_key(|x| x.1); let step = (r.len() / deaths).max(1);
+        for x in r.iter().step_by(step).take(deaths) { println!("  a game of {} moves, largest tile {}:", x.1, 1u64 << x.0); for h in &x.2 { println!("      {}", fmt(*h)); } } }
+}

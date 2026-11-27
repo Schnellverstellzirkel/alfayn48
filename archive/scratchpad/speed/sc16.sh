@@ -1,0 +1,4 @@
+#!/bin/bash
+cd /home/amipo/workspace/Glass-of-water/g2048; B=lines,squares,L,T,S
+/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/shapecheck_v16 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/g_big_r1.bin $B --stages 11,12,13 --layout eval/tdlines_layout_big.txt --boards 300000 --dump /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/dump_v30_a4_min13.bin 2>&1 | tail -5 | cut -c1-250
+/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/shapecheck_v16 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/five4.ltab $B --stages 11,12,13 --boards 200000 2>&1 | tail -3 | cut -c1-200

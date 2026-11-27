@@ -1,0 +1,4 @@
+4 arrangements seen on 4 boards of tile sum 31744 and more, 4 listed (seen at least 1 times), they hold 100.000% of the boards
+G = 9 from 0, 4 arrangements in 1 families, tile sums 31744 to 32384, 70088764924 states (16 bits)
+   family 14 13 12 11 10 (G 9) : 5 chain tiles, chain sum 31744, 4 arrangements, first 14 13 12 11 / 10  .  .  . /  .  .  .  . /  .  .  .  .
+probe: 0 of 3686 boards are in the table

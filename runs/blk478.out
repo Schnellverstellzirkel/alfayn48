@@ -1,0 +1,173 @@
+4 rows, G = 7, 8 blocks, 8 free cells, 12870 layouts, 74192988870 states, largest layer 4.29 GB of values
+probe: 39209 of 39209 boards fit a listed layout
+  half-sum 106, 14.1% of the states, 63 s
+  half-sum 92, 25.0% of the states, 125 s
+  half-sum 82, 35.6% of the states, 191 s
+  half-sum 74, 45.3% of the states, 255 s
+  half-sum 66, 55.2% of the states, 321 s
+  half-sum 59, 64.4% of the states, 384 s
+  half-sum 52, 73.3% of the states, 450 s
+  half-sum 44, 82.1% of the states, 515 s
+  half-sum 34, 90.4% of the states, 576 s
+  half-sum 19, 98.2% of the states, 637 s
+solved in 651 s (51 s pass A, 568 s pass V), 1.14e8 states per second
+value from the empty region with one spawn, by layout of the blocks: best 0.89752, median 0.76368, worst 0.45015
+   0.89752  XX../XX../XX../XX..
+   0.89752  XXXX/XXXX/..../....
+   0.89752  ..XX/..XX/..XX/..XX
+   0.89752  ..../..../XXXX/XXXX
+   0.89708  ..XX/..XX/XX../XX..
+   0.89708  XX../XX../..XX/..XX
+   0.89708  .XX./.XX./X..X/X..X
+   0.89708  ..XX/.XX./XX../X..X
+   0.89708  XX../.XX./..XX/X..X
+   0.89708  XX../.X.X/X.X./..XX
+   0.89708  ..XX/X.X./.X.X/XX..
+   0.89708  .X.X/.X.X/X.X./X.X.
+probe: mean value 0.89034 over 39209 boards (all 39209 boards, the others at 0: 0.89034) | lowest 0.0000, tenth 0.8742, median 0.8995, highest 1.0000
+   XXXX/XXXX/..../....  9008 boards, mean 0.89910
+   XXXX/XXX./X.../....  80 boards, mean 0.86128
+   XXX./XXXX/X.../....  77 boards, mean 0.76034
+   .XXX/XXXX/X.../....  278 boards, mean 0.86616
+   XXXX/XXX./.X../....  17 boards, mean 0.66266
+   XXXX/.XXX/.X../....  2 boards, mean 1.00000
+   XXX./XXXX/.X../....  4 boards, mean 0.90110
+   .XXX/XXXX/.X../....  28 boards, mean 0.94966
+   .XXX/XXX./XX../....  15 boards, mean 0.83161
+   .XXX/.XXX/XX../....  3 boards, mean 1.00000
+   XXXX/XXX./..X./....  6 boards, mean 0.63507
+   XXXX/.XXX/..X./....  2 boards, mean 1.00000
+   XXX./XXXX/..X./....  12 boards, mean 1.00000
+   .XXX/XXXX/..X./....  6 boards, mean 1.00000
+   .XXX/XXX./.XX./....  1 boards, mean 1.00000
+   XXX./.XXX/.XX./....  3 boards, mean 1.00000
+   XXXX/.XXX/...X/....  107 boards, mean 0.92231
+   XXX./XXXX/...X/....  219 boards, mean 0.94786
+   X.XX/XXXX/...X/....  3 boards, mean 1.00000
+   .XXX/XXXX/...X/....  79 boards, mean 0.61757
+   .XXX/.XXX/X..X/....  3 boards, mean 0.77159
+   XX../XXXX/X..X/....  5 boards, mean 1.00000
+   .XX./XXXX/X..X/....  90 boards, mean 0.99643
+   ..XX/XXXX/X..X/....  5 boards, mean 0.91432
+   ..X./XXXX/XX.X/....  1 boards, mean 1.00000
+   XXX./XXX./..XX/....  1 boards, mean 1.00000
+   XXX./.XXX/..XX/....  1 boards, mean 1.00000
+   .XX./XXXX/..XX/....  3 boards, mean 1.00000
+   XXXX/.X../.XXX/....  10 boards, mean 0.01421
+   .XXX/.XXX/X.../X...  4 boards, mean 0.90417
+   XXX./XX../XX../X...  156 boards, mean 0.86847
+   XX../XXX./XX../X...  16 boards, mean 1.00000
+   .XX./XXX./XX../X...  6 boards, mean 1.00000
+   .X.X/XXXX/X.../.X..  1 boards, mean 0.00014
+   XXX./XX../XX../.X..  106 boards, mean 0.61498
+   XX../XXX./XX../.X..  3 boards, mean 1.00000
+   .XX./XXX./XX../.X..  3 boards, mean 1.00000
+   XX../XX../XXX./.X..  12 boards, mean 1.00000
+   .XX./XX../XXX./.X..  1 boards, mean 1.00000
+   .X../XXXX/X..X/.X..  1 boards, mean 0.00019
+   ..X./XXXX/X..X/.X..  1 boards, mean 0.00462
+   .XXX/..XX/..XX/.X..  1 boards, mean 0.04172
+   ..XX/..XX/.XXX/.X..  1 boards, mean 1.00000
+   XXX./XX../.X../XX..  5 boards, mean 0.95068
+   XX../XX../XX../XX..  8675 boards, mean 0.89832
+   .XX./XX../XX../XX..  274 boards, mean 0.84384
+   ..XX/XX../XX../XX..  6 boards, mean 0.89170
+   .X../XXX./XX../XX..  16 boards, mean 0.95950
+   ..X./XXX./XX../XX..  2 boards, mean 1.00000
+   XX../XX../.XX./XX..  1 boards, mean 0.10338
+   .XX./XX../.XX./XX..  5 boards, mean 0.00301
+   X.../XX../XXX./XX..  1 boards, mean 0.67652
+   .X../XX../XXX./XX..  4 boards, mean 1.00000
+   .XX./..XX/..XX/XX..  1 boards, mean 0.90000
+   ..XX/..XX/..XX/XX..  5 boards, mean 0.79776
+   .X.X/XXXX/X.../..X.  4 boards, mean 0.00001
+   XXX./XX../XX../..X.  6 boards, mean 0.81680
+   XX../XX../XXX./..X.  1 boards, mean 1.00000
+   .X../XXXX/X..X/..X.  1 boards, mean 0.00000
+   .XXX/..XX/..XX/..X.  57 boards, mean 0.57696
+   ..XX/.XXX/..XX/..X.  6 boards, mean 0.93463
+   .XX./..XX/.XXX/..X.  1 boards, mean 1.00000
+   ..XX/..XX/.XXX/..X.  15 boards, mean 1.00000
+   ...X/.XXX/.XXX/..X.  4 boards, mean 1.00000
+   XXXX/.X../.X../.XX.  1 boards, mean 0.03797
+   XXX./XX../.X../.XX.  7 boards, mean 0.64347
+   XXXX/..X./.X../.XX.  5 boards, mean 0.07370
+   XX../XX../XX../.XX.  371 boards, mean 0.73822
+   .XX./XX../XX../.XX.  89 boards, mean 0.98058
+   .X../XXX./XX../.XX.  1 boards, mean 1.00000
+   .XXX/..XX/..X./.XX.  4 boards, mean 1.00000
+   .XX./XX../.XX./.XX.  2 boards, mean 0.00030
+   .XX./.XX./.XX./.XX.  4 boards, mean 0.08969
+   ..XX/.XX./.XX./.XX.  1 boards, mean 0.03358
+   ..XX/..XX/.XX./.XX.  6 boards, mean 0.82289
+   .X../XX../XXX./.XX.  1 boards, mean 1.00000
+   ...X/X..X/XXX./.XX.  1 boards, mean 1.00000
+   .XX./..XX/..XX/.XX.  89 boards, mean 0.99136
+   ..XX/..XX/..XX/.XX.  303 boards, mean 0.80947
+   ..X./..XX/.XXX/.XX.  5 boards, mean 0.80068
+   ...X/..XX/.XXX/.XX.  6 boards, mean 0.95705
+   ..../XX../XXXX/.XX.  1 boards, mean 1.00000
+   ..../X.X./XXXX/.XX.  1 boards, mean 1.00000
+   ..../X..X/XXXX/.XX.  74 boards, mean 0.99767
+   ..../.X.X/XXXX/.XX.  1 boards, mean 1.00000
+   ..../..XX/XXXX/.XX.  3 boards, mean 1.00000
+   X.../XX../XX../XXX.  97 boards, mean 0.81818
+   .X../XX../XX../XXX.  69 boards, mean 0.66506
+   ..X./XX../XX../XXX.  1 boards, mean 0.41477
+   ...X/...X/XXX./XXX.  6 boards, mean 0.88892
+   ..../..XX/XXX./XXX.  8 boards, mean 0.47685
+   ..../..XX/.XXX/XXX.  2 boards, mean 1.00000
+   ..../X.../XXXX/XXX.  20 boards, mean 0.97645
+   ..../.X../XXXX/XXX.  1 boards, mean 1.00000
+   ..../..X./XXXX/XXX.  23 boards, mean 0.61176
+   ..../...X/XXXX/XXX.  300 boards, mean 0.78437
+   XXX./XXX./...X/...X  5 boards, mean 0.92333
+   .XX./XXX./..XX/...X  1 boards, mean 1.00000
+   .XXX/..XX/..XX/...X  68 boards, mean 0.84634
+   .XX./.XXX/..XX/...X  1 boards, mean 1.00000
+   ..XX/.XXX/..XX/...X  28 boards, mean 0.83807
+   ..X./.XXX/.XXX/...X  2 boards, mean 1.00000
+   ..X./XXXX/X.../.X.X  1 boards, mean 0.00483
+   ...X/XXXX/.X../.X.X  1 boards, mean 0.01512
+   ..XX/.XX./X.../XX.X  1 boards, mean 0.04141
+   ..X./.XXX/X.../XX.X  1 boards, mean 0.03241
+   ...X/.XXX/.X../XX.X  1 boards, mean 0.04156
+   XXXX/.X../.X../..XX  1 boards, mean 0.04036
+   XXX./XX../.X../..XX  1 boards, mean 0.10000
+   XX../XX../XX../..XX  4 boards, mean 0.79303
+   XXXX/..X./..X./..XX  2 boards, mean 0.13013
+   ..XX/XXX./..X./..XX  1 boards, mean 0.11748
+   .XXX/..XX/..X./..XX  2 boards, mean 1.00000
+   ..XX/..XX/.XX./..XX  15 boards, mean 0.10029
+   .XX./.XX./..XX/..XX  1 boards, mean 0.00000
+   ..XX/.XX./..XX/..XX  1 boards, mean 0.00000
+   XX../..XX/..XX/..XX  3 boards, mean 0.90556
+   .XX./..XX/..XX/..XX  196 boards, mean 0.95336
+   ..XX/..XX/..XX/..XX  8745 boards, mean 0.89749
+   .X../.XXX/..XX/..XX  1 boards, mean 1.00000
+   ..X./.XXX/..XX/..XX  10 boards, mean 1.00000
+   ..X./..XX/.XXX/..XX  3 boards, mean 1.00000
+   ...X/..XX/.XXX/..XX  8 boards, mean 0.87855
+   ..../XX../XXX./.XXX  1 boards, mean 1.00000
+   ..../.XX./XXX./.XXX  2 boards, mean 1.00000
+   XX../.X../..XX/.XXX  1 boards, mean 0.09100
+   .XX./.X../..XX/.XXX  2 boards, mean 0.09000
+   .XX./..X./..XX/.XXX  5 boards, mean 0.53869
+   ..XX/..X./..XX/.XXX  5 boards, mean 0.95068
+   X.../..XX/..XX/.XXX  3 boards, mean 0.33639
+   .X../..XX/..XX/.XXX  1 boards, mean 0.24118
+   ..X./..XX/..XX/.XXX  73 boards, mean 0.58175
+   ...X/..XX/..XX/.XXX  168 boards, mean 0.85551
+   X.../X.../.XXX/.XXX  3 boards, mean 0.84451
+   ..../XX../.XXX/.XXX  1 boards, mean 1.00000
+   ..../X..X/.XXX/.XXX  2 boards, mean 0.70738
+   ..../X.../XXXX/.XXX  237 boards, mean 0.87081
+   ..../.X../XXXX/.XXX  13 boards, mean 0.95588
+   ..../..X./XXXX/.XXX  2 boards, mean 1.00000
+   ..../...X/XXXX/.XXX  65 boards, mean 0.75938
+   ..../X.../XXX./XXXX  105 boards, mean 0.89963
+   ..../.X../XXX./XXXX  1 boards, mean 1.00000
+   ..../.X../.XXX/XXXX  2 boards, mean 1.00000
+   ..../..X./.XXX/XXXX  7 boards, mean 0.92752
+   ..../...X/.XXX/XXXX  180 boards, mean 0.87597
+   ..../..../XXXX/XXXX  8252 boards, mean 0.89898

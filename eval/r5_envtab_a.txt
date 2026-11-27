@@ -1,0 +1,59 @@
+huge pages on the layer arrays (HUGE=1): false
+file: 368 layers, 108307763 boards. Selected the 20 largest layers: 263 to 282, 47700374 boards, sizes 1307307 to 3354778.
+loaded layers not sorted in the file: 22 (sorted here). duplicate boards removed: 0. layers whose tile sum is not 32276 + 2 i: 0
+bits per board on the selected layers: delta + variable-length bytes 23.34 (per layer 22.72 to 24.65), Elias-Fano 44.59 (per layer 44.16 to 45.49), raw 64
+distinct high 32 bits: 3558718 for 47700374 boards (13.4 boards per prefix). 4 low bytes + 8 bytes per prefix: 36.77 bits per board
+build with 1 thread(s): 50054031 boards in 2.562 s wall, 51.2 ns per board wall, 51.3 ns per board CPU, 20.00 bytes per board
+build with 4 thread(s): 50054031 boards in 0.776 s wall, 15.5 ns per board wall, 56.9 ns per board CPU, 20.00 bytes per board
+load of the prefix table of the directories (DIRLOAD): 60%
+directory with 28 prefix bits, 4 threads: 1.8 ns per board wall, 2.8 ns per board CPU, 25.95 boards per prefix, 0.93 bytes per board
+directory with 32 prefix bits, 4 threads: 4.6 ns per board wall, 6.8 ns per board CPU, 13.07 boards per prefix, 1.84 bytes per board
+directory with 36 prefix bits, 4 threads: 8.0 ns per board wall, 13.4 ns per board CPU, 6.71 boards per prefix, 3.58 bytes per board
+directory with 40 prefix bits, 4 threads: 11.8 ns per board wall, 26.8 ns per board CPU, 3.62 boards per prefix, 6.64 bytes per board
+directory with 32 prefix bits, 4 threads: 2.6 ns per board wall, 4.6 ns per board CPU, 13.07 boards per prefix, 1.84 bytes per board
+row directory, 1 thread: 2.4 ns per board wall, 2.4 ns per board CPU, 13.07 boards per pair of rows, 0.57 bytes per board (22 layers loaded, the others cost 256 KiB each)
+filter with 12 bits per board, 4 threads (one layer per thread): 5.3 ns per board wall, 7.2 ns per board CPU, 1.50 bytes per board
+
+1 thread(s), one chunk of 4096 boards out of 8:
+variant          boards     lookups   per board   found   wall s    CPU s   wall ns/lookup   CPU ns/lookup   minus gen (CPU)   CPU ns/board   checksum
+gen              6007525   189354166     31.52   0.0000     0.25     0.25            1.3             1.3               0.0           41.6   09629e093ffb7d02 
+bsearch          6007525   189354166     31.52   0.3094     7.28     7.28           38.5            38.4              37.1         1211.8   00004329e1be2d78 same as bsearch
+find             6007525   189354166     31.52   0.3094     8.27     8.28           43.7            43.7              42.4         1378.3   00004329e1be2d78 same as bsearch
+batch            6007525   189354166     31.52   0.3094     5.63     5.63           29.7            29.7              28.4          937.2   00004329e1be2d78 same as bsearch
+rows             6007525   189354166     31.52   0.3094     6.67     6.67           35.2            35.2              33.9         1110.3   00004329e1be2d78 same as bsearch
+filter+dir32     6007525   189354166     31.52   0.3094     5.13     5.13           27.1            27.1              25.8          853.9   00004329e1be2d78 same as bsearch
+filter only      6007525   189354166     31.52   0.3173     1.82     1.82            9.6             9.6               8.3          303.0   0000000000000000 
+dir28            6007525   189354166     31.52   0.3094     5.41     5.41           28.6            28.6              27.3          900.5   00004329e1be2d78 same as bsearch
+dir32            6007525   189354166     31.52   0.3094     5.03     5.03           26.6            26.6              25.2          837.3   00004329e1be2d78 same as bsearch
+dir36            6007525   189354166     31.52   0.3094     5.09     5.10           26.9            26.9              25.6          848.9   00004329e1be2d78 same as bsearch
+dir40            6007525   189354166     31.52   0.3094     5.43     5.43           28.7            28.7              27.4          903.9   00004329e1be2d78 same as bsearch
+dirbatch32       6007525   189354166     31.52   0.3094     4.94     4.94           26.1            26.1              24.8          822.3   00004329e1be2d78 same as bsearch
+solve_bs         6007525           0      0.00   0.0000     8.20     8.20           43.3            43.3              42.0         1365.0   006b612c67c00339 same as solve_bs
+solve_tab        6007525           0      0.00   0.0000     5.80     5.79           30.6            30.6              29.3          963.8   006b612c67c00339 same as solve_bs
+solve_dir32      6007525           0      0.00   0.0000     5.45     5.45           28.8            28.8              27.5          907.2   006b612c67c00339 same as solve_bs
+solve_rows       6007525           0      0.00   0.0000     6.54     6.55           34.5            34.6              33.3         1090.3   006b612c67c00339 same as solve_bs
+solve_fdir32     6007525           0      0.00   0.0000     6.02     6.01           31.8            31.7              30.4         1000.4   006b612c67c00339 same as solve_bs
+solve_dirb32     6007525           0      0.00   0.0000     5.16     5.17           27.3            27.3              26.0          860.6   006b612c67c00339 same as solve_bs
+
+4 thread(s), one chunk of 4096 boards out of 2:
+variant          boards     lookups   per board   found   wall s    CPU s   wall ns/lookup   CPU ns/lookup   minus gen (CPU)   CPU ns/board   checksum
+gen             23878470   752752862     31.52   0.0000     0.37     1.45            0.5             1.9               0.0           60.7   68829c3007a83588 
+bsearch         23878470   752752862     31.52   0.3089    13.32    50.46           17.7            67.0              65.1         2113.2   00010bf0057e1799 same as bsearch
+find            23878470   752752862     31.52   0.3089    12.16    42.94           16.2            57.0              55.1         1798.3   00010bf0057e1799 same as bsearch
+batch           23878470   752752862     31.52   0.3089     7.50    27.98           10.0            37.2              35.2         1171.8   00010bf0057e1799 same as bsearch
+rows            23878470   752752862     31.52   0.3089    10.41    37.22           13.8            49.4              47.5         1558.7   00010bf0057e1799 same as bsearch
+filter+dir32    23878470   752752862     31.52   0.3089     8.15    28.45           10.8            37.8              35.9         1191.4   00010bf0057e1799 same as bsearch
+filter only     23878470   752752862     31.52   0.3169     3.02    10.83            4.0            14.4              12.5          453.5   0000000000000000 
+dir28           23878470   752752862     31.52   0.3089     8.03    28.74           10.7            38.2              36.3         1203.6   00010bf0057e1799 same as bsearch
+dir32           23878470   752752862     31.52   0.3089     7.85    26.40           10.4            35.1              33.1         1105.6   00010bf0057e1799 same as bsearch
+dir36           23878470   752752862     31.52   0.3089     7.22    26.62            9.6            35.4              33.4         1114.8   00010bf0057e1799 same as bsearch
+dir40           23878470   752752862     31.52   0.3089     8.39    28.36           11.1            37.7              35.7         1187.7   00010bf0057e1799 same as bsearch
+dirbatch32      23878470   752752862     31.52   0.3089     7.21    26.54            9.6            35.3              33.3         1111.5   00010bf0057e1799 same as bsearch
+solve_bs        23878470           0      0.00   0.0000    14.38    54.34           19.1            72.2              70.3         2275.7   01aa81075f4a343c same as solve_bs
+solve_tab       23878470           0      0.00   0.0000     8.18    29.68           10.9            39.4              37.5         1243.0   01aa81075f4a343c same as solve_bs
+solve_dir32     23878470           0      0.00   0.0000     8.20    28.80           10.9            38.3              36.3         1206.1   01aa81075f4a343c same as solve_bs
+solve_rows      23878470           0      0.00   0.0000     9.69    35.99           12.9            47.8              45.9         1507.2   01aa81075f4a343c same as solve_bs
+solve_fdir32    23878470           0      0.00   0.0000     8.04    28.89           10.7            38.4              36.5         1209.9   01aa81075f4a343c same as solve_bs
+solve_dirb32    23878470           0      0.00   0.0000     7.58    27.76           10.1            36.9              35.0         1162.6   01aa81075f4a343c same as solve_bs
+
+peak RSS 2549 MB, of which in huge pages at the end 630 MB (tables: 954 MB)

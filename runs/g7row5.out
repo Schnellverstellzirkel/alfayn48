@@ -1,0 +1,21 @@
+0 arrangements seen on 0 boards of tile sum 32512 and more, 0 listed (seen at least 1 times), they hold NaN% of the boards
+--grow: 1320 arrangements made by rule (top tiles of 2^11 and more fixed, lower chain tiles on any free cell)
+G = 7 from 0, 1320 arrangements in 1 families, tile sums 32512 to 32704, 37409595960 states (16 bits)
+   family 14 13 12 11 10 9 8 (G 7) : 7 chain tiles, chain sum 32512, 1320 arrangements, first 14 13 12 11 / 10  9  8  . /  .  .  .  . /  .  .  .  .
+probe: 3283 of 3516 boards are in the table
+  tile sum 32694, 9.2% of the states, 61 s
+  tile sum 32684, 17.4% of the states, 125 s
+  tile sum 32674, 25.6% of the states, 192 s
+  tile sum 32666, 32.6% of the states, 253 s
+  tile sum 32658, 39.5% of the states, 314 s
+  tile sum 32650, 46.4% of the states, 374 s
+  tile sum 32642, 53.1% of the states, 435 s
+  tile sum 32634, 60.0% of the states, 498 s
+  tile sum 32624, 67.9% of the states, 571 s
+  tile sum 32614, 74.9% of the states, 636 s
+  tile sum 32602, 82.2% of the states, 705 s
+  tile sum 32588, 88.9% of the states, 766 s
+  tile sum 32568, 95.7% of the states, 827 s
+solved in 868 s, 4.31e7 states per second
+mask table: 26805556298 states with advice (71.65% of all), eps 0.0002
+probe: mean value 0.91512 over 3283 boards (all 3516 boards, the others at 0: 0.85448) | lowest 0.2317, tenth 0.8772, median 0.9463, highest 0.9761

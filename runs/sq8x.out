@@ -1,0 +1,12 @@
+1165 arrangements seen on 1537392 boards of tile sum 32640 and more, 291 listed (seen at least 10 times), they hold 99.851% of the boards
+--ringmore 7:1: 291 arrangements -> 7780
+G = 8 from 0, 7780 arrangements in 4 families, tile sums 32640 to 32848, 253825107791 states (16 bits)
+   family 14 13 12 11 10 9 8 8 (G 8) : 8 chain tiles, chain sum 32768, 3170 arrangements, first 14 13 12 11 / 10  9  8  8 /  .  .  .  . /  .  .  .  .
+   family 14 13 12 11 10 9 8 (G 8) : 7 chain tiles, chain sum 32512, 3389 arrangements, first 14 13 12 11 / 10  9  8  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 11 10 9 9 (G 8) : 7 chain tiles, chain sum 32768, 1217 arrangements, first 14 13 12 11 / 10  9  9  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 11 10 9 (G 8) : 6 chain tiles, chain sum 32256, 4 arrangements, first 14 13 12 11 /  . 10  9  . /  .  .  .  . /  .  .  .  .
+probe: 3490 of 3490 boards are in the table
+  tile sum 32838, 1.0% of the states, 70 s
+  tile sum 32832, 2.4% of the states, 156 s
+  tile sum 32828, 4.7% of the states, 289 s
+  tile sum 32826, 5.9% of the states, 359 s

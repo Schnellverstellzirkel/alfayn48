@@ -1,0 +1,74 @@
+nvrtc: k.cu(128): warning #607-D: this pragma must immediately precede a statement
+      #pragma unroll
+              ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+k.cu(402): warning #550-D: variable "bv" was set but never used
+          float best = -1e30f, bv = 0.f, brr = 0.f; u64 ba = 0; u32 br = 0;
+                               ^
+
+k.cu(402): warning #550-D: variable "brr" was set but never used
+          float best = -1e30f, bv = 0.f, brr = 0.f; u64 ba = 0; u32 br = 0;
+                                         ^
+net 8x6 oi 0 regs/spill (254, 0)  games 65536 alpha 0.000000000001 atomic true
+resumed weights/emat.bin (4 stage(s), alpha2 x156250000)
+moving average /mnt/steamlibrary/g2048math/nets/emat_ema.bin: 0 folds so far, tables 2.. every 5 s, window 4 folds, written every 15 s
+pool file: 16384 boards
+moving average: 3 folds, the GPU waited 0.6 s for them in total
+save: the GPU waited 1.0 s
+moving average: 6 folds, the GPU waited 0.9 s for them in total
+save: the GPU waited 1.0 s
+folds after run 1: 8
+nvrtc: k.cu(128): warning #607-D: this pragma must immediately precede a statement
+      #pragma unroll
+              ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+k.cu(402): warning #550-D: variable "bv" was set but never used
+          float best = -1e30f, bv = 0.f, brr = 0.f; u64 ba = 0; u32 br = 0;
+                               ^
+
+k.cu(402): warning #550-D: variable "brr" was set but never used
+          float best = -1e30f, bv = 0.f, brr = 0.f; u64 ba = 0; u32 br = 0;
+                                         ^
+net 8x6 oi 0 regs/spill (254, 0)  games 65536 alpha 0.000000000001 atomic true
+resumed weights/emat.bin (4 stage(s), alpha2 x156250000)
+moving average /mnt/steamlibrary/g2048math/nets/emat_ema.bin: 8 folds so far, tables 2.. every 5 s, window 4 folds, written every 15 s
+pool file: 16384 boards
+moving average: 11 folds, the GPU waited 0.5 s for them in total
+folds after run 2: 11
+sizes 4 4 4 tables
+table 0: average == start True | weights changed 0 | mean |end - start| 0.00000 | mean |average - end| 0.00000 | mean |average - start| 0.00000
+table 1: average == start True | weights changed 225 | mean |end - start| 0.00000 | mean |average - end| 0.00000 | mean |average - start| 0.00000
+table 2: average == start False | weights changed 423 | mean |end - start| 0.00000 | mean |average - end| 0.00000 | mean |average - start| 0.00000
+table 3: average == start False | weights changed 7759454 | mean |end - start| 0.21729 | mean |average - end| 0.08374 | mean |average - start| 0.16070
+removed 'weights/emat.bin'
+removed '/mnt/steamlibrary/g2048math/nets/emat_ema.bin'
+removed '/mnt/steamlibrary/g2048math/nets/emat_ema.bin.n'
+removed 'runs/emat.csv'
+net 8x6 oi 0 regs/spill (254, 0)  games 65536 alpha 0.000000000001 atomic true
+resumed weights/emat.bin (4 stage(s), alpha2 x156250000)
+moving average /mnt/steamlibrary/g2048math/nets/emat_ema.bin: 0 folds so far, tables 2.. every 5 s, window 4 folds, written every 15 s
+pool file: 16384 boards
+moving average: 3 folds, the GPU waited 0.5 s for them in total
+save: the GPU waited 1.6 s
+moving average: 6 folds, the GPU waited 0.9 s for them in total
+save: the GPU waited 1.1 s
+folds after run 1: 8
+net 8x6 oi 0 regs/spill (254, 0)  games 65536 alpha 0.000000000001 atomic true
+resumed weights/emat.bin (4 stage(s), alpha2 x156250000)
+moving average /mnt/steamlibrary/g2048math/nets/emat_ema.bin: 8 folds so far, tables 2.. every 5 s, window 4 folds, written every 15 s
+pool file: 16384 boards
+moving average: 11 folds, the GPU waited 0.6 s for them in total
+folds after run 2: 11
+sizes 4 4 4 tables
+table 0: average == start True | weights changed 0 | mean |end - start| 0.00000 | mean |average - end| 0.00000 | mean |average - start| 0.00000
+table 1: average == start True | weights changed 338 | mean |end - start| 0.00000 | mean |average - end| 0.00000 | mean |average - start| 0.00000
+table 2: average == start False | weights changed 751 | mean |end - start| 0.00000 | mean |average - end| 0.00000 | mean |average - start| 0.00000
+table 3: average == start False | weights changed 9681492 | mean |end - start| 0.30730 | mean |average - end| 0.11414 | mean |average - start| 0.22566
+removed 'weights/emat.bin'
+removed '/mnt/steamlibrary/g2048math/nets/emat_ema.bin'
+removed '/mnt/steamlibrary/g2048math/nets/emat_ema.bin.n'
+removed 'runs/emat.csv'

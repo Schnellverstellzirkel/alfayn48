@@ -1,0 +1,15 @@
+player: network j11_ema_f94.bin, 3-ply
+player: table uni8q
+player: table st11j
+player: table uni6b
+player: table st13c
+player: table st12a
+player: 55 frames
+luck | frame tables: 99.7% of the games use one, 292.0 table moves per such game
+luck | --umask 0: 3511284 moves with advice, 858841 changed
+luck | --umask 1: 6437120 moves with advice, 253144 changed
+luck | --umask 2: 3470984 moves with advice, 245835 changed
+luck | --umask 3: 3713003 moves with advice, 142758 changed
+luck | --umask 4: 3643667 moves with advice, 142076 changed
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/combo_w64b_16384.bin | 8192 games | seed 7 | 16384 100.00% | 32768 76.09% +- 0.47 (plain count) | 1.81 s per game per core
+32768 76.18% +- 0.36 luck-adjusted | plain count 76.09% +- 0.47 | 8192 games | variance ratio 1.7

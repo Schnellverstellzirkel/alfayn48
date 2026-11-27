@@ -1,0 +1,20 @@
+== /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/r6_scale/out_b34_g6k5_m3s_1.txt
+3 rows, G = 6, 5 blocks: 221709312 states. Best start layout .XX./X.../XX.. with one spawn: optimum 0.993393
+M3a. exact value of the greedy policy of the noisy guide from that start: sigma 0.01 -> 0.974292 | sigma 0.03 -> 0.935604 | sigma 0.1 -> 0.724393
+M3S sigma 0.03 delta 0.05: the split player of the guide wins 0.883058; states with mass above 0: 32012122, 10 s
+M3B t  1.00e-5 states      128272 share   0.057856% value 0.958438 loss 0.034955, 12 s
+M3C t  1.00e-5 states       70316 share   0.031715% value 0.966063 loss 0.027330 | split player wins 0.919123, 22 s
+M3B t  1.00e-6 states      309977 share   0.139812% value 0.989106 loss 0.004287, 24 s
+M3C t  1.00e-6 states      177170 share   0.079911% value 0.989161 loss 0.004232 | split player wins 0.915543, 34 s
+M3B t  1.00e-7 states      657972 share   0.296772% value 0.992586 loss 0.000806, 36 s
+M3C t  1.00e-7 states      377026 share   0.170054% value 0.992626 loss 0.000767 | split player wins 0.913874, 46 s
+m3s 1e-5,1e-6,1e-7 wall 45.71 s rss 1080372 kB
+== /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/r6_scale/out_b34_g6k5_m3s_2.txt
+3 rows, G = 6, 5 blocks: 221709312 states. Best start layout .XX./X.../XX.. with one spawn: optimum 0.993393
+M3a. exact value of the greedy policy of the noisy guide from that start: sigma 0.01 -> 0.974292 | sigma 0.03 -> 0.935604 | sigma 0.1 -> 0.724393
+M3S sigma 0.03 delta 0.05: the split player of the guide wins 0.883058; states with mass above 0: 32012122, 10 s
+M3B t  1.00e-8 states     1304481 share   0.588374% value 0.993048 loss 0.000345, 12 s
+M3C t  1.00e-8 states      807112 share   0.364041% value 0.993067 loss 0.000326 | split player wins 0.913171, 22 s
+M3B t  1.00e-9 states     2418365 share   1.090782% value 0.993118 loss 0.000275, 24 s
+M3C t  1.00e-9 states     1624240 share   0.732599% value 0.993136 loss 0.000257 | split player wins 0.912825, 34 s
+m3s 1e-8,1e-9 wall 34.41 s rss 1079396 kB

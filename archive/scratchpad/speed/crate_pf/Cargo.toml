@@ -1,0 +1,15 @@
+[package]
+name = "g2048"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+anyhow = "1.0"
+libloading = "0.8"
+rayon = "1.12"
+
+[profile.release]
+lto = "thin"
+codegen-units = 16
+debug = false
+panic = "abort"

@@ -1,0 +1,24 @@
+bandsearch s2oi_p2_avg8.bin | plies by tile sum 1 | cprob 0 | 1024 pool games, seed 7 | 32768 36.13% +- 1.50 | moves: 1-ply 100.00% | 3 leaf evaluations per move | 0.11 s per game per core
+bandsearch s2oi_p2_avg8.bin | plies by tile sum 1,30720:3 | cprob 0 | 1024 pool games, seed 7 | 32768 47.56% +- 1.56 | moves: 1-ply 90.28%, 3-ply 9.72% | 47 leaf evaluations per move | 1.33 s per game per core
+bandsearch s2oi_p2_avg8.bin | plies by tile sum 1,31744:3 | cprob 0 | 1024 pool games, seed 7 | 32768 43.46% +- 1.55 | moves: 1-ply 95.66%, 3-ply 4.34% | 20 leaf evaluations per move | 0.60 s per game per core
+mkbandpool s2oi_p2_avg8.bin | 1-ply from 13969 games of combo_w64b_16384.bin | first board with a tile sum of 30720 or more | 10413 boards (74.54%) written to /mnt/steamlibrary/g2048math/pools/s2oi_band30720.bin
+mkbandpool s2oi_p2_avg8.bin | 1-ply from 13969 games of combo_w64b_16384.bin | first board with a tile sum of 31744 or more | 9200 boards (65.86%) written to /mnt/steamlibrary/g2048math/pools/s2oi_band31744.bin
+bandsearch s2oi_p2_avg8.bin | plies by tile sum 3,30720:1 | cprob 0 | 1024 pool games, seed 7 | 32768 45.70% +- 1.56 | moves: 1-ply 10.57%, 3-ply 89.43% | 605 leaf evaluations per move | 21.35 s per game per core
+--- from the pool of boards at tile sum 30720 (1-ply entry), 512 games
+bandsearch s2oi_p2_avg8.bin | plies by tile sum 1 | cprob 0 | 512 pool games, seed 7 | 32768 50.39% +- 2.21 | moves: 1-ply 100.00% | 3 leaf evaluations per move | 0.02 s per game per core
+bandsearch s2oi_p2_avg8.bin | plies by tile sum 3 | cprob 0 | 512 pool games, seed 7 | 32768 63.87% +- 2.12 | moves: 3-ply 100.00% | 453 leaf evaluations per move | 1.39 s per game per core
+bandsearch s2oi_p2_avg8.bin | plies by tile sum 5 | cprob 0.01 | 512 pool games, seed 7 | 32768 67.77% +- 2.07 | moves: 5-ply 100.00% | 16585 leaf evaluations per move | 56.46 s per game per core
+--- tile downgrading at the root, 1-ply, pool of boards at the first 16384, 1024 games
+bandsearch s2oi_p2_avg8.bin | plies by tile sum 1, downgraded root from tile sum 0 (100.0% of the moves) | cprob 0 | 1024 pool games, seed 7 | 32768 9.38% +- 0.91 | moves: 1-ply 100.00% | 3 leaf evaluations per move | 0.17 s per game per core
+bandsearch s2oi_p2_avg8.bin | plies by tile sum 1, downgraded root from tile sum 30720 (8.9% of the moves) | cprob 0 | 1024 pool games, seed 7 | 32768 11.13% +- 0.98 | moves: 1-ply 100.00% | 3 leaf evaluations per move | 0.17 s per game per core
+--- tile downgrading at the root, band pool 30720, 512 games
+bandsearch s2oi_p2_avg8.bin | plies by tile sum 1, downgraded root from tile sum 0 (99.9% of the moves) | cprob 0 | 512 pool games, seed 7 | 32768 14.26% +- 1.55 | moves: 1-ply 100.00% | 3 leaf evaluations per move | 0.03 s per game per core
+bandsearch s2oi_p2_avg8.bin | plies by tile sum 3, downgraded root from tile sum 0 (99.9% of the moves) | cprob 0 | 512 pool games, seed 7 | 32768 19.73% +- 1.76 | moves: 3-ply 100.00% | 422 leaf evaluations per move | 2.28 s per game per core
+--- band table network band30_b30a_avg4 (G2048_SUMSPLIT=30720, 40 minutes of training), band pool 30720, 512 games
+bandsearch band30_b30a_avg4.bin | plies by tile sum 1 | cprob 0 | 512 pool games, seed 7 | 32768 51.17% +- 2.21 | moves: 1-ply 100.00% | 3 leaf evaluations per move | 0.03 s per game per core
+bandsearch band30_b30a_avg4.bin | plies by tile sum 3 | cprob 0 | 512 pool games, seed 7 | 32768 65.43% +- 2.10 | moves: 3-ply 100.00% | 445 leaf evaluations per move | 1.96 s per game per core
+bandsearch s2oi_p2_avg8.bin | plies by tile sum 5 | cprob 0.002 | 512 pool games, seed 7 | 32768 66.21% +- 2.09 | moves: 5-ply 100.00% | 27737 leaf evaluations per move | 107.25 s per game per core
+bandsearch s2oi_p2_avg8.bin | plies by tile sum 5 | cprob 0 | 512 pool games, seed 7 | 32768 66.80% +- 2.08 | moves: 5-ply 100.00% | 35225 leaf evaluations per move | 129.47 s per game per core
+--- bt_b (SUMSPLIT=30720 TIGHT=3) from the pool of boards at the first 16384, 4096 games, 3-ply on the CPU
+--- bt_b (SUMSPLIT=30720 TIGHT=3) from the pool of boards at the first 16384, 4096 games, 3-ply on the CPU, fast code (native build, same values as the first code)
+--- bt_b (SUMSPLIT=30720 TIGHT=3) from the pool of boards at the first 16384, 4096 games, 3-ply on the CPU (fast path, native build, planner run)

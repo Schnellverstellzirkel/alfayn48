@@ -1,0 +1,16 @@
+2000 games at 1-ply, home rows with smallest tile at least 2048: 1093 games have one with 16384 on the board, 38.3% of those reach 32768
+in the 16384 band: 7325 moves per game, a home row on 11.1% of them
+breaks per game 0.05 (forced 0.05, chosen 0.00), restored within 8 moves 0.0%
+
+2000 games at 1-ply, home rows with smallest tile at least 2048: 875 games have one with 16384 on the board, 36.3% of those reach 32768
+in the 16384 band: 7318 moves per game, a home row on 11.0% of them
+breaks per game 0.05 (forced 0.05, chosen 0.00), restored within 8 moves 0.0%
+
+2000 games at 1-ply, home rows with smallest tile at least 2048: 857 games have one with 16384 on the board, 36.4% of those reach 32768
+in the 16384 band: 7321 moves per game, a home row on 11.1% of them
+breaks per game 0.05 (forced 0.05, chosen 0.00), restored within 8 moves 0.0%
+
+2000 games at 1-ply, home rows with smallest tile at least 2048: 857 games have one with 16384 on the board, 36.4% of those reach 32768
+in the 16384 band: 7321 moves per game, a home row on 11.1% of them
+breaks per game 0.05 (forced 0.05, chosen 0.00), restored within 8 moves 0.0%
+

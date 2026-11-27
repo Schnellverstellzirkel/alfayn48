@@ -1,0 +1,6 @@
+G = 6, sliding, probability mode: 725594112 states, 60 s, value from an empty region (one random spawn, walls in the first two cells): 0.98596
+G = 7, sliding, probability mode: 3389702988 states, 310 s, value from an empty region (one random spawn, walls in the first two cells): 0.98541
+G = 8, sliding, probability mode: 12884901888 states, 2107 s, value from an empty region (one random spawn, walls in the first two cells): 0.96629
+G = 9, strict, probability mode: 3486784401 states, 1495 s, value from an empty region (one random spawn, walls in the first two cells): 0.43642
+probes: 819 boards, mean value 0.66182
+   10th, 50th, 90th percentile: 0.5827 0.7047 0.7194

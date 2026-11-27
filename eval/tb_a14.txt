@@ -1,0 +1,18 @@
+  half-sum 110 done, 67.8% of the states, 180 s
+  half-sum 0 done, 100.0% of the states, 273 s
+solved in 273 s | stored moves by direction [1317040001, 944973054, 1027897497, 1273492200] | wrote /mnt/steamlibrary/g2048math/tb/a14_f94_g8_14_13_12_11_10_9_8.pol
+G = 7, chain [14, 13, 12, 11, 10, 9, 8, 7], 34 placements, 8 free cells: 196003234 states, largest layer 0.01 GB
+  half-sum 0 done, 100.0% of the states, 12 s
+solved in 12 s | stored moves by direction [60330747, 43910519, 52972168, 38789800] | wrote /mnt/steamlibrary/g2048math/tb/a14_f94_g7_14_13_12_11_10_9_8_7.pol
+G = 7, chain [14, 13, 12, 11, 10, 9, 8], 10 placements, 9 free cells: 403536070 states, largest layer 0.02 GB
+  half-sum 0 done, 100.0% of the states, 29 s
+solved in 29 s | stored moves by direction [118318932, 93894270, 109600891, 81721977] | wrote /mnt/steamlibrary/g2048math/tb/a14_f94_g7_14_13_12_11_10_9_8.pol
+G = 7, chain [14, 13, 12, 11, 10, 9, 7], 8 placements, 9 free cells: 322828856 states, largest layer 0.02 GB
+  half-sum 0 done, 100.0% of the states, 19 s
+solved in 19 s | stored moves by direction [93324281, 82070225, 96549237, 50885113] | wrote /mnt/steamlibrary/g2048math/tb/a14_f94_g7_14_13_12_11_10_9_7.pol
+G = 7, chain [14, 13, 12, 11, 10, 8, 7], 10 placements, 9 free cells: 403536070 states, largest layer 0.02 GB
+  half-sum 0 done, 100.0% of the states, 26 s
+solved in 26 s | stored moves by direction [111766952, 96101490, 110646092, 85021536] | wrote /mnt/steamlibrary/g2048math/tb/a14_f94_g7_14_13_12_11_10_8_7.pol
+G = 7, chain [14, 13, 12, 11, 9, 8, 7], 9 placements, 9 free cells: 363182463 states, largest layer 0.02 GB
+  half-sum 0 done, 100.0% of the states, 21 s
+solved in 21 s | stored moves by direction [103954451, 85176430, 116366325, 57685257] | wrote /mnt/steamlibrary/g2048math/tb/a14_f94_g7_14_13_12_11_9_8_7.pol

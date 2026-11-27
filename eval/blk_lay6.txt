@@ -1,0 +1,55 @@
+frozen layered
+4 rows, G = 9, 6 blocks, 10 free cells, 1 layouts, 3486784401 states, largest layer 0.05 GB of values
+  half-sum 466, 8.9% of the states, 60 s
+  half-sum 394, 19.2% of the states, 120 s
+  half-sum 343, 30.2% of the states, 181 s
+  half-sum 309, 39.3% of the states, 242 s
+  half-sum 273, 49.9% of the states, 304 s
+  half-sum 241, 59.6% of the states, 365 s
+  half-sum 203, 71.5% of the states, 425 s
+  half-sum 142, 86.8% of the states, 485 s
+solved in 524 s (241 s pass A, 282 s pass V), 6.66e6 states per second
+value from the empty region with one spawn, by layout of the blocks: best 0.43642, median 0.43642, worst 0.43642
+   0.43642  ..../..../XX../XXXX
+frozen layered mirrored second row
+4 rows, G = 9, 6 blocks, 10 free cells, 1 layouts, 3486784401 states, largest layer 0.05 GB of values
+  half-sum 499, 5.8% of the states, 60 s
+  half-sum 435, 12.5% of the states, 120 s
+  half-sum 391, 19.7% of the states, 180 s
+  half-sum 349, 28.7% of the states, 241 s
+  half-sum 314, 37.8% of the states, 302 s
+  half-sum 270, 50.8% of the states, 362 s
+  half-sum 233, 62.2% of the states, 422 s
+  half-sum 170, 80.6% of the states, 482 s
+solved in 532 s (241 s pass A, 289 s pass V), 6.56e6 states per second
+value from the empty region with one spawn, by layout of the blocks: best 0.43642, median 0.43642, worst 0.43642
+   0.43642  ..../..../..XX/XXXX
+frozen T
+4 rows, G = 9, 6 blocks, 10 free cells, 1 layouts, 3486784401 states, largest layer 0.05 GB of values
+  half-sum 497, 6.0% of the states, 60 s
+  half-sum 440, 11.8% of the states, 121 s
+  half-sum 394, 19.2% of the states, 181 s
+  half-sum 349, 28.7% of the states, 242 s
+  half-sum 322, 35.6% of the states, 302 s
+  half-sum 296, 43.1% of the states, 362 s
+  half-sum 273, 49.9% of the states, 422 s
+  half-sum 247, 57.7% of the states, 483 s
+  half-sum 219, 66.6% of the states, 544 s
+  half-sum 187, 76.0% of the states, 604 s
+  half-sum 131, 88.8% of the states, 664 s
+solved in 703 s (314 s pass A, 388 s pass V), 4.96e6 states per second
+value from the empty region with one spawn, by layout of the blocks: best 0.12908, median 0.12908, worst 0.12908
+   0.12908  ..../..../X.XX/X.XX
+frozen 2x3 block
+4 rows, G = 9, 6 blocks, 10 free cells, 1 layouts, 3486784401 states, largest layer 0.05 GB of values
+  half-sum 499, 5.8% of the states, 60 s
+  half-sum 427, 13.7% of the states, 120 s
+  half-sum 373, 23.1% of the states, 180 s
+  half-sum 318, 36.6% of the states, 240 s
+  half-sum 292, 44.3% of the states, 301 s
+  half-sum 252, 56.1% of the states, 361 s
+  half-sum 200, 72.3% of the states, 421 s
+  half-sum 104, 93.5% of the states, 481 s
+solved in 493 s (222 s pass A, 269 s pass V), 7.08e6 states per second
+value from the empty region with one spawn, by layout of the blocks: best 0.44833, median 0.44833, worst 0.44833
+   0.44833  ..../..../.XXX/.XXX

@@ -1,0 +1,2 @@
+#!/bin/bash
+cd /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/crate_cs && CARGO_TARGET_DIR=/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/tgt_cs nice cargo check --release --offline -j 2 --lib --bin chainstore 2>&1 | grep -E '^(error|warning)|Finished' -A9 | grep -v "^--" | head -60

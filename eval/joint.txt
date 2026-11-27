@@ -1,0 +1,27 @@
+j11 ema8 save 1 | bandsearch j11_ema.bin | plies by tile sum 1 | cprob 0 | 13969 pool games, seed 7 | 32768 42.85% +- 0.42 | moves: 1-ply 100.00% | 3 leaf evaluations per move | 0.24 s per game per core
+j11 ema8 save 1 | bandsearch j11_ema.bin | plies by tile sum 1 | cprob 0 | 13969 pool games, seed 7 | 32768 43.93% +- 0.42 | moves: 1-ply 100.00% | 4 leaf evaluations per move | 0.02 s per game per core
+j11 ema8 save 3 | bandsearch j11_ema.bin | plies by tile sum 1 | cprob 0 | 13969 pool games, seed 7 | 32768 46.95% +- 0.42 | moves: 1-ply 100.00% | 4 leaf evaluations per move | 0.02 s per game per core
+j11 moving average (in the trainer, window 40 x 120 s), 19 folds | 32768 48.95% +- 0.17 luck-adjusted | plain count 48.55% +- 0.55 | 8192 games | variance ratio 10.9
+j11 moving average (in the trainer, window 40 x 120 s), 34 folds | 32768 49.53% +- 0.17 luck-adjusted | plain count 49.96% +- 0.55 | 8192 games | variance ratio 10.7
+j11 moving average (in the trainer, window 40 x 120 s), 49 folds | 32768 49.59% +- 0.16 luck-adjusted | plain count 50.28% +- 0.55 | 8192 games | variance ratio 11.4
+j11 moving average (in the trainer, window 40 x 120 s), 64 folds | 32768 49.74% +- 0.16 luck-adjusted | plain count 50.21% +- 0.55 | 8192 games | variance ratio 11.2
+j11 moving average (in the trainer, window 40 x 120 s), 79 folds | 32768 50.56% +- 0.16 luck-adjusted | plain count 50.10% +- 0.55 | 8192 games | variance ratio 11.8
+j11 moving average (in the trainer, window 40 x 120 s), 94 folds | 32768 50.81% +- 0.16 luck-adjusted | plain count 50.79% +- 0.55 | 8192 games | variance ratio 11.4
+j11 moving average (in the trainer, window 40 x 120 s), 109 folds | 32768 50.79% +- 0.16 luck-adjusted | plain count 50.01% +- 0.55 | 8192 games | variance ratio 11.8
+j11 moving average (in the trainer, window 40 x 120 s), 124 folds | 32768 51.19% +- 0.16 luck-adjusted | plain count 50.92% +- 0.55 | 8192 games | variance ratio 11.4
+j11 moving average (in the trainer, window 40 x 120 s), 139 folds | 32768 51.32% +- 0.16 luck-adjusted | plain count 51.22% +- 0.55 | 8192 games | variance ratio 11.7
+j11 moving average (in the trainer, window 40 x 120 s), 154 folds | 32768 51.47% +- 0.16 luck-adjusted | plain count 51.38% +- 0.55 | 8192 games | variance ratio 11.9
+j11b moving average (rate 0.000078125, window 80 x 120 s), 15 folds | 32768 51.08% +- 0.16 luck-adjusted | plain count 51.60% +- 0.55 | 8192 games | variance ratio 11.4
+j11b moving average (rate 0.000078125, window 80 x 120 s), 30 folds | 32768 50.79% +- 0.17 luck-adjusted | plain count 51.25% +- 0.55 | 8192 games | variance ratio 11.0
+j14 moving average (rate 0.00015625, window 40 x 120 s), 15 folds | 32768 51.76% +- 0.16 luck-adjusted | plain count 51.84% +- 0.55 | 8192 games | variance ratio 11.4
+j14 moving average (rate 0.00015625, window 40 x 120 s), 30 folds | 32768 52.40% +- 0.16 luck-adjusted | plain count 52.71% +- 0.55 | 8192 games | variance ratio 12.0
+j14 moving average (rate 0.00015625, window 40 x 120 s), 45 folds | 32768 52.34% +- 0.16 luck-adjusted | plain count 52.23% +- 0.55 | 8192 games | variance ratio 12.0
+j14 moving average (rate 0.00015625, window 40 x 120 s), 60 folds | 32768 52.27% +- 0.16 luck-adjusted | plain count 52.75% +- 0.55 | 8192 games | variance ratio 11.7
+j14 moving average (rate 0.00015625, window 40 x 120 s), 75 folds | 32768 52.45% +- 0.17 luck-adjusted | plain count 52.93% +- 0.55 | 8192 games | variance ratio 11.2
+j14 moving average (rate 0.00015625, window 40 x 120 s), 90 folds | 32768 52.62% +- 0.16 luck-adjusted | plain count 52.76% +- 0.55 | 8192 games | variance ratio 11.5
+j14 moving average (rate 0.00015625, window 40 x 120 s), 105 folds | 32768 52.44% +- 0.16 luck-adjusted | plain count 52.49% +- 0.55 | 8192 games | variance ratio 11.3
+j14 moving average (rate 0.00015625, window 40 x 120 s), 120 folds | 32768 52.56% +- 0.16 luck-adjusted | plain count 53.11% +- 0.55 | 8192 games | variance ratio 11.4
+j14 moving average (rate 0.00015625, window 40 x 120 s), 135 folds | 32768 52.73% +- 0.16 luck-adjusted | plain count 52.78% +- 0.55 | 8192 games | variance ratio 11.2
+j14 moving average (rate 0.00015625, window 40 x 120 s), 150 folds | 32768 52.88% +- 0.17 luck-adjusted | plain count 53.64% +- 0.55 | 8192 games | variance ratio 10.9
+j14 moving average (rate 0.00015625, window 40 x 120 s), 165 folds | 32768 52.52% +- 0.17 luck-adjusted | plain count 52.92% +- 0.55 | 8192 games | variance ratio 10.5
+j14 moving average (rate 0.00015625, window 40 x 120 s), 180 folds | 32768 52.70% +- 0.17 luck-adjusted | plain count 53.49% +- 0.55 | 8192 games | variance ratio 11.0

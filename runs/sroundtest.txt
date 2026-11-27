@@ -1,0 +1,7 @@
+nearest  |   0.65 G positions at 17.52 M per second | weights changed  10910067 | net change     505959.1 | per G positions   778321.1 | sum of |change| per G   14599093.1 | early table untouched True
+sround   |   0.57 G positions at 15.33 M per second | weights changed  10127984 | net change    1706347.5 | per G positions  2969756.9 | sum of |change| per G    8990083.4 | early table untouched True
+w64      |   0.52 G positions at 14.36 M per second | weights changed   9923471 | net change    1506525.9 | per G positions  2873708.6 | sum of |change| per G    9321524.0 | early table untouched True
+0
+removed 'weights/srt.bin'
+removed 'runs/srt.csv'
+removed 'runs/srt.log'

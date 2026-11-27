@@ -1,0 +1,7 @@
+#!/bin/bash
+cd /home/amipo/workspace/Glass-of-water/g2048; export RAYON_NUM_THREADS=1 G2048_PLAYSTAT=1; T=/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/tp
+B="--shapes lines,squares,L,T,S --stages 11,12,13 --load /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/ft_load.bin --target search --beta 0.3 --restart 0.5 --pool /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/ft_pool.bin"
+run() { n=$1; g=$2; shift 2; perf stat -e task-clock -x, -o $T/$n.perf /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_new17 $T/$n.bin $g 72 $B "$@" > $T/$n.log 2>&1; mv=$(grep -a -o "play | [0-9]* moves" $T/$n.log | grep -o "[0-9]*"); echo "$n: $(awk -F, -v m=$mv '/task-clock/{printf "%.2f CPU s, %d moves, %.1f us per move", $1 / 1000, m, 1000 * $1 / m}' $T/$n.perf) $(md5sum < $T/$n.bin | cut -c1-8) $(grep -a -c panicked $T/$n.log)"; }
+run k2 12 --play 2; run k2p012 12 --play 2 --playcut 0.012; run k2p02 12 --play 2 --playcut 0.02; run k2p05 12 --play 2 --playcut 0.05; run k2p2 12 --play 2 --playcut 0.2
+G2048_PLAYCHECK=1 run chk_k2 2 --play 2; G2048_PLAYCHECK=1 run chk_k2p02 2 --play 2 --playcut 0.02; G2048_PLAYCHECK=1 run chk_k2p2 2 --play 2 --playcut 0.2; run ref_k2p02 2 --play 2 --playcut 0.02
+cmp -s $T/chk_k2p02.bin $T/ref_k2p02.bin && echo "same bytes with and without the comparison"

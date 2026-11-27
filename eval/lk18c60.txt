@@ -1,0 +1,1 @@
+luck | /mnt/steamlibrary/g2048math/nets/tmp_x18c60.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/combo_w64b_16384.bin | 4096 games | seed 7 | 16384 100.00% | 32768 68.09% +- 0.73 (plain count) | 2.16 s per game per core

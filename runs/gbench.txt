@@ -1,0 +1,47 @@
+table  4096 MiB | threads   6144 | K  16 | mode 0 | hot  0/2 | regs  36 |    2.48 G lookups per second
+table  4096 MiB | threads  12288 | K  16 | mode 0 | hot  0/2 | regs  36 |    2.48 G lookups per second
+table  4096 MiB | threads  24576 | K  16 | mode 0 | hot  0/2 | regs  36 |    2.48 G lookups per second
+table  4096 MiB | threads  36864 | K  16 | mode 0 | hot  0/2 | regs  36 |    2.48 G lookups per second
+table   512 MiB | threads   6144 | K  16 | mode 0 | hot  0/2 | regs  36 |    2.53 G lookups per second
+table    64 MiB | threads   6144 | K  16 | mode 0 | hot  0/2 | regs  36 |    3.21 G lookups per second
+table     4 MiB | threads   6144 | K  16 | mode 0 | hot  0/2 | regs  36 |   29.91 G lookups per second
+table     4 MiB | threads  36864 | K  16 | mode 0 | hot  0/2 | regs  36 |   29.91 G lookups per second
+table  4096 MiB | threads   6144 | K  16 | mode 1 | hot  0/2 | regs  46 |    2.15 G lookups per second
+table  4096 MiB | threads   6144 | K  16 | mode 2 | hot  0/2 | regs  46 |    2.15 G lookups per second
+table  4096 MiB | threads   6144 | K  16 | mode 3 | hot  0/2 | regs  36 |    2.48 G lookups per second
+table  4096 MiB | threads  36864 | K  16 | mode 1 | hot  0/2 | regs  46 |    1.54 G lookups per second
+table  4096 MiB | threads  36864 | K  16 | mode 2 | hot  0/2 | regs  46 |    1.54 G lookups per second
+table  4096 MiB | threads  36864 | K  16 | mode 3 | hot  0/2 | regs  36 |    2.48 G lookups per second
+table  4096 MiB | threads   6144 | K  64 | mode 0 | hot  0/2 | regs  40 |    2.48 G lookups per second
+table  4096 MiB | threads   6144 | K  64 | mode 1 | hot  0/2 | regs 144 |    1.97 G lookups per second
+table  4096 MiB | threads   6144 | K  64 | mode 2 | hot  0/2 | regs 144 |    1.97 G lookups per second
+table  4096 MiB | threads   6144 | K  16 | mode 4 | hot  0/2 | regs  17 |    1.09 G lookups per second
+table  4096 MiB | threads   6144 | K  16 | mode 5 | hot  0/2 | regs  56 |    1.05 G lookups per second
+table  4096 MiB | threads  36864 | K  16 | mode 4 | hot  0/2 | regs  17 |    1.07 G lookups per second
+table  4096 MiB | threads  36864 | K  16 | mode 5 | hot  0/2 | regs  56 |    0.79 G lookups per second
+table  4096 MiB | threads   6144 | K  16 | mode 0 | hot 20/2 | regs  34 |    9.88 G lookups per second
+table  4096 MiB | threads  36864 | K  16 | mode 0 | hot 20/2 | regs  34 |    9.89 G lookups per second
+table  4096 MiB | threads    192 x  32 | K  16 | mode 0 | hot  0/2 | group 1 stride    1 | regs  36 |    2.17 G lookups per second | L2 cache 32 MiB
+table  4096 MiB | threads    384 x  32 | K  16 | mode 0 | hot  0/2 | group 1 stride    1 | regs  36 |    2.43 G lookups per second | L2 cache 32 MiB
+table  4096 MiB | threads    768 x  32 | K  16 | mode 0 | hot  0/2 | group 1 stride    1 | regs  36 |    2.48 G lookups per second | L2 cache 32 MiB
+table  4096 MiB | threads   1536 x  32 | K  16 | mode 0 | hot  0/2 | group 1 stride    1 | regs  36 |    2.48 G lookups per second | L2 cache 32 MiB
+table  4096 MiB | threads   3072 x  32 | K  16 | mode 0 | hot  0/2 | group 1 stride    1 | regs  36 |    2.48 G lookups per second | L2 cache 32 MiB
+table  4096 MiB | threads    768 x  32 | K  16 | mode 1 | hot  0/2 | group 1 stride    1 | regs  46 |    2.19 G lookups per second | L2 cache 32 MiB
+table  4096 MiB | threads    768 x  32 | K  16 | mode 2 | hot  0/2 | group 1 stride    1 | regs  46 |    2.19 G lookups per second | L2 cache 32 MiB
+table  4096 MiB | threads   1536 x  32 | K  16 | mode 1 | hot  0/2 | group 1 stride    1 | regs  46 |    2.13 G lookups per second | L2 cache 32 MiB
+table  4096 MiB | threads   1536 x  32 | K  16 | mode 2 | hot  0/2 | group 1 stride    1 | regs  46 |    2.13 G lookups per second | L2 cache 32 MiB
+table  4096 MiB | threads   6144 x 128 | K  16 | mode 0 | hot 22/3 | group 1 stride    1 | regs  34 |   17.64 G lookups per second | L2 cache 32 MiB
+table  4096 MiB | threads   6144 x 128 | K  16 | mode 0 | hot 22/4 | group 1 stride    1 | regs  34 |   29.87 G lookups per second | L2 cache 32 MiB
+table  4096 MiB | threads   1536 x  32 | K  16 | mode 0 | hot 22/3 | group 1 stride    1 | regs  34 |   16.64 G lookups per second | L2 cache 32 MiB
+table  4096 MiB | threads   6144 x 128 | K  16 | mode 0 | hot  0/2 | group 4 stride    1 | regs  34 |    7.35 G lookups per second | L2 cache 32 MiB
+table  4096 MiB | threads   6144 x 128 | K  16 | mode 0 | hot  0/2 | group 4 stride    8 | regs  34 |    2.44 G lookups per second | L2 cache 32 MiB
+table  4096 MiB | threads   6144 x 128 | K  16 | mode 0 | hot  0/2 | group 4 stride   32 | regs  34 |    2.46 G lookups per second | L2 cache 32 MiB
+table  4096 MiB | threads   6144 x 128 | K  16 | mode 0 | hot  0/2 | group 4 stride 1024 | regs  34 |    2.48 G lookups per second | L2 cache 32 MiB
+table  4096 MiB | threads   6144 x 128 | K  16 | mode 0 | hot  0/2 | group 2 stride    8 | regs  32 |    2.49 G lookups per second | L2 cache 32 MiB
+table  4096 MiB | threads   6144 x 128 | K  16 | mode 4 | hot  0/2 | group 4 stride    1 | regs  22 |    3.55 G lookups per second | L2 cache 32 MiB
+table  4096 MiB | threads   6144 x 128 | K  16 | mode 4 | hot  0/2 | group 4 stride    8 | regs  22 |    1.54 G lookups per second | L2 cache 32 MiB
+table    16 MiB | threads   6144 x 128 | K  16 | mode 0 | hot  0/2 | group 1 stride    1 | regs  36 |   29.88 G lookups per second | L2 cache 32 MiB
+table    32 MiB | threads   6144 x 128 | K  16 | mode 0 | hot  0/2 | group 1 stride    1 | regs  36 |   29.88 G lookups per second | L2 cache 32 MiB
+table    64 MiB | threads   6144 x 128 | K  16 | mode 0 | hot  0/2 | group 1 stride    1 | regs  36 |    3.21 G lookups per second | L2 cache 32 MiB
+table   128 MiB | threads   6144 x 128 | K  16 | mode 0 | hot  0/2 | group 1 stride    1 | regs  36 |    2.73 G lookups per second | L2 cache 32 MiB
+table   256 MiB | threads   6144 x 128 | K  16 | mode 0 | hot  0/2 | group 1 stride    1 | regs  36 |    2.59 G lookups per second | L2 cache 32 MiB

@@ -1,0 +1,333 @@
+//! Expectimax over afterstates with a value network at the leaves.
+//! value(a, d) = E over the new tile [ max over moves (reward + value(a', d-1)) ], value(a, 0) = V(a), no legal move = 0.
+//! With a GPU leaf server, a deep search first walks the tree without values, collects the leaves that are not
+//! cached yet, has the GPU evaluate them in one batch, stores them in the cache, then runs the normal search,
+//! whose leaf lookups then hit. The move chosen is the same as without the GPU.
+use crate::{board::*, gpuleaf::GpuLeaf, net::Net};
+use std::cell::{Cell, RefCell};
+
+pub const CBITS: u32 = 22;
+thread_local! {
+    // transposition table: full 64-bit afterstate and depth are stored and compared, so a hit is exact
+    static CACHE: RefCell<Vec<(u64, u32, f32)>> = RefCell::new(vec![(u64::MAX, 0, 0.0); 1 << CBITS]);
+    static PROB: Cell<f32> = Cell::new(1.0);
+    // the network the cached values came from; the table is cleared when a search uses a different one
+    static NET_ID: Cell<usize> = Cell::new(0);
+    /// also cache leaf values (depth 0), exact and about 1.7x faster; G2048_LEAFCACHE=0 turns it off
+    pub static LEAFCACHE: Cell<bool> = Cell::new(std::env::var("G2048_LEAFCACHE").map_or(true, |v| v != "0"));
+    /// number of leaf evaluations on this thread (for profiling)
+    pub static LEAVES: Cell<u64> = Cell::new(0);
+    /// visited marks of the collect pass: (node key, epoch); a collision only means a node is walked twice
+    static SEEN: RefCell<(Vec<(u64, u32)>, u32)> = RefCell::new((vec![(u64::MAX, 0); 1 << CBITS], 0));
+    static PENDING: RefCell<Vec<u64>> = RefCell::new(Vec::new());
+    /// GPU results of the current move: open addressing table of (afterstate, value) at depth GSTOP, empty = u64::MAX
+    static GMAP: RefCell<Vec<(u64, f32)>> = RefCell::new(Vec::new());
+    static GSTOP: Cell<u32> = Cell::new(u32::MAX);
+    /// profiling: seconds in the collect walk, seconds waiting for the GPU, leaves sent to the GPU
+    pub static PROF: Cell<(f64, f64, u64)> = Cell::new((0.0, 0.0, 0));
+}
+/// smallest ply that uses the GPU (env G2048_GPUPLY, default 3)
+/// G2048_LEAFMIN=X: a leaf value below X is read as X. Every reward is positive or zero, so the true value of an
+/// afterstate is at least 0, and X = 0 is a valid correction of the network (MATH.md Lemma 94).
+#[inline(always)] fn leaf_min() -> f32 { static M: std::sync::OnceLock<f32> = std::sync::OnceLock::new(); *M.get_or_init(|| std::env::var("G2048_LEAFMIN").ok().and_then(|v| v.parse().ok()).unwrap_or(f32::NEG_INFINITY)) }
+fn gpu_min_ply() -> u32 { std::env::var("G2048_GPUPLY").ok().and_then(|v| v.parse().ok()).unwrap_or(3) }
+#[inline(always)] fn slot(a: u64, depth: u32) -> usize {
+    ((a ^ (depth as u64).wrapping_mul(0x9E3779B97F4A7C15)).wrapping_mul(0xD6E8FEB86659FD93) >> (64 - CBITS)) as usize
+}
+#[inline(always)] fn gslot(a: u64, mask: usize) -> usize { (a.wrapping_mul(0x9E3779B97F4A7C15) >> 20) as usize & mask }
+fn gmap_get(a: u64) -> Option<f32> {
+    GMAP.with(|m| { let m = m.borrow(); if m.is_empty() { return None; } let mask = m.len() - 1; let mut i = gslot(a, mask);
+        loop { let e = m[i]; if e.0 == a { return Some(e.1); } if e.0 == u64::MAX { return None; } i = (i + 1) & mask; } })
+}
+#[derive(Clone, Copy)]
+/// `sq`: an exact squeeze table (src/sq.rs). An afterstate inside the table takes its exact value at any depth.
+/// `fast`: `choose` and `scores` use the fast path (small per-thread tables, batched last layer) when there is no GPU
+/// and no squeeze table. Same values as the first path when cprob = 0. G2048_FASTSEARCH=0 turns it off.
+pub struct Search<'a> { pub net: &'a Net, pub t: &'a Tables, pub cache: bool, pub cprob: f32, pub gpu: Option<&'a GpuLeaf>, pub sq: Option<&'a crate::sq::Sq<'a>>, pub fast: bool }
+
+/// Per-thread state of the fast path. `tt`: chance nodes of depth 1 and more, (afterstate, depth, value). `lc`: leaf
+/// values, (afterstate, value bits, 0), or (afterstate, index in `todo`, 1) while its batch is not evaluated yet.
+/// A hit compares the full afterstate (and the depth), so the values are exact at any table size, and the tables can
+/// be small enough to stay in the L2 cache of the core.
+pub struct Ctx { tt: Vec<(u64, u32, f32)>, tsh: u32, lc: Vec<(u64, u32, u32)>, lsh: u32, todo: Vec<u64>, tk: Vec<u8>, tv: Vec<f32>, idx: Vec<u32>, net_id: usize, leaves: u64 }
+impl Ctx {
+    fn new(tbits: u32, lbits: u32) -> Self { Ctx { tt: vec![(u64::MAX, 0, 0.0); 1 << tbits], tsh: 64 - tbits, lc: vec![(u64::MAX, 0, 0); 1 << lbits], lsh: 64 - lbits, todo: Vec::with_capacity(128), tk: vec![0; 128], tv: vec![0.0; 128], idx: Vec::new(), net_id: 0, leaves: 0 } }
+    fn clear(&mut self) { self.tt.iter_mut().for_each(|e| *e = (u64::MAX, 0, 0.0)); self.lc.iter_mut().for_each(|e| *e = (u64::MAX, 0, 0)); }
+}
+thread_local! { static FCTX: RefCell<[Option<Box<Ctx>>; 4]> = RefCell::new([None, None, None, None]); }
+/// table sizes (log2 of the entry counts) of the fast path by search depth class: ply up to 3, 4 and 5, 6 and more.
+/// G2048_TTBITS and G2048_LCBITS override them (for tuning).
+fn fast_bits(class: usize) -> (u32, u32) {
+    static E: std::sync::OnceLock<(Option<u32>, Option<u32>)> = std::sync::OnceLock::new();
+    let e = E.get_or_init(|| (std::env::var("G2048_TTBITS").ok().and_then(|v| v.parse().ok()), std::env::var("G2048_LCBITS").ok().and_then(|v| v.parse().ok())));
+    // class 1 measured on 6 threads with bt_b (runs/fastbits4.txt, 2026-11-11): 2^18 and 2^22 give 1312 moves per second
+    // at 4-ply against 1271 with 2^16 and 2^17, and 65 against 61 at 5-ply (60 against 51 on the idle machine, 8 threads)
+    // class 3 (runs/speed_apply_prunedtables.py): a search of 4 plies or more pruned by path probability. Measured on the depth
+    // rule --plyempty 0:5,1:5,2:5 --cprob 0.2 with --fold, 48 games: 2^14 and 2^16 give 3.87 s a game against 4.57 with the
+    // tables of class 1, 3.97 with 2^12 and 2^13, 4.07 with 2^16 and 2^18
+    if class == 3 { static P: std::sync::OnceLock<(u32, u32)> = std::sync::OnceLock::new();
+        return *P.get_or_init(|| (std::env::var("G2048_PTTBITS").ok().and_then(|v| v.parse().ok()).unwrap_or(14), std::env::var("G2048_PLCBITS").ok().and_then(|v| v.parse().ok()).unwrap_or(16))); }
+    let d = [(12, 13), (18, 22), (19, 20)][class];
+    (e.0.unwrap_or(d.0), e.1.unwrap_or(d.1))
+}
+fn fast_default() -> bool { static F: std::sync::OnceLock<bool> = std::sync::OnceLock::new(); *F.get_or_init(|| std::env::var("G2048_FASTSEARCH").map_or(true, |v| v != "0") && std::env::var("G2048_LEAFCACHE").map_or(true, |v| v != "0")) }
+
+impl<'a> Search<'a> {
+    pub fn new(net: &'a Net, t: &'a Tables) -> Self { Search { net, t, cache: true, cprob: 0.0, gpu: None, sq: None, fast: fast_default() } }
+    #[inline(always)] fn fast_ok(&self) -> bool { self.fast && self.cache && self.gpu.is_none() && self.sq.is_none() }
+    fn with_ctx<R>(&self, ply: u32, f: impl FnOnce(&mut Ctx) -> R) -> R {
+        FCTX.with(|cell| {
+            let mut g = cell.borrow_mut();
+            let k = if ply <= 3 { 0 } else if self.cprob > 0.0 { 3 } else if ply <= 5 { 1 } else { 2 };
+            let c = g[k].get_or_insert_with(|| { let (tb, lb) = fast_bits(k); Box::new(Ctx::new(tb, lb)) });
+            if c.net_id != self.net.id { if c.net_id != 0 { c.clear(); } c.net_id = self.net.id; }
+            let r = f(c);
+            LEAVES.with(|l| l.set(l.get() + c.leaves)); c.leaves = 0;
+            r
+        })
+    }
+    /// fast path of `best`
+    fn fbest(&self, c: &mut Ctx, s: u64, depth: u32, prob: f32) -> Option<(f32, usize)> {
+        let mut best: Option<(f32, usize)> = None;
+        for d in 0..4 {
+            let (x, r) = self.t.mv(s, d);
+            if x == s { continue; }
+            let v = r as f32 + if depth == 0 { self.fleaf(c, x) } else { self.fchance(c, x, depth, prob) };
+            if best.map_or(true, |(bv, _)| v > bv) { best = Some((v, d)); }
+        }
+        best
+    }
+    /// one leaf through the leaf table of the fast path: the same number as net.v(x) with the floor, read from the table
+    /// when `flast` or an earlier call has stored it (the proposers of luck ask for the same leaves many times)
+    #[inline] fn fleaf(&self, c: &mut Ctx, x: u64) -> f32 {
+        let h = (x.wrapping_mul(0x9E3779B97F4A7C15) >> c.lsh) as usize;
+        let e = unsafe { c.lc.get_unchecked_mut(h) };
+        if e.0 == x && e.2 == 0 { return f32::from_bits(e.1); }
+        c.leaves += 1; let v = self.net.v(x).max(leaf_min()); *e = (x, v.to_bits(), 0); v
+    }
+    /// fast path of `chance` for depth 1 and more. `prob` is the probability of the path from the root (for the pruning).
+    fn fchance(&self, c: &mut Ctx, a: u64, depth: u32, prob: f32) -> f32 {
+        let depth = if depth > 1 && self.cprob > 0.0 && prob < self.cprob { 1 } else { depth };
+        let kd = self.pkey(a, depth, prob);
+        let k = ((a ^ (kd as u64).wrapping_mul(0x9E3779B97F4A7C15)).wrapping_mul(0xD6E8FEB86659FD93) >> c.tsh) as usize;
+        let e = unsafe { *c.tt.get_unchecked(k) };
+        if e.0 == a && e.1 == kd { return e.2; }
+        let v = if depth == 1 { self.flast(c, a) } else {
+            let ne = count_empty(a);
+            if ne == 0 { self.net.v(a) } else {
+                let mut sum = 0.0f64;
+                for i in 0..16 {
+                    if (a >> (4 * i)) & 0xF != 0 { continue; }
+                    for (tile, p) in [(1u64, 0.9f64), (2u64, 0.1f64)] {
+                        let s = a | (tile << (4 * i));
+                        sum += p * self.fbest(c, s, depth - 1, prob * p as f32 / ne as f32).map_or(0.0, |(v, _)| v) as f64;
+                    }
+                }
+                (sum / ne as f64) as f32
+            }
+        };
+        if kd != u32::MAX { unsafe { *c.tt.get_unchecked_mut(k) = (a, kd, v); } }
+        v
+    }
+    /// The key of a chance node in the table of the fast path (runs/speed_apply_cprobkey.py). Without pruning: its depth.
+    /// With pruning the value of a node of depth 3 and more depends on the path probability through the cuts below it.
+    /// Depth 3: its children of depth 2 are cut or not (one bit for the tile 2, one for the tile 4), nothing else below
+    /// depends on the probability. Depth 4 to 7: the probability itself (at most 1.0, so its two top bits are free for
+    /// the depth). Depth 8 and more: u32::MAX, not stored. `depth` is the depth after the node's own cut.
+    #[inline(always)] fn pkey(&self, a: u64, depth: u32, prob: f32) -> u32 {
+        if depth < 3 || !(self.cprob > 0.0) { return depth; }
+        if depth == 3 { let ne = count_empty(a) as f32;
+            return 3 | ((prob * 0.9f64 as f32 / ne < self.cprob) as u32) << 8 | ((prob * 0.1f64 as f32 / ne < self.cprob) as u32) << 9; }
+        if depth >= 8 || !(prob <= 1.0) { return u32::MAX; }
+        prob.to_bits() | (depth - 4) << 30
+    }
+    /// a chance node of depth 1: all the leaves under it (up to 120) go through the leaf table, the missing ones are
+    /// evaluated in one batch with prefetch, then the same maxima and the same weighted sum as `chance_raw` are taken
+    fn flast(&self, c: &mut Ctx, a: u64) -> f32 {
+        let ne = count_empty(a);
+        if ne == 0 { return self.net.v(a); }
+        let mut rs = [0f32; 120]; let mut val = [0f32; 120]; let mut src = [u32::MAX; 120]; let mut cnt = [0u8; 32];
+        let (mut n, mut ns) = (0usize, 0usize);
+        c.todo.clear();
+        // a move keeps the tile sum: every leaf under this node has the tile sum of `a` plus 2 or plus 4
+        let ts = crate::net::tile_sum(a); let kk = [self.net.sums_passed(ts + 2) as u8, self.net.sums_passed(ts + 4) as u8];
+        let sp = self.t.spawned(a);
+        for i in 0..16 {
+            if (a >> (4 * i)) & 0xF != 0 { continue; }
+            for tile in [1u64, 2u64] {
+                let s = a | (tile << (4 * i)); let n0 = n;
+                let (x4, r4) = self.t.mv4(&sp, i, tile);
+                for d in 0..4 {
+                    let (x, r) = (x4[d], r4[d]);
+                    debug_assert_eq!((x, r), self.t.mv_ref(s, d));
+                    if x == s { continue; }
+                    rs[n] = r as f32;
+                    let h = (x.wrapping_mul(0x9E3779B97F4A7C15) >> c.lsh) as usize;
+                    let e = unsafe { c.lc.get_unchecked_mut(h) };
+                    if e.0 == x { if e.2 == 0 { val[n] = f32::from_bits(e.1); } else { src[n] = e.1; } }
+                    else { src[n] = c.todo.len() as u32; *e = (x, c.todo.len() as u32, 1); unsafe { *c.tk.get_unchecked_mut(c.todo.len()) = kk[tile as usize - 1]; } c.todo.push(x); }
+                    n += 1;
+                }
+                cnt[ns] = (n - n0) as u8; ns += 1;
+            }
+        }
+        let m = c.todo.len();
+        if m > 0 {
+            self.net.v_batch_k(&c.todo, Some(&c.tk[..m]), &mut c.tv[..m], &mut c.idx);
+            let lm = leaf_min();
+            for k in 0..m {
+                let v = c.tv[k].max(lm); c.tv[k] = v;
+                let x = c.todo[k]; let h = (x.wrapping_mul(0x9E3779B97F4A7C15) >> c.lsh) as usize;
+                let e = unsafe { c.lc.get_unchecked_mut(h) };
+                if e.0 == x && e.2 == 1 { *e = (x, v.to_bits(), 0); }
+            }
+            c.leaves += m as u64;
+            for j in 0..n { if src[j] != u32::MAX { val[j] = c.tv[src[j] as usize]; } }
+        }
+        let mut sum = 0.0f64; let mut j = 0;
+        for k in 0..ns {
+            let mut best: Option<f32> = None;
+            for _ in 0..cnt[k] { let v = rs[j] + val[j]; if best.map_or(true, |bv| v > bv) { best = Some(v); } j += 1; }
+            sum += (if k & 1 == 0 { 0.9f64 } else { 0.1f64 }) * best.unwrap_or(0.0) as f64;
+        }
+        (sum / ne as f64) as f32
+    }
+    /// clear this thread's transposition table (needed when the network changes between calls)
+    pub fn clear_cache() { CACHE.with(|c| c.borrow_mut().iter_mut().for_each(|e| *e = (u64::MAX, 0, 0.0))); }
+    fn cached(a: u64, depth: u32) -> Option<f32> {
+        CACHE.with(|c| { let e = c.borrow()[slot(a, depth)]; if e.0 == a && e.1 == depth { Some(e.2) } else { None } })
+    }
+    pub fn chance(&self, a: u64, depth: u32) -> f32 {
+        if let Some(q) = self.sq { if let Some(v) = q.leaf(a) { return v; } }
+        if depth == 0 && !(self.cache && LEAFCACHE.with(|c| c.get())) { LEAVES.with(|c| c.set(c.get() + 1)); return self.net.v(a).max(leaf_min()); }
+        // probability pruning (off when cprob = 0): an unlikely branch is searched only one more ply
+        let depth = if depth > 1 && self.cprob > 0.0 && PROB.with(|p| p.get()) < self.cprob { 1 } else { depth };
+        if !self.cache { return self.chance_raw(a, depth); }
+        if depth == GSTOP.with(|g| g.get()) { if let Some(v) = gmap_get(a) { return v; } }
+        if let Some(v) = Self::cached(a, depth) { return v; }
+        let v = if depth == 0 { LEAVES.with(|c| c.set(c.get() + 1)); self.net.v(a).max(leaf_min()) } else { self.chance_raw(a, depth) };
+        CACHE.with(|c| c.borrow_mut()[slot(a, depth)] = (a, depth, v));
+        v
+    }
+    fn chance_raw(&self, a: u64, depth: u32) -> f32 {
+        let ne = count_empty(a);
+        if ne == 0 { return self.net.v(a); }   // cannot happen after a legal move; kept total
+        let p0 = PROB.with(|c| c.get());
+        let mut sum = 0.0f64;
+        for i in 0..16 {
+            if (a >> (4 * i)) & 0xF != 0 { continue; }
+            for (tile, p) in [(1u64, 0.9f64), (2u64, 0.1f64)] {
+                let s = a | (tile << (4 * i));
+                PROB.with(|c| c.set(p0 * p as f32 / ne as f32));
+                sum += p * self.best(s, depth - 1).map_or(0.0, |(v, _)| v) as f64;
+            }
+        }
+        PROB.with(|c| c.set(p0));
+        (sum / ne as f64) as f32
+    }
+    /// best (reward + value) over the legal moves from board s, searching `depth` more chance layers, and its direction
+    pub fn best(&self, s: u64, depth: u32) -> Option<(f32, usize)> {
+        let mut best: Option<(f32, usize)> = None;
+        for d in 0..4 {
+            let (x, r) = self.t.mv(s, d);
+            if x == s { continue; }
+            let v = r as f32 + self.chance(x, depth);
+            if best.map_or(true, |(bv, _)| v > bv) { best = Some((v, d)); }
+        }
+        best
+    }
+    /// collect pass: the same walk as chance(), recording uncached leaves instead of evaluating them
+    fn collect_chance(&self, a: u64, depth: u32, prob: f32, epoch: u32, stop: u32) {
+        if let Some(q) = self.sq { if q.leaf(a).is_some() { return; } }   // exact table value, nothing to fetch below
+        let depth = if depth > 1 && self.cprob > 0.0 && prob < self.cprob { 1 } else { depth };
+        if Self::cached(a, depth).is_some() { return; }
+        let seen = SEEN.with(|s| { let mut s = s.borrow_mut(); let k = slot(a, depth);
+            let key = a ^ ((depth as u64) << 60).rotate_left(depth);
+            if s.0[k] == (key, epoch) { true } else { s.0[k] = (key, epoch); false } });
+        if seen { return; }
+        let ne = count_empty(a);
+        if depth == stop { PENDING.with(|p| p.borrow_mut().push(a)); return; }
+        if ne == 0 { return; }
+        for i in 0..16 {
+            if (a >> (4 * i)) & 0xF != 0 { continue; }
+            for (tile, p) in [(1u64, 0.9f32), (2u64, 0.1f32)] {
+                let s = a | (tile << (4 * i));
+                for d in 0..4 { let (x, _) = self.t.mv(s, d); if x != s { self.collect_chance(x, depth - 1, prob * p / ne as f32, epoch, stop); } }
+            }
+        }
+    }
+    /// pick a move with `ply` plies of lookahead (ply 1 = greedy on the afterstate value)
+    pub fn choose(&self, b: u64, ply: u32) -> Option<(u64, u32, usize)> {
+        if self.fast_ok() { return self.with_ctx(ply, |c| self.fbest(c, b, ply - 1, 1.0)).map(|(_, d)| { let (x, r) = self.t.mv(b, d); (x, r, d) }); }
+        PROB.with(|c| c.set(1.0));
+        let id = self.net.id;
+        if self.cache && NET_ID.with(|c| c.replace(id)) != id { Self::clear_cache(); }
+        GSTOP.with(|g| g.set(u32::MAX));
+        if let Some(g) = self.gpu { if self.cache && LEAFCACHE.with(|c| c.get()) && ply >= gpu_min_ply() { self.prefetch(g, b, ply); } }
+        self.best(b, ply - 1).map(|(_, d)| { let (x, r) = self.t.mv(b, d); (x, r, d) })
+    }
+    /// start of a search on the first path (no GPU leaves): path probability, tables of this network
+    fn prep(&self, prob: f32) {
+        assert!(self.gpu.is_none());
+        PROB.with(|c| c.set(prob));
+        let id = self.net.id;
+        if self.cache && NET_ID.with(|c| c.replace(id)) != id { Self::clear_cache(); }
+        GSTOP.with(|g| g.set(u32::MAX));
+    }
+    /// `choose`, and the score (reward + lookahead value) of the move it picks. With a squeeze table it goes
+    /// through the first path, where an afterstate inside the table takes its exact value.
+    pub fn choose_v(&self, b: u64, ply: u32) -> Option<(u64, u32, usize, f32)> {
+        if !self.fast_ok() { self.prep(1.0); return self.best(b, ply - 1).map(|(v, d)| { let (x, r) = self.t.mv(b, d); (x, r, d, v) }); }
+        self.with_ctx(ply, |c| self.fbest(c, b, ply - 1, 1.0)).map(|(v, d)| { let (x, r) = self.t.mv(b, d); (x, r, d, v) })
+    }
+    /// the best score of board `s` with `depth` more chance layers, read through the tables of the `ply`-ply search
+    /// (None for a dead board). After a `ply`-ply search of the board before, with ply >= 2, the boards after each
+    /// spawn were valued with depth = ply - 2, and this call returns the same number. Fast path only.
+    pub fn state_v(&self, s: u64, ply: u32, depth: u32) -> Option<f32> {
+        if !self.fast_ok() { self.prep(1.0); return self.best(s, depth).map(|(v, _)| v); }
+        self.with_ctx(ply, |c| self.fbest(c, s, depth, 1.0)).map(|(v, _)| v)
+    }
+    /// `state_v` for a board reached with probability `prob` from the root (it matters only when cprob > 0).
+    pub fn state_vp(&self, s: u64, ply: u32, depth: u32, prob: f32) -> Option<f32> {
+        if !self.fast_ok() { self.prep(prob); return self.best(s, depth).map(|(v, _)| v); }
+        self.with_ctx(ply, |c| self.fbest(c, s, depth, prob)).map(|(v, _)| v)
+    }
+    /// the value of afterstate `a` with `depth` chance layers (depth >= 1), through the tables of the `ply`-ply search.
+    pub fn after_v(&self, a: u64, ply: u32, depth: u32) -> f32 {
+        assert!(depth >= 1);
+        if !self.fast_ok() { self.prep(1.0); return self.chance(a, depth); }
+        self.with_ctx(ply, |c| self.fchance(c, a, depth, 1.0))
+    }
+    /// the score (reward + value with `ply` plies of lookahead) of each direction, None for an illegal move. CPU only.
+    pub fn scores(&self, b: u64, ply: u32) -> [Option<f32>; 4] {
+        if self.fast_ok() {
+            return self.with_ctx(ply, |c| { let mut o = [None; 4];
+                for d in 0..4 { let (x, r) = self.t.mv(b, d); if x != b { o[d] = Some(r as f32 + if ply == 1 { c.leaves += 1; self.net.v(x).max(leaf_min()) } else { self.fchance(c, x, ply - 1, 1.0) }); } }
+                o });
+        }
+        PROB.with(|c| c.set(1.0));
+        let id = self.net.id;
+        if self.cache && NET_ID.with(|c| c.replace(id)) != id { Self::clear_cache(); }
+        GSTOP.with(|g| g.set(u32::MAX));
+        let mut o = [None; 4];
+        for d in 0..4 { let (x, r) = self.t.mv(b, d); if x != b { o[d] = Some(r as f32 + self.chance(x, ply - 1)); } }
+        o
+    }
+    fn prefetch(&self, g: &GpuLeaf, b: u64, ply: u32) {
+        let t0 = std::time::Instant::now();
+        let epoch = SEEN.with(|s| { let mut s = s.borrow_mut(); s.1 = s.1.wrapping_add(1).max(1); s.1 });
+        PENDING.with(|p| p.borrow_mut().clear());
+        // the GPU evaluates whole last chance layers (stop = 1) unless G2048_GPULAYER=0 (leaves only)
+        let stop = if ply >= 3 && std::env::var("G2048_GPULAYER").map_or(true, |v| v != "0") { 1 } else { 0 };
+        for d in 0..4 { let (x, _) = self.t.mv(b, d); if x != b { self.collect_chance(x, ply - 1, 1.0, epoch, stop); } }
+        let leaves = PENDING.with(|p| std::mem::take(&mut *p.borrow_mut()));
+        let t1 = std::time::Instant::now();
+        let vals = g.eval(stop as usize, leaves.clone());
+        PROF.with(|p| { let (a, b, n) = p.get(); p.set((a + (t1 - t0).as_secs_f64(), b + t1.elapsed().as_secs_f64(), n + leaves.len() as u64)); });
+        GMAP.with(|m| { let mut m = m.borrow_mut(); let size = (2 * leaves.len()).next_power_of_two().max(1024);
+            m.clear(); m.resize(size, (u64::MAX, 0.0)); let mask = size - 1;
+            for (&a, &v) in leaves.iter().zip(&vals) { let mut i = gslot(a, mask); while m[i].0 != u64::MAX && m[i].0 != a { i = (i + 1) & mask; } m[i] = (a, v); } });
+        GSTOP.with(|g| g.set(stop));
+        PENDING.with(|p| { let mut p = p.borrow_mut(); *p = leaves; p.clear(); });
+    }
+}

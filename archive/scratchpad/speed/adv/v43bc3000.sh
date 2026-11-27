@@ -1,0 +1,21 @@
+#!/bin/bash
+# v43bc3000.sh (architecture agent 2026-11-27 13:45): seed 1 chunk 3000 of the luck_v43b seed proof replayed on the card (the 13:0x cliff did not
+# repeat under luck_v43c at 13:17), so all 4,000 games of the proof are luck_v43b on the card; a run without room (ALLOCWAIT 180) is queued on
+# the CPU path (v43bcpu.sh) instead. The CPU-path job was cancelled at 13:44 to leave memory for data's 12 GB job.
+S=/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad; A=$S/speed/adv; M=/mnt/steamlibrary/g2048math
+B=$M/traces/base/c_5ba50e4da816_empty_4000_1.out; R=$A/v43bseed
+cd /home/amipo/workspace/Glass-of-water/g2048
+for v in $(env | grep -E "^(G2048_|PLAYER_)" | cut -d= -f1); do case $v in G2048_QJOB|G2048_GPUW|G2048_GPUCHUNK|G2048_GPUWAIT) ;; *) unset $v;; esac; done
+export G2048_FLIGHTLOG=1
+# run TAG OUT F BIN ALLOCWAIT [ENV...]: one chunk of 250 on the card, the client's card peak every 2 s
+run() { local tag=$1 o=$2 f=$3 bin=$4 aw=$5; shift 5; local t1=$(date +%s); rm -f $o.out
+  env "$@" G2048_ALLOCWAIT=$aw PLAYER_CONF=runs/player_stack5.conf PLAYER_BIN=$bin bash runs/player.sh 250 1 $o.out "" --first $f > $o.run 2>&1 &
+  local pp=$! peak=0 c m; while kill -0 $pp 2>/dev/null; do
+    for c in $(pgrep -P $pp); do m=$(nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader,nounits 2>/dev/null | awk -F', ' -v p=$c '$1 == p {print $2}'); [ -n "$m" ] && [ "$m" -gt "$peak" ] && peak=$m; done; sleep 2; done
+  wait $pp; local rc=$? n=$(wc -l < $o.out 2>/dev/null || echo 0) r
+  if [ "$n" = 250 ] && sed -n "$((f + 1)),$((f + 250))p" $B | cmp -s - $o.out; then r=EQUAL; elif [ "$n" != 250 ]; then r="FAILED (rc $rc, $n games)"; else r="NOT EQUAL"; fi
+  local bufs=$(grep -o "buflog: .*" $o.log 2>/dev/null | awk '{sub(/^buflog: /, ""); i = index($0, " grows to "); last[substr($0, 1, i - 1)] = substr($0, i + 10)} END {for (k in last) printf "%s %s; ", k, last[k]}')
+  echo "$tag chunk $f: $r, $(( $(date +%s) - t1 )) s, card peak $peak MiB, $(grep -c 'no room' $o.log 2>/dev/null) alloc waits $(grep -o 'no room on the card for [0-9]* bytes' $o.log | tail -1); $(grep flightlog $o.log | tail -1 | sed 's/flightlog: //'); $(grep hashlog $o.log | tail -1 | sed 's/hashlog: //'); largest buffers: $bufs ($(date +%H:%M))"
+  [ "$r" = EQUAL ]; }
+run "v43bseed: luck_v43b (replay)" $A/v43bseed/t_c3000 3000 $M/bin/luck_v43b 180 && exit 0
+grep -q "no room" $A/v43bseed/t_c3000.log && { echo "v43bseed: chunk 3000 queued on the CPU path ($(date +%H:%M))"; setsid nohup runs/qrun.sh speed 2 6 --timed --gpu 0 --shared f94:6 --value 55 --est 4500 -- bash $A/v43bcpu.sh 3000 >> $A/v43bcpu.txt 2>&1 < /dev/null & }

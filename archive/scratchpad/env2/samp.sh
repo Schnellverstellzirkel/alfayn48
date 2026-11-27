@@ -1,0 +1,2 @@
+#!/bin/bash
+while kill -0 137868 2>/dev/null; do awk -v t=$(date +%s) -v e=/mnt/steamlibrary/g2048math/tb/keep_env30656.pol '/^[0-9a-f]+-[0-9a-f]+ /{n=$6} /^Rss:/{r+=$2; if(n==e) er+=$2; if(n=="") an+=$2} /^Pss:/{p+=$2} END{if(r>0) printf "%d rss_MB %.0f pss_MB %.0f anon_MB %.0f env_rss_MB %.1f\n", t, r/1024, p/1024, an/1024, er/1024}' /proc/137868/smaps >> /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/env2/f2.mem 2>/dev/null; sleep 10; done

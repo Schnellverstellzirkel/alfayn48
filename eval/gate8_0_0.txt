@@ -1,0 +1,136 @@
+2000 games at 1-ply, 8192: network alone 97.30%, with the policies 97.30% (lost 0, gained 0, sign test p = 1.0000)
+2000 games at 1-ply, 16384: network alone 85.80%, with the policies 84.45% (lost 77, gained 50, sign test p = 0.0207)
+2000 games at 1-ply, 32768: network alone 26.85%, with the policies 17.40% (lost 415, gained 226, sign test p = 0.0000)
+  G = 8: gate at table value 0, margin 0: per game 0 frame boards left to the network, 431 decided with the table, of which 65 keep the network's move
+  G = 8: 88.2% of games use the policy; per such game 489 policy moves, 20.9% differ from the 1-ply move, 0.23 boards where the stored move is not usable, 4.07 goal tiles, 3.99 safe goal tiles
+  scripted collapses whose first move did not merge: 0
+
+=== network alone ===
+2000 games at 1-ply: 16384 85.8%, 32768 26.9%
+share of games whose tile sum reaches 32768 - 2^e (the tile 2^e is the last one missing from the chain under 16384):
+ 16384: 87.7% 8192: 75.8% 4096: 66.4% 2048: 59.3% 1024: 50.5% 512: 45.1% 256: 41.0% 128: 37.4% 64: 34.9% 32: 33.4% 16: 32.6% 8: 32.0% | 32768: 31.6%
+share of games lost while the sum goes from 32768 - 2^e - 2^j to 32768 - 2^e - 2^(j-1) (row: tile 2^e that the game is building, column: 2^j, the part of that build that is left):
+  2^e \ 2^j   4096   2048   1024    512    256    128     64     32     16      8   last 4 | whole build
+       8192   2.4%   1.6%   1.0%   0.9%   0.8%   0.7%   0.3%   0.2%   0.0%   0.0%     0.1% |  11.9%
+       4096          2.0%   1.1%   0.8%   0.6%   0.8%   0.3%   0.0%   0.1%   0.1%     0.0% |   9.4%
+       2048                 1.1%   0.8%   1.0%   0.7%   0.3%   0.2%   0.0%   0.1%     0.1% |   7.1%
+       1024                        1.7%   0.8%   0.7%   0.4%   0.2%   0.1%   0.1%     0.1% |   8.8%
+        512                               0.8%   0.5%   0.5%   0.3%   0.2%   0.1%     0.1% |   5.4%
+        256                                      0.8%   0.2%   0.1%   0.0%   0.0%     0.0% |   4.1%
+        128                                             0.8%   0.4%   0.2%   0.0%     0.1% |   3.6%
+         64                                                    0.1%   0.1%   0.0%     0.1% |   2.5%
+games that die with 16384 on the board, by the window of the sum at the death (the game is building 2^e by the clock):
+  2^e | deaths (share of all games) | every tile from 16384 down to 2^(e+1) is on the dead board | not: the tile 2^(e+1) itself is missing | mean number of different tile values on the dead board
+   8192 |  199 (10.0%) | 100.0% |   0.0% | 10.5
+   4096 |  189 ( 9.4%) |  79.4% |  20.6% | 11.1
+   2048 |  142 ( 7.1%) |  75.4% |  24.6% | 11.2
+   1024 |  176 ( 8.8%) |  64.8% |  35.2% | 11.4
+    512 |  108 ( 5.4%) |  52.8% |  47.2% | 11.8
+    256 |   82 ( 4.1%) |  36.6% |  63.4% | 12.1
+    128 |   72 ( 3.6%) |  34.7% |  65.3% | 12.2
+     64 |   49 ( 2.5%) |  10.2% |  83.7% | 12.6
+     32 |   31 ( 1.6%) |   9.7% |  77.4% | 12.5
+     16 |   16 ( 0.8%) |   0.0% | 100.0% | 12.8
+      8 |   12 ( 0.6%) |   0.0% |  75.0% | 12.8
+      4 |    1 ( 0.1%) |   0.0% |   0.0% | 13.0
+      2 |    3 ( 0.1%) |   0.0% |   0.0% | 13.0
+   over |   95 ( 4.8%) |  89.5% |   0.0% | 13.8
+chain clock: share of games that had 16384 .. 2^e on the board at the same time (or made 32768), and the loss among the games that reached the tile before:
+  16384:  85.8%   lost on the way from the tile before: 14.2% of all games, 14.2% of those there
+   8192:  73.9%   lost on the way from the tile before: 11.9% of all games, 13.9% of those there
+   4096:  64.6%   lost on the way from the tile before:  9.3% of all games, 12.5% of those there
+   2048:  56.2%   lost on the way from the tile before:  8.4% of all games, 13.1% of those there
+   1024:  47.9%   lost on the way from the tile before:  8.3% of all games, 14.7% of those there
+    512:  42.5%   lost on the way from the tile before:  5.4% of all games, 11.4% of those there
+    256:  38.5%   lost on the way from the tile before:  4.0% of all games,  9.4% of those there
+    128:  35.0%   lost on the way from the tile before:  3.5% of all games,  9.1% of those there
+     64:  33.6%   lost on the way from the tile before:  1.4% of all games,  4.1% of those there
+     32:  32.5%   lost on the way from the tile before:  1.1% of all games,  3.3% of those there
+     16:  31.8%   lost on the way from the tile before:  0.7% of all games,  2.0% of those there
+      8:  31.3%   lost on the way from the tile before:  0.5% of all games,  1.6% of those there
+      4:  31.3%   lost on the way from the tile before:  0.0% of all games,  0.0% of those there
+      2:  31.3%   lost on the way from the tile before:  0.0% of all games,  0.0% of those there
+  32768:  26.9%   lost with the whole chain down to 2 on the board: 4.4% of all games, 14.2% of those there
+73.2% of games are lost. 43.2% of games die with an open rung (entered and not climbed), 29.9% die outside.
+  G = 7: 6.7% of games die with such a rung as the last open one
+  G = 8: 21.2% of games die with such a rung as the last open one
+  G = 9: 15.3% of games die with such a rung as the last open one
+top row | walls | G | games that enter | climbed | died with it open (share of all games) | B left of A at entry | climbed if so | climbed if not | 32768 later
+ 8192  4096  2048  1024 |  512  256 | 8 | 86.1% | 96.7% | 2.9% | 98.3% | 96.7% | 96.6% | 30.4%
+        table value at entry: mean 0.949; [0, 0.5): 2% of entries, climbed 93.8%; [0.5, 0.8): 3% of entries, climbed 97.8%; [0.8, 0.9): 0% of entries, climbed 100.0%; [0.9, 0.95): 10% of entries, climbed 98.2%; [0.95, 0.98): 33% of entries, climbed 96.4%; [0.98, 1): 53% of entries, climbed 96.6%;
+16384  4096  2048  1024 |  512  256 | 8 | 74.4% | 96.4% | 2.6% | 97.7% | 96.5% | 94.1% | 35.0%
+        table value at entry: mean 0.943; [0, 0.5): 2% of entries, climbed 89.2%; [0.5, 0.8): 3% of entries, climbed 94.9%; [0.8, 0.9): 0% of entries, climbed 100.0%; [0.9, 0.95): 9% of entries, climbed 96.4%; [0.95, 0.98): 31% of entries, climbed 95.9%; [0.98, 1): 54% of entries, climbed 97.1%;
+16384  8192  2048  1024 |  512  256 | 8 | 66.3% | 95.8% | 2.8% | 97.8% | 95.8% | 93.1% | 39.7%
+        table value at entry: mean 0.941; [0, 0.5): 3% of entries, climbed 78.9%; [0.5, 0.8): 2% of entries, climbed 92.9%; [0.8, 0.9): 0% of entries, climbed 80.0%; [0.9, 0.95): 7% of entries, climbed 95.9%; [0.95, 0.98): 31% of entries, climbed 95.6%; [0.98, 1): 56% of entries, climbed 96.9%;
+16384  8192  4096  1024 |  512  256 | 8 | 60.2% | 92.9% | 4.2% | 95.9% | 93.9% | 69.4% | 44.6%
+        table value at entry: mean 0.961; [0, 0.5): 1% of entries, climbed 42.9%; [0.5, 0.8): 4% of entries, climbed 64.6%; [0.8, 0.9): 0% of entries, climbed 80.0%; [0.9, 0.95): 7% of entries, climbed 96.3%; [0.95, 0.98): 23% of entries, climbed 92.8%; [0.98, 1): 65% of entries, climbed 94.9%;
+16384  8192  4096  2048 |  512  256 | 8 | 52.1% | 92.0% | 4.2% | 6.9% | 84.7% | 92.6% | 51.5%
+        table value at entry: mean 0.960; [0, 0.5): 2% of entries, climbed 68.8%; [0.5, 0.8): 2% of entries, climbed 37.5%; [0.8, 0.9): 0% of entries, climbed 100.0%; [0.9, 0.95): 2% of entries, climbed 88.5%; [0.95, 0.98): 30% of entries, climbed 93.9%; [0.98, 1): 64% of entries, climbed 93.1%;
+16384  8192  4096  2048 | 1024  256 | 8 | 47.0% | 90.3% | 4.5% | 1.0% | 100.0% | 90.2% | 57.1%
+        table value at entry: mean 0.973; [0.5, 0.8): 2% of entries, climbed 68.2%; [0.9, 0.95): 3% of entries, climbed 82.8%; [0.95, 0.98): 38% of entries, climbed 90.8%; [0.98, 1): 56% of entries, climbed 91.3%;
+16384  8192  4096  2048 | 1024  512 | 9 | 42.2% | 63.7% | 15.3% | 1.1% | 55.6% | 63.8% | 63.6%
+
+=== with the policies ===
+2000 games at 1-ply: 16384 84.5%, 32768 17.4%
+share of games whose tile sum reaches 32768 - 2^e (the tile 2^e is the last one missing from the chain under 16384):
+ 16384: 88.0% 8192: 74.2% 4096: 65.5% 2048: 58.5% 1024: 52.6% 512: 42.6% 256: 34.8% 128: 28.1% 64: 24.2% 32: 22.9% 16: 22.5% 8: 22.1% | 32768: 21.1%
+share of games lost while the sum goes from 32768 - 2^e - 2^j to 32768 - 2^e - 2^(j-1) (row: tile 2^e that the game is building, column: 2^j, the part of that build that is left):
+  2^e \ 2^j   4096   2048   1024    512    256    128     64     32     16      8   last 4 | whole build
+       8192   2.1%   1.8%   1.5%   0.6%   0.8%   0.8%   0.2%   0.2%   0.1%   0.0%     0.0% |  13.8%
+       4096          1.5%   0.8%   0.7%   0.5%   0.4%   0.1%   0.0%   0.1%   0.1%     0.1% |   8.7%
+       2048                 1.0%   0.7%   0.5%   0.6%   0.2%   0.0%   0.0%   0.0%     0.0% |   7.0%
+       1024                        1.3%   0.7%   0.4%   0.1%   0.0%   0.1%   0.0%     0.0% |   5.9%
+        512                               2.9%   1.0%   0.5%   0.1%   0.1%   0.0%     0.1% |  10.0%
+        256                                      2.0%   1.0%   0.6%   0.1%   0.1%     0.0% |   7.9%
+        128                                             1.5%   1.0%   0.6%   0.2%     0.4% |   6.6%
+         64                                                    0.4%   0.2%   0.2%     0.1% |   3.9%
+games that die with 16384 on the board, by the window of the sum at the death (the game is building 2^e by the clock):
+  2^e | deaths (share of all games) | every tile from 16384 down to 2^(e+1) is on the dead board | not: the tile 2^(e+1) itself is missing | mean number of different tile values on the dead board
+   8192 |  206 (10.3%) | 100.0% |   0.0% | 10.7
+   4096 |  174 ( 8.7%) |  68.4% |  31.6% | 11.4
+   2048 |  140 ( 7.0%) |  58.6% |  41.4% | 11.6
+   1024 |  117 ( 5.9%) |  62.4% |  37.6% | 11.5
+    512 |  200 (10.0%) |  86.5% |  13.5% | 11.2
+    256 |  157 ( 7.8%) |  42.0% |  58.0% | 12.0
+    128 |  132 ( 6.6%) |  25.0% |  74.2% | 12.0
+     64 |   79 ( 4.0%) |  20.3% |  30.4% | 12.6
+     32 |   25 ( 1.2%) |  20.0% |  64.0% | 12.5
+     16 |    9 ( 0.4%) |   0.0% |  66.7% | 12.7
+      8 |    7 ( 0.4%) |   0.0% |  71.4% | 12.6
+      4 |    5 ( 0.2%) |   0.0% |   0.0% | 13.0
+      2 |    7 ( 0.4%) |   0.0% |   0.0% | 13.0
+   over |   75 ( 3.8%) |  77.3% |   0.0% | 13.5
+chain clock: share of games that had 16384 .. 2^e on the board at the same time (or made 32768), and the loss among the games that reached the tile before:
+  16384:  84.5%   lost on the way from the tile before: 15.5% of all games, 15.5% of those there
+   8192:  71.4%   lost on the way from the tile before: 13.1% of all games, 15.5% of those there
+   4096:  62.5%   lost on the way from the tile before:  8.8% of all games, 12.4% of those there
+   2048:  56.2%   lost on the way from the tile before:  6.3% of all games, 10.1% of those there
+   1024:  51.2%   lost on the way from the tile before:  5.0% of all games,  8.9% of those there
+    512:  38.0%   lost on the way from the tile before: 13.2% of all games, 25.9% of those there
+    256:  27.9%   lost on the way from the tile before: 10.1% of all games, 26.7% of those there
+    128:  24.8%   lost on the way from the tile before:  3.1% of all games, 11.0% of those there
+     64:  23.1%   lost on the way from the tile before:  1.8% of all games,  7.1% of those there
+     32:  22.4%   lost on the way from the tile before:  0.7% of all games,  3.0% of those there
+     16:  21.5%   lost on the way from the tile before:  0.9% of all games,  3.8% of those there
+      8:  21.1%   lost on the way from the tile before:  0.4% of all games,  2.1% of those there
+      4:  21.1%   lost on the way from the tile before:  0.0% of all games,  0.0% of those there
+      2:  21.1%   lost on the way from the tile before:  0.0% of all games,  0.0% of those there
+  32768:  17.4%   lost with the whole chain down to 2 on the board: 3.7% of all games, 17.3% of those there
+82.6% of games are lost. 51.4% of games die with an open rung (entered and not climbed), 31.1% die outside.
+  G = 7: 10.1% of games die with such a rung as the last open one
+  G = 8: 20.9% of games die with such a rung as the last open one
+  G = 9: 20.4% of games die with such a rung as the last open one
+top row | walls | G | games that enter | climbed | died with it open (share of all games) | B left of A at entry | climbed if so | climbed if not | 32768 later
+ 8192  4096  2048  1024 |  512  256 | 8 | 86.1% | 95.1% | 4.2% | 98.3% | 95.0% | 100.0% | 19.8%
+        table value at entry: mean 0.949; [0, 0.5): 2% of entries, climbed 40.6%; [0.5, 0.8): 3% of entries, climbed 76.1%; [0.8, 0.9): 0% of entries, climbed 100.0%; [0.9, 0.95): 10% of entries, climbed 93.3%; [0.95, 0.98): 33% of entries, climbed 96.1%; [0.98, 1): 53% of entries, climbed 97.6%;
+16384  4096  2048  1024 |  512  256 | 8 | 73.3% | 95.2% | 3.5% | 98.5% | 95.1% | 100.0% | 23.2%
+        table value at entry: mean 0.935; [0, 0.5): 3% of entries, climbed 46.0%; [0.5, 0.8): 2% of entries, climbed 88.9%; [0.8, 0.9): 0% of entries, climbed 100.0%; [0.9, 0.95): 9% of entries, climbed 94.4%; [0.95, 0.98): 30% of entries, climbed 97.1%; [0.98, 1): 55% of entries, climbed 97.5%;
+16384  8192  2048  1024 |  512  256 | 8 | 64.6% | 94.9% | 3.3% | 96.6% | 94.7% | 100.0% | 26.7%
+        table value at entry: mean 0.939; [0, 0.5): 3% of entries, climbed 52.5%; [0.5, 0.8): 2% of entries, climbed 80.0%; [0.8, 0.9): 0% of entries, climbed 66.7%; [0.9, 0.95): 9% of entries, climbed 96.5%; [0.95, 0.98): 32% of entries, climbed 95.9%; [0.98, 1): 54% of entries, climbed 97.3%;
+16384  8192  4096  1024 |  512  256 | 8 | 58.8% | 95.7% | 2.5% | 95.3% | 96.1% | 87.3% | 29.6%
+        table value at entry: mean 0.954; [0, 0.5): 1% of entries, climbed 30.0%; [0.5, 0.8): 5% of entries, climbed 77.8%; [0.8, 0.9): 0% of entries, climbed 100.0%; [0.9, 0.95): 8% of entries, climbed 96.7%; [0.95, 0.98): 24% of entries, climbed 97.6%; [0.98, 1): 61% of entries, climbed 97.2%;
+16384  8192  4096  2048 |  512  256 | 8 | 52.9% | 96.8% | 1.7% | 7.2% | 93.4% | 97.0% | 32.9%
+        table value at entry: mean 0.961; [0, 0.5): 1% of entries, climbed 80.0%; [0.5, 0.8): 1% of entries, climbed 61.5%; [0.8, 0.9): 0% of entries, climbed 100.0%; [0.9, 0.95): 3% of entries, climbed 93.1%; [0.95, 0.98): 31% of entries, climbed 96.7%; [0.98, 1): 63% of entries, climbed 98.1%;
+16384  8192  4096  2048 | 1024  256 | 8 | 43.5% | 87.2% | 5.5% | 30.6% | 86.8% | 87.4% | 40.0%
+        table value at entry: mean 0.857; [0, 0.5): 3% of entries, climbed 17.2%; [0.5, 0.8): 42% of entries, climbed 80.8%; [0.8, 0.9): 0% of entries, climbed 75.0%; [0.9, 0.95): 2% of entries, climbed 100.0%; [0.95, 0.98): 16% of entries, climbed 98.5%; [0.98, 1): 37% of entries, climbed 95.6%;
+16384  8192  4096  2048 | 1024  512 | 9 | 37.9% | 46.0% | 20.4% | 30.4% | 49.1% | 44.6% | 46.0%

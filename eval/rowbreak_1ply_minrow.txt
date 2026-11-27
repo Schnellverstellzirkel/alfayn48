@@ -1,0 +1,24 @@
+2000 games at 1-ply, home rows with smallest tile at least 2048: 1093 games have one with 16384 on the board, 49.1% of those reach 32768
+in the 16384 band: 7330 moves per game, a home row on 11.0% of them
+breaks per game 0.43 (forced 0.05, chosen 0.38), restored within 8 moves 0.0%
+P(32768) by breaks:  0: 64.0% of 619  1: 29.7% of 474  2: 0.0% of 0  3: 0.0% of 0  4+: 0.0% of 0
+P(32768) by forced breaks:  0: 51.6% of 1036  1: 3.5% of 57  2: 0.0% of 0  3: 0.0% of 0  4+: 0.0% of 0
+P(32768) by breaks not restored:  0: 64.0% of 619  1: 29.7% of 474  2: 0.0% of 0  3: 0.0% of 0  4+: 0.0% of 0
+lost games: 333 of 556 had a break; moves from the last break to the death: median 5, 25th 0, 75th 26
+
+2000 games at 1-ply, home rows with smallest tile at least 1024: 1564 games have one with 16384 on the board, 34.3% of those reach 32768
+in the 16384 band: 6744 moves per game, a home row on 26.2% of them
+breaks per game 0.61 (forced 0.07, chosen 0.54), restored within 8 moves 0.0%
+P(32768) by breaks:  0: 44.9% of 733  1: 25.2% of 713  2: 23.9% of 113  3: 20.0% of 5  4+: 0.0% of 0
+P(32768) by forced breaks:  0: 36.8% of 1450  1: 2.6% of 114  2: 0.0% of 0  3: 0.0% of 0  4+: 0.0% of 0
+P(32768) by breaks not restored:  0: 44.9% of 733  1: 25.2% of 713  2: 23.9% of 113  3: 20.0% of 5  4+: 0.0% of 0
+lost games: 623 of 1027 had a break; moves from the last break to the death: median 14, 25th 0, 75th 87
+
+2000 games at 1-ply, home rows with smallest tile at least 256: 1702 games have one with 16384 on the board, 31.6% of those reach 32768
+in the 16384 band: 6408 moves per game, a home row on 58.9% of them
+breaks per game 0.77 (forced 0.12, chosen 0.65), restored within 8 moves 0.0%
+P(32768) by breaks:  0: 41.0% of 671  1: 25.8% of 796  2: 23.8% of 193  3: 25.6% of 39  4+: 33.3% of 3
+P(32768) by forced breaks:  0: 34.7% of 1493  1: 9.1% of 208  2: 0.0% of 1  3: 0.0% of 0  4+: 0.0% of 0
+P(32768) by breaks not restored:  0: 41.0% of 671  1: 25.8% of 796  2: 23.8% of 193  3: 25.6% of 39  4+: 33.3% of 3
+lost games: 769 of 1165 had a break; moves from the last break to the death: median 27, 25th 2, 75th 210
+

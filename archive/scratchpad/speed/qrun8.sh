@@ -1,0 +1,45 @@
+#!/bin/bash
+# runs/qrun.sh ROLE CORES RAM_GB [--membound | --low] [--gpu MIB] [--value V] [--timed] [--short | --quiet] -- COMMAND ARGS...
+# Run one command through the planner (runs/q.py) and wait for it. The planner pins the job to its cpus, sets
+# RAYON_NUM_THREADS, caps its memory, and starts it when its cores, memory and GPU memory are free. The command's
+# output (stdout and stderr) is printed at the end and qrun exits with the command's exit code. ROLE (tech, net or
+# speed) is the prefix of the job name and its kind in the ledger: `python3 runs/q.py status` shows who holds what.
+#
+# RULES (three agents share 8 cores, 30 GB and one GPU since 2026-11-17)
+# 1. Every run goes through here. Going through costs about 0.2 s when the job can start (it was 4 to 14 s).
+# 2. Normal lane (no flag): whole cores of your own, oldest job first, BOTH THREADS of every core (since 2026-11-18
+#    12:40; --smt is still accepted and changes nothing). A job that is bound by memory latency (the search of the
+#    big network, a measurement of one thread alone) says --membound: one thread per core, RAYON_NUM_THREADS = CORES.
+#    The second threads of its cores are then lent: a short job takes them first, and a job with --low runs on them
+#    only (CORES is then a count of threads; no core of its own, no time limit, lowest priority; it waits until
+#    enough of them are idle). Ask for 4 cores at most while the other agents work: two such jobs fit side by side. A
+#    wider request waits for the others to end, and after 2 minutes of waiting it goes first: no later job takes
+#    cores before it has started.
+# 3. Fast lane (--short): for runs under 45 s on at most 2 cores (`runs/qrun.sh ROLE 2 1 --short -- CMD` gives
+#    4 threads). It starts at once even when every core is given out: it then shares the cores of the largest running
+#    job. It is killed at 45 s (exit code 124). At most 2 short jobs run at a time. Use it for checks and small
+#    counts, not for chains of runs: a chain belongs in one normal job.
+# 4. Benchmark window (--quiet): the job gets the whole machine (16 threads) and EVERY OTHER JOB IS FROZEN until it
+#    ends. At most 120 s (then it is killed, exit code 124), at most one window per 20 minutes. The frozen jobs are
+#    always resumed: when the job ends, when qrun is interrupted (trap below), when the daemon stops or starts, and by
+#    a watchdog process 130 s after the freeze whatever happens. For speed measurements only.
+# 5. A job may therefore stand still for up to 2 minutes in 20. Its results do not change. Wall-clock times printed
+#    by a job can include that pause: for a speed number use CPU time (`/usr/bin/time -f %U`), instructions
+#    (`perf stat -e instructions:u`), or a benchmark window.
+#    Cores on loan (2026-11-18): when a role holds no core and one of its jobs has waited 5 minutes for cores, the
+#    planner lends it cores of the running jobs of the role that holds the most. The lender keeps at least two
+#    thirds of its cores (half for a 2-core job), runs slower for that time and gets its cores back when the
+#    borrower ends. Jobs with the GPU never lend. A job that measures wall time and must not lend: add --timed.
+# 6. Never run two jobs above 4 GB of memory at once. Declare the GPU memory you use (--gpu MIB).
+# 7. Never write a script in place while it may be running (this file, runs/*.sh): write a new file and `mv` it
+#    over the old one. A running bash reads its script as it goes (the incident of 2026-11-17 21:12 in SPEED.md).
+# Planner changes: `python3 runs/q.py reload` after an edit of runs/q.py (same process, running jobs keep their state).
+cd /home/amipo/workspace/Glass-of-water/g2048 || exit 1
+ROLE=$1; CORES=$2; RAM=$3; shift 3; EXTRA=""
+while [ $# -gt 0 ] && [ "$1" != "--" ]; do EXTRA="$EXTRA $1"; shift; done; shift
+N=${ROLE}_$(date +%m%d_%H%M%S)_$$; O=runs/q/out_$N.txt; D=runs/q/done/$N
+python3 runs/q.py add $N --cores $CORES --ram $RAM $EXTRA --mark --out $O --err $O --kind $ROLE -- "$@" > /dev/null || { echo "qrun: the planner refused the job"; exit 2; }
+# a benchmark window must close when this script is interrupted: cancelling the job makes the planner resume the others
+case " $EXTRA " in *" --quiet "*) trap 'python3 runs/q.py cancel $N > /dev/null 2>&1' INT TERM HUP;; esac
+n=0; until [ -e $D ]; do if [ $n -lt 100 ]; then sleep 0.1; else sleep 0.5; fi; n=$((n+1)); done
+C=$(cat $D); cat $O; rm -f $O $D; exit $C

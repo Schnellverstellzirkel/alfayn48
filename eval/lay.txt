@@ -1,0 +1,9 @@
+G=9 W=0 par | 00000000009abcde | probe: 100 of 100 boards lie in the frame | mean value 0.43642 | 5% 0.0000 25% 0.4783 median 0.5377 75% 0.5785 95% 0.6103 | below 0.5: 40.00%
+G=9 W=0 snk | 00000000a900bcde | probe: 100 of 100 boards lie in the frame | mean value 0.43642 | 5% 0.0000 25% 0.4783 median 0.5377 75% 0.5785 95% 0.6103 | below 0.5: 40.00%
+G=9 W=0 b3s | 000000000ba90cde | probe: 100 of 100 boards lie in the frame | mean value 0.42811 | 5% 0.0000 25% 0.4649 median 0.4649 75% 0.5957 95% 0.5957 | below 0.5: 50.00%
+G=9 W=0 b3p | 0000000009ab0cde | probe: 100 of 100 boards lie in the frame | mean value 0.44833 | 5% 0.0000 25% 0.4869 median 0.4869 75% 0.6238 95% 0.6238 | below 0.5: 50.00%
+G=9 W=0 zig | 0000000009cd0abe | probe: 100 of 100 boards lie in the frame | mean value 0.44833 | 5% 0.0000 25% 0.4869 median 0.4869 75% 0.6238 95% 0.6238 | below 0.5: 50.00%
+G=9 W=0 col | 0000009a00cb00de | probe: 100 of 100 boards lie in the frame | mean value 0.44833 | 5% 0.0000 25% 0.4869 median 0.4869 75% 0.6238 95% 0.6238 | below 0.5: 50.00%
+G=9 W=0 o5 | 000000000009bcde | probe: 110 of 110 boards lie in the frame | mean value 0.57493 | 5% 0.0000 25% 0.6560 median 0.6617 75% 0.7500 95% 0.7510 | below 0.5: 18.18%
+G=9 W=0 m5c | 0000000000bc09de | probe: 110 of 110 boards lie in the frame | mean value 0.36282 | 5% 0.0000 25% 0.0000 median 0.5026 75% 0.5473 95% 0.6047 | below 0.5: 46.36%
+G=9 W=0 m5 | 00000000009b0cde | probe: 110 of 110 boards lie in the frame | mean value 0.36282 | 5% 0.0000 25% 0.0000 median 0.5026 75% 0.5473 95% 0.6047 | below 0.5: 46.36%

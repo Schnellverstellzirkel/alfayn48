@@ -1,0 +1,9 @@
+#!/bin/bash
+M=/mnt/steamlibrary/g2048math
+export G2048_SUMSPLIT=24576,28672,30720,31744,32256,32512,32768 G2048_TIGHT=3 G2048_TMAP=5,5,5,6,7,8,9,10,2,3,4,6,7,8,9,10 G2048_HUGE=0
+A="$M/nets/j11_ema_f94.bin 8x6 24 3 3 --pool $M/pools/f94_3ply_31744.bin --lazy --plyempty 0:5,1:5 --cprob 0.2"
+RAYON_NUM_THREADS=1 /usr/bin/time -f "1 thread: %e s" /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/luck_ref4 $A --out /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/cprob_1.out 2>&1 | grep -E "thread|per game" | cut -c100-230
+RAYON_NUM_THREADS=2 /usr/bin/time -f "2 threads: %e s" /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/luck_ref4 $A --out /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/cprob_2.out 2>&1 | grep -E "thread|per game" | cut -c100-230
+RAYON_NUM_THREADS=2 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/luck_ref4 $A --out /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/cprob_2b.out > /dev/null 2>&1
+cmp -s /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/cprob_1.out /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/cprob_2.out && echo "1 thread and 2 threads: same --out bytes" || echo "1 thread and 2 threads: DIFFERENT --out bytes"
+cmp -s /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/cprob_2.out /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/cprob_2b.out && echo "2 threads twice: same --out bytes" || echo "2 threads twice: DIFFERENT --out bytes"

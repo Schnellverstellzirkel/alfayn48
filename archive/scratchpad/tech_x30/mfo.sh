@@ -1,0 +1,2 @@
+#!/bin/bash
+for W in 1 0; do echo "=== W $W free (all chain placements)"; /usr/bin/time -f "%e s, %M KB" /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/tech_x30/mft/target/release/mfo 3 7 $W 2>&1; echo "=== W $W frozen row"; /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/tech_x30/mft/target/release/mfo 3 7 $W --only "0,1,2,3"; done

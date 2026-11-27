@@ -1,0 +1,38 @@
+3 rows, G = 6, 4 blocks: 831409920 states. Best start layout X.../XX../X... with one spawn: optimum 0.999894
+M3a. exact value of the greedy policy of the noisy guide from that start: sigma 0.01 -> 0.970874 | sigma 0.03 -> 0.889924 | sigma 0.1 -> 0.593244
+M3b sigma 0.01 delta 0.02: player that splits equally among the kept moves wins 0.939510; states with mass above 0: 158320235 (19.0424%), 48 s
+M3b  sigma 0.01  delta 0.02  t   1e-6  states     2551759  share   0.30692%  value inside 0.992888  loss 0.007006
+M3b  sigma 0.01  delta 0.02  t   1e-8  states    19747026  share   2.37513%  value inside 0.999821  loss 0.000073
+M3b  sigma 0.01  delta 0.02  t  1e-10  states    56600884  share   6.80782%  value inside 0.999883  loss 0.000010
+M4   sigma 0.01  delta 0.02  t   1e-8  combined player (envelope policy inside, greedy guide outside): 0.999847  loss 0.000046 | envelope alone 0.999821 | greedy guide alone 0.970874, 90 s
+M3c  sigma 0.01  delta 0.02  t   1e-8  states    11227440  share   1.35041%  value inside 0.999795  loss 0.000099 | split player wins 0.949391, 122 s
+M3b sigma 0.01 delta 0.05: player that splits equally among the kept moves wins 0.834171; states with mass above 0: 188068537 (22.6204%), 166 s
+M3b  sigma 0.01  delta 0.05  t   1e-6  states     3518424  share   0.42319%  value inside 0.976935  loss 0.022959
+M3b  sigma 0.01  delta 0.05  t   1e-8  states    28167972  share   3.38798%  value inside 0.998731  loss 0.001163
+M3b  sigma 0.01  delta 0.05  t  1e-10  states    75232124  share   9.04874%  value inside 0.999890  loss 0.000004
+M4   sigma 0.01  delta 0.05  t   1e-8  combined player (envelope policy inside, greedy guide outside): 0.999274  loss 0.000620 | envelope alone 0.998731 | greedy guide alone 0.970874, 200 s
+M3c  sigma 0.01  delta 0.05  t   1e-8  states    19670693  share   2.36594%  value inside 0.998692  loss 0.001202 | split player wins 0.843473, 232 s
+M3b sigma 0.03 delta 0.02: player that splits equally among the kept moves wins 0.875891; states with mass above 0: 137909445 (16.5874%), 275 s
+M3b  sigma 0.03  delta 0.02  t   1e-6  states     2755681  share   0.33145%  value inside 0.966430  loss 0.033464
+M3b  sigma 0.03  delta 0.02  t   1e-8  states    21124571  share   2.54081%  value inside 0.996709  loss 0.003185
+M3b  sigma 0.03  delta 0.02  t  1e-10  states    56877576  share   6.84110%  value inside 0.998564  loss 0.001330
+M4   sigma 0.03  delta 0.02  t   1e-8  combined player (envelope policy inside, greedy guide outside): 0.997367  loss 0.002527 | envelope alone 0.996709 | greedy guide alone 0.889924, 308 s
+M3c  sigma 0.03  delta 0.02  t   1e-8  states     9611696  share   1.15607%  value inside 0.997458  loss 0.002436 | split player wins 0.947275, 337 s
+M3b sigma 0.03 delta 0.05: player that splits equally among the kept moves wins 0.809711; states with mass above 0: 177920276 (21.3998%), 380 s
+M3b  sigma 0.03  delta 0.05  t   1e-6  states     3419688  share   0.41131%  value inside 0.979353  loss 0.020540
+M3b  sigma 0.03  delta 0.05  t   1e-8  states    27537203  share   3.31211%  value inside 0.999117  loss 0.000776
+M3b  sigma 0.03  delta 0.05  t  1e-10  states    73051579  share   8.78647%  value inside 0.999839  loss 0.000055
+M4   sigma 0.03  delta 0.05  t   1e-8  combined player (envelope policy inside, greedy guide outside): 0.999389  loss 0.000505 | envelope alone 0.999117 | greedy guide alone 0.889924, 414 s
+M3c  sigma 0.03  delta 0.05  t   1e-8  states    18060648  share   2.17229%  value inside 0.999008  loss 0.000885 | split player wins 0.852736, 446 s
+M3b sigma 0.1 delta 0.02: player that splits equally among the kept moves wins 0.591268; states with mass above 0: 124851070 (15.0168%), 485 s
+M3b  sigma  0.1  delta 0.02  t   1e-6  states     3023306  share   0.36364%  value inside 0.769693  loss 0.230201
+M3b  sigma  0.1  delta 0.02  t   1e-8  states    22683704  share   2.72834%  value inside 0.944646  loss 0.055248
+M3b  sigma  0.1  delta 0.02  t  1e-10  states    56649600  share   6.81368%  value inside 0.963537  loss 0.036357
+M4   sigma  0.1  delta 0.02  t   1e-8  combined player (envelope policy inside, greedy guide outside): 0.951016  loss 0.048878 | envelope alone 0.944646 | greedy guide alone 0.593244, 519 s
+M3c  sigma  0.1  delta 0.02  t   1e-8  states     9091451  share   1.09350%  value inside 0.955350  loss 0.044543 | split player wins 0.911003, 546 s
+M3b sigma 0.1 delta 0.05: player that splits equally among the kept moves wins 0.572128; states with mass above 0: 148404350 (17.8497%), 585 s
+M3b  sigma  0.1  delta 0.05  t   1e-6  states     3237945  share   0.38945%  value inside 0.841930  loss 0.157964
+M3b  sigma  0.1  delta 0.05  t   1e-8  states    25635348  share   3.08336%  value inside 0.974970  loss 0.024924
+M3b  sigma  0.1  delta 0.05  t  1e-10  states    65275698  share   7.85121%  value inside 0.987904  loss 0.011990
+M4   sigma  0.1  delta 0.05  t   1e-8  combined player (envelope policy inside, greedy guide outside): 0.978245  loss 0.021649 | envelope alone 0.974970 | greedy guide alone 0.593244, 619 s
+M3c  sigma  0.1  delta 0.05  t   1e-8  states    13204959  share   1.58826%  value inside 0.982350  loss 0.017544 | split player wins 0.845323, 648 s

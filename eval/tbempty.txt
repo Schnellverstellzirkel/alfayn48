@@ -1,0 +1,112 @@
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from an empty board | 1024 games | seed 99 | 16384 96.97% | 32768 66.41% +- 1.48 (plain count) | 4.39 s per game per core
+chain 13_12_11_10_9_8: 64263 boards, 16 placements in all, 9 kept (count >= 20) holding 99.969% of the boards, 2.54e+09 states
+chain 14_12_11_10_9_8: 61936 boards, 18 placements in all, 9 kept (count >= 20) holding 99.932% of the boards, 2.54e+09 states
+chain 14_13_11_10_9_8: 60575 boards, 10 placements in all, 7 kept (count >= 20) holding 99.992% of the boards, 1.98e+09 states
+chain 14_13_12_10_9_8: 57907 boards, 7 placements in all, 6 kept (count >= 20) holding 99.993% of the boards, 1.69e+09 states
+chain 14_13_12_11_9_8: 56165 boards, 9 placements in all, 7 kept (count >= 20) holding 99.996% of the boards, 1.98e+09 states
+chain 12_11_10_9_8_7: 54955 boards, 19 placements in all, 9 kept (count >= 20) holding 99.902% of the boards, 2.54e+09 states
+chain 13_12_11_9_8_7: 54626 boards, 7 placements in all, 7 kept (count >= 20) holding 100.000% of the boards, 1.98e+09 states
+chain 13_12_10_9_8_7: 54166 boards, 15 placements in all, 8 kept (count >= 20) holding 99.963% of the boards, 2.26e+09 states
+chain 13_12_11_10_9_7: 54145 boards, 7 placements in all, 6 kept (count >= 20) holding 99.996% of the boards, 1.69e+09 states
+chain 13_11_10_9_8_7: 53840 boards, 20 placements in all, 11 kept (count >= 20) holding 99.946% of the boards, 3.11e+09 states
+chain 13_12_11_10_8_7: 53809 boards, 17 placements in all, 8 kept (count >= 20) holding 99.965% of the boards, 2.26e+09 states
+chain 14_13_12_11_10_9: 53512 boards, 34 placements in all, 6 kept (count >= 20) holding 99.877% of the boards, 1.69e+09 states
+chain 14_11_10_9_8_7: 53175 boards, 23 placements in all, 13 kept (count >= 20) holding 99.855% of the boards, 3.67e+09 states
+chain 14_12_11_10_8_7: 51825 boards, 10 placements in all, 8 kept (count >= 20) holding 99.992% of the boards, 2.26e+09 states
+chain 14_13_12_11_10_8: 51751 boards, 15 placements in all, 3 kept (count >= 20) holding 99.909% of the boards, 8.47e+08 states
+chain 14_12_10_9_8_7: 51383 boards, 10 placements in all, 6 kept (count >= 20) holding 99.947% of the boards, 1.69e+09 states
+chain 14_12_11_10_9_7: 51355 boards, 7 placements in all, 5 kept (count >= 20) holding 99.979% of the boards, 1.41e+09 states
+chain 14_12_11_9_8_7: 51076 boards, 9 placements in all, 4 kept (count >= 20) holding 99.965% of the boards, 1.13e+09 states
+chain 14_13_11_10_9_7: 50956 boards, 6 placements in all, 6 kept (count >= 20) holding 100.000% of the boards, 1.69e+09 states
+chain 14_13_11_10_8_7: 50372 boards, 8 placements in all, 4 kept (count >= 20) holding 99.974% of the boards, 1.13e+09 states
+chain 14_13_12_10_9_7: 50260 boards, 15 placements in all, 6 kept (count >= 20) holding 99.942% of the boards, 1.69e+09 states
+chain 14_13_10_9_8_7: 50230 boards, 16 placements in all, 6 kept (count >= 20) holding 99.916% of the boards, 1.69e+09 states
+chain 14_13_11_9_8_7: 50178 boards, 4 placements in all, 4 kept (count >= 20) holding 100.000% of the boards, 1.13e+09 states
+chain 14_13_12_10_8_7: 49992 boards, 9 placements in all, 6 kept (count >= 20) holding 99.962% of the boards, 1.69e+09 states
+chain 14_13_12_9_8_7: 49755 boards, 11 placements in all, 4 kept (count >= 20) holding 99.908% of the boards, 1.13e+09 states
+chain 13_12_11_10_9_8_7: 49496 boards, 39 placements in all, 13 kept (count >= 20) holding 99.739% of the boards, 5.25e+08 states
+chain 14_13_12_11_8_7: 49422 boards, 9 placements in all, 8 kept (count >= 20) holding 99.970% of the boards, 2.26e+09 states
+chain 14_13_12_11_9_7: 49080 boards, 15 placements in all, 5 kept (count >= 20) holding 99.904% of the boards, 1.41e+09 states
+chain 14_13_12_11_10_7: 48305 boards, 11 placements in all, 7 kept (count >= 20) holding 99.952% of the boards, 1.98e+09 states
+chain 14_12_11_10_9_8_7: 48200 boards, 44 placements in all, 15 kept (count >= 20) holding 99.687% of the boards, 6.05e+08 states
+chain 14_13_12_10_9_8_7: 47256 boards, 21 placements in all, 11 kept (count >= 20) holding 99.909% of the boards, 4.44e+08 states
+chain 14_13_11_10_9_8_7: 47216 boards, 30 placements in all, 12 kept (count >= 20) holding 99.778% of the boards, 4.84e+08 states
+chain 14_13_12_11_10_9_8: 45941 boards, 16 placements in all, 6 kept (count >= 20) holding 99.909% of the boards, 2.42e+08 states
+chain 14_13_12_11_9_8_7: 45838 boards, 20 placements in all, 9 kept (count >= 20) holding 99.873% of the boards, 3.63e+08 states
+chain 14_13_12_11_10_8_7: 43351 boards, 31 placements in all, 6 kept (count >= 20) holding 99.832% of the boards, 2.42e+08 states
+chain 14_13_12_11_10_9_8_7: 42868 boards, 61 placements in all, 21 kept (count >= 20) holding 99.531% of the boards, 1.21e+08 states
+chain 14_13_12_11_10_9_7: 40875 boards, 8 placements in all, 6 kept (count >= 20) holding 99.985% of the boards, 2.42e+08 states
+total states 5.64e+10
+frames before the first 16384: runs/tbspec/f94e_g7_13_11_10_9_8_7.txt runs/tbspec/f94e_g7_13_12_10_9_8_7.txt runs/tbspec/f94e_g7_13_12_11_10_8_7.txt runs/tbspec/f94e_g7_13_12_11_10_9_7.txt runs/tbspec/f94e_g7_13_12_11_10_9_8_7.txt runs/tbspec/f94e_g7_13_12_11_10_9_8.txt runs/tbspec/f94e_g7_13_12_11_9_8_7.txt
+G = 7, chain [13, 11, 10, 9, 8, 7], 11 placements, 10 free cells: 3107227739 states, largest layer 0.15 GB
+  half-sum 0 done, 100.0% of the states, 242 s
+solved in 242 s | stored moves by direction [903367807, 680786683, 1238733453, 284339796] | wrote /mnt/steamlibrary/g2048math/tb/f94_f94e_g7_13_11_10_9_8_7.pol
+G = 7, chain [13, 12, 10, 9, 8, 7], 8 placements, 10 free cells: 2259801992 states, largest layer 0.11 GB
+  half-sum 0 done, 100.0% of the states, 173 s
+solved in 173 s | stored moves by direction [695624870, 520470207, 880141774, 163565141] | wrote /mnt/steamlibrary/g2048math/tb/f94_f94e_g7_13_12_10_9_8_7.pol
+G = 7, chain [13, 12, 11, 10, 8, 7], 8 placements, 10 free cells: 2259801992 states, largest layer 0.11 GB
+  half-sum 0 done, 100.0% of the states, 172 s
+solved in 172 s | stored moves by direction [762267625, 525803485, 838438821, 133292061] | wrote /mnt/steamlibrary/g2048math/tb/f94_f94e_g7_13_12_11_10_8_7.pol
+G = 7, chain [13, 12, 11, 10, 9, 7], 6 placements, 10 free cells: 1694851494 states, largest layer 0.08 GB
+  half-sum 0 done, 100.0% of the states, 133 s
+solved in 133 s | stored moves by direction [580873867, 392348275, 634258765, 87370587] | wrote /mnt/steamlibrary/g2048math/tb/f94_f94e_g7_13_12_11_10_9_7.pol
+G = 7, chain [13, 12, 11, 10, 9, 8, 7], 13 placements, 9 free cells: 524596891 states, largest layer 0.03 GB
+  half-sum 0 done, 100.0% of the states, 34 s
+solved in 34 s | stored moves by direction [162220175, 130856279, 181273189, 50247248] | wrote /mnt/steamlibrary/g2048math/tb/f94_f94e_g7_13_12_11_10_9_8_7.pol
+G = 7, chain [13, 12, 11, 10, 9, 8], 9 placements, 10 free cells: 2542277241 states, largest layer 0.12 GB
+  half-sum 0 done, 100.0% of the states, 196 s
+solved in 196 s | stored moves by direction [836526628, 627909468, 893944453, 183896692] | wrote /mnt/steamlibrary/g2048math/tb/f94_f94e_g7_13_12_11_10_9_8.pol
+G = 7, chain [13, 12, 11, 9, 8, 7], 7 placements, 10 free cells: 1977326743 states, largest layer 0.09 GB
+  half-sum 0 done, 100.0% of the states, 149 s
+solved in 149 s | stored moves by direction [671611937, 466462939, 727357773, 111894094] | wrote /mnt/steamlibrary/g2048math/tb/f94_f94e_g7_13_12_11_9_8_7.pol
+frames in play: 38
+chain 13_12_11_10_9_8: 64263 boards, 16 placements in all, 9 kept (count >= 20) holding 99.969% of the boards, 2.54e+09 states
+chain 14_12_11_10_9_8: 61936 boards, 18 placements in all, 9 kept (count >= 20) holding 99.932% of the boards, 2.54e+09 states
+chain 14_13_11_10_9_8: 60575 boards, 10 placements in all, 7 kept (count >= 20) holding 99.992% of the boards, 1.98e+09 states
+chain 14_13_12_10_9_8: 57907 boards, 7 placements in all, 6 kept (count >= 20) holding 99.993% of the boards, 1.69e+09 states
+chain 14_13_12_11_9_8: 56165 boards, 9 placements in all, 7 kept (count >= 20) holding 99.996% of the boards, 1.98e+09 states
+chain 12_11_10_9_8_7: 54955 boards, 19 placements in all, 9 kept (count >= 20) holding 99.902% of the boards, 2.54e+09 states
+chain 13_12_11_9_8_7: 54626 boards, 7 placements in all, 7 kept (count >= 20) holding 100.000% of the boards, 1.98e+09 states
+chain 13_12_10_9_8_7: 54166 boards, 15 placements in all, 8 kept (count >= 20) holding 99.963% of the boards, 2.26e+09 states
+chain 13_12_11_10_9_7: 54145 boards, 7 placements in all, 6 kept (count >= 20) holding 99.996% of the boards, 1.69e+09 states
+chain 13_11_10_9_8_7: 53840 boards, 20 placements in all, 11 kept (count >= 20) holding 99.946% of the boards, 3.11e+09 states
+chain 13_12_11_10_8_7: 53809 boards, 17 placements in all, 8 kept (count >= 20) holding 99.965% of the boards, 2.26e+09 states
+chain 14_13_12_11_10_9: 53512 boards, 34 placements in all, 6 kept (count >= 20) holding 99.877% of the boards, 1.69e+09 states
+chain 14_11_10_9_8_7: 53175 boards, 23 placements in all, 13 kept (count >= 20) holding 99.855% of the boards, 3.67e+09 states
+chain 14_12_11_10_8_7: 51825 boards, 10 placements in all, 8 kept (count >= 20) holding 99.992% of the boards, 2.26e+09 states
+chain 14_13_12_11_10_8: 51751 boards, 15 placements in all, 3 kept (count >= 20) holding 99.909% of the boards, 8.47e+08 states
+chain 14_12_10_9_8_7: 51383 boards, 10 placements in all, 6 kept (count >= 20) holding 99.947% of the boards, 1.69e+09 states
+chain 14_12_11_10_9_7: 51355 boards, 7 placements in all, 5 kept (count >= 20) holding 99.979% of the boards, 1.41e+09 states
+chain 14_12_11_9_8_7: 51076 boards, 9 placements in all, 4 kept (count >= 20) holding 99.965% of the boards, 1.13e+09 states
+chain 14_13_11_10_9_7: 50956 boards, 6 placements in all, 6 kept (count >= 20) holding 100.000% of the boards, 1.69e+09 states
+chain 14_13_11_10_8_7: 50372 boards, 8 placements in all, 4 kept (count >= 20) holding 99.974% of the boards, 1.13e+09 states
+chain 14_13_12_10_9_7: 50260 boards, 15 placements in all, 6 kept (count >= 20) holding 99.942% of the boards, 1.69e+09 states
+chain 14_13_10_9_8_7: 50230 boards, 16 placements in all, 6 kept (count >= 20) holding 99.916% of the boards, 1.69e+09 states
+chain 14_13_11_9_8_7: 50178 boards, 4 placements in all, 4 kept (count >= 20) holding 100.000% of the boards, 1.13e+09 states
+chain 14_13_12_10_8_7: 49992 boards, 9 placements in all, 6 kept (count >= 20) holding 99.962% of the boards, 1.69e+09 states
+chain 14_13_12_9_8_7: 49755 boards, 11 placements in all, 4 kept (count >= 20) holding 99.908% of the boards, 1.13e+09 states
+chain 13_12_11_10_9_8_7: 49496 boards, 39 placements in all, 13 kept (count >= 20) holding 99.739% of the boards, 5.25e+08 states
+chain 14_13_12_11_8_7: 49422 boards, 9 placements in all, 8 kept (count >= 20) holding 99.970% of the boards, 2.26e+09 states
+chain 14_13_12_11_9_7: 49080 boards, 15 placements in all, 5 kept (count >= 20) holding 99.904% of the boards, 1.41e+09 states
+chain 14_13_12_11_10_7: 48305 boards, 11 placements in all, 7 kept (count >= 20) holding 99.952% of the boards, 1.98e+09 states
+chain 14_12_11_10_9_8_7: 48200 boards, 44 placements in all, 15 kept (count >= 20) holding 99.687% of the boards, 6.05e+08 states
+chain 14_13_12_10_9_8_7: 47256 boards, 21 placements in all, 11 kept (count >= 20) holding 99.909% of the boards, 4.44e+08 states
+chain 14_13_11_10_9_8_7: 47216 boards, 30 placements in all, 12 kept (count >= 20) holding 99.778% of the boards, 4.84e+08 states
+chain 14_13_12_11_10_9_8: 45941 boards, 16 placements in all, 6 kept (count >= 20) holding 99.909% of the boards, 2.42e+08 states
+chain 14_13_12_11_9_8_7: 45838 boards, 20 placements in all, 9 kept (count >= 20) holding 99.873% of the boards, 3.63e+08 states
+chain 14_13_12_11_10_8_7: 43351 boards, 31 placements in all, 6 kept (count >= 20) holding 99.832% of the boards, 2.42e+08 states
+chain 14_13_12_11_10_9_8_7: 42868 boards, 61 placements in all, 21 kept (count >= 20) holding 99.531% of the boards, 1.21e+08 states
+chain 14_13_12_11_10_9_7: 40875 boards, 8 placements in all, 6 kept (count >= 20) holding 99.985% of the boards, 2.42e+08 states
+total states 5.64e+10
+frames before the first 16384: runs/tbspec/f94e_g7_13_11_10_9_8_7.txt runs/tbspec/f94e_g7_13_12_10_9_8_7.txt runs/tbspec/f94e_g7_13_12_11_10_8_7.txt runs/tbspec/f94e_g7_13_12_11_10_9_7.txt runs/tbspec/f94e_g7_13_12_11_10_9_8_7.txt runs/tbspec/f94e_g7_13_12_11_10_9_8.txt runs/tbspec/f94e_g7_13_12_11_9_8_7.txt
+f94e_g7_13_11_10_9_8_7: already solved
+f94e_g7_13_12_10_9_8_7: already solved
+f94e_g7_13_12_11_10_8_7: already solved
+f94e_g7_13_12_11_10_9_7: already solved
+f94e_g7_13_12_11_10_9_8_7: already solved
+f94e_g7_13_12_11_10_9_8: already solved
+f94e_g7_13_12_11_9_8_7: already solved
+frames in play: 38
+luck | frame tables: 99.5% of the games use one, 1960.2 table moves per such game
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from an empty board | 4096 games | seed 20261113 | 16384 98.22% | 32768 71.73% +- 0.70 (plain count) | 4.25 s per game per core
+eval/luck_f94_scratch3_tball.txt: 4096 shared games | adjusted 70.66% (base on the same games 65.00%) | difference +5.67 +- 0.43 points | plain difference +7.25 +- 0.97

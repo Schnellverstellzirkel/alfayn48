@@ -1,0 +1,55 @@
+//! One copy of the network on the card for several processes (data agent, 2026-11-22), through CUDA IPC.
+//!
+//! A server process (`repr_gpushare servenet NET HANDLE STOP`) puts the weights of NET on the card in file order and
+//! writes an IPC handle to the file HANDLE. A player with G2048_GPUW=HANDLE opens that memory instead of allocating
+//! and uploading its own 5.9 GB. It compares the shared weights with its own, bit for bit, before it uses them. The
+//! weights are only read on the card (__ldg), so sharing them changes no value.
+//! Handle file: the 64-byte CUipcMemHandle, then u64 LE bytes, u32 LE pid of the server.
+use crate::cuda::{Cuda, DevPtr};
+use std::ffi::{c_int, c_uint};
+
+#[repr(C)] #[derive(Clone, Copy)] pub struct IpcHandle { pub r: [u8; 64] }
+type GetH = unsafe extern "C" fn(*mut IpcHandle, u64) -> c_int;
+type OpenH = unsafe extern "C" fn(*mut u64, IpcHandle, c_uint) -> c_int;
+type CloseH = unsafe extern "C" fn(u64) -> c_int;
+
+fn lib() -> anyhow::Result<libloading::Library> { Ok(unsafe { libloading::Library::new("libcuda.so.1")? }) }
+pub fn get_handle(p: DevPtr) -> anyhow::Result<IpcHandle> {
+    let l = lib()?; let f: libloading::Symbol<GetH> = unsafe { l.get(b"cuIpcGetMemHandle\0")? };
+    let mut h = IpcHandle { r: [0; 64] }; let r = unsafe { f(&mut h, p) }; anyhow::ensure!(r == 0, "cuIpcGetMemHandle: {r}"); Ok(h)
+}
+pub fn open_handle(h: IpcHandle) -> anyhow::Result<DevPtr> {
+    let l = lib()?;
+    let f: libloading::Symbol<OpenH> = unsafe { l.get(b"cuIpcOpenMemHandle_v2\0").or_else(|_| l.get(b"cuIpcOpenMemHandle\0"))? };
+    let mut p = 0u64; let r = unsafe { f(&mut p, h, 1) }; anyhow::ensure!(r == 0, "cuIpcOpenMemHandle: {r}"); Ok(p)
+}
+pub fn close_handle(p: DevPtr) { if let Ok(l) = lib() { if let Ok(f) = unsafe { l.get::<CloseH>(b"cuIpcCloseMemHandle\0") } { unsafe { f(p); } } } }
+pub fn write_handle(path: &str, h: &IpcHandle, bytes: usize) -> std::io::Result<()> {
+    let mut v = h.r.to_vec(); v.extend_from_slice(&(bytes as u64).to_le_bytes()); v.extend_from_slice(&std::process::id().to_le_bytes());
+    let tmp = format!("{path}.tmp{}", std::process::id()); std::fs::write(&tmp, v)?; std::fs::rename(&tmp, path)
+}
+pub fn read_handle(path: &str) -> std::io::Result<(IpcHandle, usize, u32)> {
+    let v = std::fs::read(path)?; if v.len() != 76 { return Err(std::io::Error::other(format!("{path}: not a handle file"))); }
+    let mut h = IpcHandle { r: [0; 64] }; h.r.copy_from_slice(&v[..64]);
+    Ok((h, u64::from_le_bytes(v[64..72].try_into().unwrap()) as usize, u32::from_le_bytes(v[72..76].try_into().unwrap())))
+}
+
+/// G2048_GPUW=HANDLE: the shared weights on the card, checked against `host` (relabelling shift `sh`, 63 = file order;
+/// the card holds file order). None when G2048_GPUW is unset. An error when the shared weights are not these.
+pub fn shared_weights(cu: &Cuda, host: &[f32], sh: u32) -> anyhow::Result<Option<DevPtr>> {
+    let Some(path) = std::env::var("G2048_GPUW").ok().filter(|s| !s.is_empty() && s != "0") else { return Ok(None) };
+    let t0 = std::time::Instant::now();
+    let (h, bytes, pid) = read_handle(&path)?;
+    anyhow::ensure!(bytes == 4 * host.len(), "G2048_GPUW: the shared weights hold {bytes} bytes, the network {}", 4 * host.len());
+    anyhow::ensure!(std::path::Path::new(&format!("/proc/{pid}")).exists(), "G2048_GPUW: the server (pid {pid}) is gone");
+    let p = open_handle(h)?;
+    let n = 1usize << 24; let mut buf = vec![0f32; n]; let mut bad = 0usize;
+    for (k, blk) in host.chunks(n).enumerate() {
+        cu.download(p + (4 * k * n) as u64, &mut buf[..blk.len()])?;
+        bad += if sh >= 63 || blk.len() < n { (0..blk.len()).filter(|&i| buf[i].to_bits() != blk[i].to_bits()).count() }
+               else { (0..n).filter(|&i| buf[i].to_bits() != blk[i ^ (i >> sh)].to_bits()).count() };
+    }
+    if bad > 0 { close_handle(p); anyhow::bail!("G2048_GPUW: {bad} shared weights differ from the network"); }
+    eprintln!("G2048_GPUW: the network's weights are the shared copy of {path} (server pid {pid}), {} MiB checked in {:.1} s", bytes >> 20, t0.elapsed().as_secs_f64());
+    Ok(Some(p))
+}

@@ -1,0 +1,3 @@
+#!/bin/bash
+cd /home/amipo/workspace/Glass-of-water/g2048
+/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/gpulabel1 /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin 8x6 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/dump_v30_a6cut_min13.bin /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/lab/a6_ply3.f32 --ply 3 --moves --check 10000 > /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/lab/gl1.log 2>&1

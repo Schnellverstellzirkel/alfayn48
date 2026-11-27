@@ -1,0 +1,18 @@
+4 rows, G = 6, 9 blocks, 7 free cells, 11440 layouts, 3202467840 states, largest layer 0.37 GB of values
+  half-sum 44, 29.6% of the states, 63 s
+  half-sum 30, 65.2% of the states, 128 s
+  half-sum 17, 91.9% of the states, 190 s
+solved in 210 s (10 s pass A, 197 s pass V), 1.53e7 states per second
+value from the empty region with one spawn, by layout of the blocks: best 0.87729, median 0.80341, worst 0.50518
+   0.87729  XXXX/.XXX/..../XX..
+   0.87729  XXXX/XXX./..../..XX
+   0.87729  X..X/XX.X/XX../XX..
+   0.87729  ..XX/..XX/X.XX/X..X
+   0.87729  XX../XX../XX.X/X..X
+   0.87729  X..X/X.XX/..XX/..XX
+   0.87729  ..XX/..../XXX./XXXX
+   0.87729  XX../..../.XXX/XXXX
+   0.87662  XXXX/.XXX/..../X..X
+   0.87662  XXXX/XXX./..../X..X
+   0.87662  XX.X/XX../XX../X..X
+   0.87662  X..X/XX../XX../XX.X

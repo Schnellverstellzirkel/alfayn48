@@ -1,0 +1,35 @@
+home condition: blocks on XXXX/XXX./..../.... (any turn), new tile on one of 2 cells, otherwise 0.5
+4 rows, G = 8, 7 blocks, 9 free cells, 1465 layouts, 196628971520 states, largest layer 5.57 GB of values
+probe: 3516 of 3516 boards fit a listed layout
+  half-sum 266, 3.6% of the states, 61 s
+  half-sum 242, 6.9% of the states, 125 s
+  half-sum 228, 9.9% of the states, 186 s
+  half-sum 216, 12.9% of the states, 250 s
+  half-sum 207, 15.6% of the states, 313 s
+  half-sum 200, 18.2% of the states, 374 s
+  half-sum 192, 21.1% of the states, 442 s
+  half-sum 186, 23.7% of the states, 507 s
+  half-sum 181, 26.0% of the states, 570 s
+  half-sum 176, 28.5% of the states, 637 s
+  half-sum 171, 31.1% of the states, 709 s
+  half-sum 167, 33.2% of the states, 769 s
+  half-sum 162, 35.8% of the states, 844 s
+  half-sum 157, 38.6% of the states, 919 s
+  half-sum 153, 41.0% of the states, 993 s
+  half-sum 149, 43.5% of the states, 1066 s
+  half-sum 145, 45.8% of the states, 1133 s
+  half-sum 141, 48.3% of the states, 1203 s
+  half-sum 137, 50.8% of the states, 1275 s
+  half-sum 133, 53.1% of the states, 1343 s
+  half-sum 129, 55.5% of the states, 1409 s
+  half-sum 125, 58.0% of the states, 1484 s
+  half-sum 122, 60.1% of the states, 1546 s
+  half-sum 118, 62.7% of the states, 1627 s
+  half-sum 114, 65.3% of the states, 1706 s
+  half-sum 110, 67.8% of the states, 1787 s
+  half-sum 106, 70.3% of the states, 1866 s
+  half-sum 102, 72.7% of the states, 1939 s
+  half-sum 98, 74.9% of the states, 2007 s
+  half-sum 94, 77.2% of the states, 2080 s
+  half-sum 90, 79.4% of the states, 2153 s
+  half-sum 86, 81.5% of the states, 2222 s

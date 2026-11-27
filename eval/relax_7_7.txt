@@ -1,0 +1,10 @@
+G = 7, 7 blocks, 9 free cells: 1465 block layouts up to symmetry, 59118034255 states, largest layer 3.11 GB
+G = 7, 7 blocks, 9 free cells: 1465 block layouts up to symmetry, 59118034255 states, largest layer 3.11 GB
+  half-sum 133 done, 6.5% of the states, 63 s
+  half-sum 123 done, 10.6% of the states, 125 s
+  half-sum 116 done, 14.6% of the states, 195 s
+  half-sum 110 done, 18.6% of the states, 266 s
+  half-sum 106 done, 21.8% of the states, 336 s
+  half-sum 102 done, 25.2% of the states, 410 s
+  half-sum 99 done, 27.9% of the states, 472 s
+  half-sum 96 done, 30.8% of the states, 548 s

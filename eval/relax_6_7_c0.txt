@@ -1,0 +1,31 @@
+G = 6, 7 blocks, 9 free cells: 1465 block layouts up to symmetry, 14763824640 states, largest layer 1.43 GB
+  half-sum 64 done, 15.4% of the states, 63 s
+  half-sum 56 done, 28.2% of the states, 128 s
+  half-sum 50 done, 40.7% of the states, 200 s
+  half-sum 46 done, 50.1% of the states, 260 s
+  half-sum 42 done, 59.5% of the states, 322 s
+  half-sum 38 done, 68.8% of the states, 387 s
+  half-sum 33 done, 79.2% of the states, 460 s
+  half-sum 28 done, 87.8% of the states, 521 s
+  half-sum 19 done, 96.9% of the states, 583 s
+value from an empty region with one random spawn, over the 1465 block layouts: best 0.99977, 10% 0.99902, median 0.70579, 90% 0.39355, worst 0.26737
+      1 0.99977 X..X/..X./.X.X/XX..
+      2 0.99977 X..X/.X../..XX/X.X.
+      3 0.99977 X..X/.X.X/..X./XX..
+      4 0.99970 ..XX/..XX/X.../XX..
+      5 0.99970 ..XX/X.X./...X/XX..
+      6 0.99970 .X.X/X.../..XX/XX..
+      7 0.99970 .X.X/X.X./...X/X.X.
+      8 0.99970 X.X./...X/..XX/XX..
+      9 0.99970 ..XX/.X.X/X.../XX..
+     10 0.99970 X.X./..XX/...X/XX..
+     11 0.99970 X..X/..XX/..X./XX..
+     12 0.99970 X.X./.X.X/...X/XX..
+   1462 0.28295 XX.X/X..X/..../XX..
+   1463 0.27414 X.XX/..../X..X/X.X.
+   1464 0.27255 XX.X/X..X/..../X..X
+   1465 0.26737 XX.X/..../X..X/X..X
+  rows layout XXXX/XXX./..../.... : place 351 of 1465, 0.90487
+  snake layout XXXX/.XXX/..../.... : place 351 of 1465, 0.90487
+  half-sum 0 done, 100.0% of the states, 603 s
+solved in 603 s, wrote none

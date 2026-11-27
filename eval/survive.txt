@@ -1,0 +1,25 @@
+survive curve | bt_b.bin | btb_over32766.bin | 6636 boards, seed 5 | real games at 1-ply: 32768 86.38%
+  D  1: best play makes D moves  99.096% | real games  99.096% | boards with S < 1:   0.90%, S < 0.9:   0.90%, S < 0.5:   0.90% | 0 nodes per board | 0 s
+  D  2: best play makes D moves  98.371% | real games  98.192% | boards with S < 1:   2.74%, S < 0.9:   1.57%, S < 0.5:   1.57% | 2 nodes per board | 0 s
+  D  3: best play makes D moves  91.971% | real games  90.371% | boards with S < 1:  81.95%, S < 0.9:   3.59%, S < 0.5:   2.03% | 36 nodes per board | 0 s
+  D  4: best play makes D moves  90.959% | real games  89.271% | boards with S < 1:  89.87%, S < 0.9:   8.20%, S < 0.5:   2.44% | 94 nodes per board | 0 s
+  D  5: best play makes D moves  90.214% | real games  88.306% | boards with S < 1:  93.57%, S < 0.9:  12.78%, S < 0.5:   2.91% | 203 nodes per board | 0 s
+  D  6: best play makes D moves  88.959% | real games  87.447% | boards with S < 1:  93.69%, S < 0.9:  13.80%, S < 0.5:   2.98% | 405 nodes per board | 0 s
+  D  7: best play makes D moves  88.288% | real games  87.161% | boards with S < 1:  93.76%, S < 0.9:  14.74%, S < 0.5:   3.22% | 892 nodes per board | 0 s
+  D  8: best play makes D moves  88.227% | real games  87.116% | boards with S < 1:  93.91%, S < 0.9:  15.85%, S < 0.5:   3.33% | 2219 nodes per board | 0 s
+  D  9: best play makes D moves  88.116% | real games  87.055% | boards with S < 1:  94.03%, S < 0.9:  16.06%, S < 0.5:   3.36% | 6212 nodes per board | 1 s
+  D 10: best play makes D moves  87.995% | real games  86.965% | boards with S < 1:  94.05%, S < 0.9:  16.14%, S < 0.5:   3.36% | 19592 nodes per board | 3 s
+  D 11: best play makes D moves  87.965% | real games  86.935% | boards with S < 1:  94.15%, S < 0.9:  16.17%, S < 0.5:   3.41% | 59670 nodes per board | 9 s
+  D 12: best play makes D moves  87.957% | real games  86.905% | boards with S < 1:  94.17%, S < 0.9:  16.18%, S < 0.5:   3.41% | 196922 nodes per board | 41 s
+  real games that make  20 moves or more:  86.754%
+  real games that make  30 moves or more:  86.573%
+  real games that make  40 moves or more:  86.498%
+  real games that make  60 moves or more:  86.468%
+  real games that make  80 moves or more:  86.438%
+  real games that make 120 moves or more:  86.438%
+survive play | bt_b.bin | btb_sum32700.bin | 7104 games, seed 11 | network 1-ply, survival depth 0, tolerance 0 | 32768 81.60% +- 0.46 | 0.000% of moves changed by the survival rule, 0.000% of moves with S < 1 | 0.00 s per game per core
+survive play | bt_b.bin | btb_sum32700.bin | 7104 games, seed 11 | network 1-ply, survival depth 6, tolerance 0 | 32768 39.18% +- 0.58 | 17.092% of moves changed by the survival rule, 37.132% of moves with S < 1 | 0.02 s per game per core
+survive play | bt_b.bin | btb_sum32700.bin | 7104 games, seed 11 | network 1-ply, survival depth 8, tolerance 0 | 32768 40.99% +- 0.58 | 21.348% of moves changed by the survival rule, 56.476% of moves with S < 1 | 0.84 s per game per core
+survive play | bt_b.bin | btb_sum32700.bin | 7104 games, seed 11 | network 1-ply, survival depth 6, tolerance -1 | 32768 81.62% +- 0.46 | 0.927% of moves changed by the survival rule, 28.434% of moves with S < 1 | 0.01 s per game per core
+survive play | bt_b.bin | btb_sum32700.bin | 7104 games, seed 11 | network 1-ply, survival depth 6, tolerance -4 | 32768 80.19% +- 0.47 | 2.461% of moves changed by the survival rule, 25.793% of moves with S < 1 | 0.01 s per game per core
+survive play | bt_b.bin | btb_sum32700.bin | 7104 games, seed 11 | network 1-ply, survival depth 8, tolerance -1 | 32768 82.12% +- 0.45 | 1.631% of moves changed by the survival rule, 45.599% of moves with S < 1 | 0.47 s per game per core

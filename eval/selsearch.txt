@@ -1,0 +1,10 @@
+selsearch s2oi_p2_avg8.bin | pool | plies 1..4 T 100 R -1 | 1024 games | 32768 57.71% +- 1.54 | moves decided at ply 2: 93.09%, 3: 5.80%, 4: 1.11% | 166 leaf evaluations per move | 5.09 s per game per core
+selsearch s2oi_p2_avg8.bin | pool | plies 1..5 T 100 R -1 | 1024 games | 32768 58.30% +- 1.54 | moves decided at ply 2: 93.11%, 3: 5.79%, 4: 0.91%, 5: 0.20% | 291 leaf evaluations per move | 8.42 s per game per core
+leaf values below 0 read as 0 (G2048_LEAFMIN=0):
+selsearch s2oi_p2_avg8.bin | pool | plies 2..2 T -1 R -1 | 1024 games | 32768 53.61% +- 1.56 | moves decided at ply 2: 100.00% | 52 leaf evaluations per move | 1.58 s per game per core
+selsearch s2oi_p2_avg8.bin | pool | plies 3..3 T -1 R -1 | 1024 games | 32768 58.79% +- 1.54 | moves decided at ply 3: 100.00% | 654 leaf evaluations per move | 18.54 s per game per core
+no lower bound on leaf values:
+pe1 600 s student (teacher s2oi_p2_avg8 plays 2-ply, student gets TD on that path):
+selsearch pe1_t600.bin | pool | plies 1..1 T -1 R -1 | 1024 games | 32768 0.00% +- 0.00 | moves decided at ply 1: 100.00% | 3 leaf evaluations per move | 0.05 s per game per core
+selsearch pe1_t600.bin | pool | plies 2..2 T -1 R -1 | 1024 games | 32768 14.16% +- 1.09 | moves decided at ply 2: 100.00% | 46 leaf evaluations per move | 1.76 s per game per core
+selsearch s2oi_p2_avg8.bin | pool | plies 3..3 T -1 R -1 | 1024 games | 32768 58.79% +- 1.54 | moves decided at ply 3: 100.00% | 654 leaf evaluations per move | 17.92 s per game per core

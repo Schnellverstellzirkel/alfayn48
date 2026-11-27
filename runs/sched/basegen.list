@@ -1,0 +1,31 @@
+# runs/sched/basegen.list: bases the card filler (runs/sched/basegen.sh) plays for the live key, in this order.
+# POOL SEED GAMES (POOL "-" = an empty board). The re-read slots still to come first, then bases from empty.
+# 2026-11-24 08:34 (the coordinator): own16384 seed 3 first, the next catalog base. Every arm from 16384 needs fresh pairs
+# (as40, asp0, networks' hand-off arms). The pool holds 5,930 boards, so GAMES 0 (the whole pool) in place of 6,000.
+/mnt/steamlibrary/g2048math/pools/own/own16384.bin 3 0
+/mnt/steamlibrary/g2048math/pools/own/own26880.bin 1 0
+/mnt/steamlibrary/g2048math/pools/own/own26880.bin 2 0
+/mnt/steamlibrary/g2048math/pools/own/own23552.bin 2 0
+/mnt/steamlibrary/g2048math/pools/own/own16384.bin 1 0
+- 1 4000
+- 2 4000
+- 3 4000
+# 2026-11-24 18:40 (the coordinator): live-conf games from empty in the form of r4_s30001 to s30004 and s30009 (500 games, traces on), seeds 30010 to 30017: the headline, tech A's st14 pool, data's arrangement counts, fresh held-out arrivals for the 32512 store test
+- 30010 500
+- 30011 500
+- 30012 500
+- 30013 500
+- 30014 500
+- 30015 500
+- 30016 500
+- 30017 500
+# 2026-11-25 15:55 (architecture agent, the coordinator asked for a card job back; every base above is in the catalog): eight more
+# live-conf seeds from empty in the same form, for fresh held-out arrivals at 30720 and 31744 (the mask store tests) and the headline
+- 30018 500
+- 30019 500
+- 30020 500
+- 30021 500
+- 30022 500
+- 30023 500
+- 30024 500
+- 30025 500

@@ -1,0 +1,15 @@
+  value of the empty region by placement (first 8): [0.0, 0.0, 0.88427037, 0.0, 0.0, 0.24290286, 0.88427037, 0.8811281]
+  half-sum 0 done, 100.0% of the states, 5 s
+solved in 5 s | stored moves by direction [94479008, 31113948, 69467310, 942968] | wrote /mnt/steamlibrary/g2048math/tb/f94pr0.7_f94_g7_14_13_12_11_10_9_8_7.pol
+  value of the empty region by placement (first 8): [0.883094, 0.8829984, 0.8659919, 0.8829984, 0.0, 0.8648769, 0.883094, 0.0]
+  half-sum 0 done, 100.0% of the states, 12 s
+solved in 12 s | stored moves by direction [196652368, 85379635, 118094370, 3409697] | wrote /mnt/steamlibrary/g2048math/tb/f94pr0.7_f94_g7_14_13_12_11_10_9_8.pol
+  value of the empty region by placement (first 8): [0.88067317, 0.0, 0.8648769, 0.8791171, 0.8791171, 0.0, 0.0, 0.8659919]
+  half-sum 0 done, 100.0% of the states, 10 s
+solved in 10 s | stored moves by direction [140344962, 76936580, 105124245, 423069] | wrote /mnt/steamlibrary/g2048math/tb/f94pr0.7_f94_g7_14_13_12_11_10_9_7.pol
+  value of the empty region by placement (first 8): [0.883094, 0.8659919, 0.8829984, 0.0, 0.8648769, 0.8829984, 0.883094, 0.0]
+  half-sum 0 done, 100.0% of the states, 13 s
+solved in 13 s | stored moves by direction [172344623, 97547009, 132686749, 957689] | wrote /mnt/steamlibrary/g2048math/tb/f94pr0.7_f94_g7_14_13_12_11_10_8_7.pol
+  value of the empty region by placement (first 8): [0.8833291, 0.88322353, 0.86912215, 0.88322353, 0.86932725, 0.86912215, 0.0, 0.8833291]
+  half-sum 0 done, 100.0% of the states, 11 s
+solved in 11 s | stored moves by direction [154001055, 83608110, 124197695, 1375603] | wrote /mnt/steamlibrary/g2048math/tb/f94pr0.7_f94_g7_14_13_12_11_9_8_7.pol

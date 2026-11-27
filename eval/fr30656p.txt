@@ -1,0 +1,4 @@
+frames in play: 55
+luck | --envpol: 60524676 moves from the table, 184342 other moves (99.70% from the table) | a board to move was not in the table in 63685 of 65536 games (63137 of them with a move played outside, 46650 of them won) | 1851 games never left the table (1851 of them won)
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/e30720_h.bin | 65536 games | seed 7 | 16384 100.00% | 32768 74.01% +- 0.17 (plain count) | 0.08 s per game per core
+32768 73.99% +- 0.04 luck-adjusted | plain count 74.01% +- 0.17 | 65536 games | variance ratio 20.9

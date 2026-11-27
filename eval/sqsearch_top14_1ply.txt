@@ -1,0 +1,7 @@
+2000 games at 1-ply, seed 424242
+  network alone: 32768 in 26.85% | enters the table region 40.9% | from there 64.2%
+  table decides inside: 32768 in 33.40% | enters the table region 40.9% | from there 80.2%
+  search with table leaves: 32768 in 33.30% | enters the table region 40.9% | from there 80.0%
+  network alone -> table decides inside: lost 73, gained 204, sign test p = 0.0000
+  network alone -> search with table leaves: lost 66, gained 195, sign test p = 0.0000
+  table decides inside -> search with table leaves: lost 81, gained 79, sign test p = 0.9370

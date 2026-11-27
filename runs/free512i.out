@@ -1,0 +1,28 @@
+4 arrangements seen on 4 boards of tile sum 31744 and more, 4 listed (seen at least 1 times), they hold 100.000% of the boards
+G = 9 from 0, 4 arrangements in 1 families, tile sums 31744 to 32384, 70088764924 states (16 bits)
+   family 14 13 12 11 10 (G 9) : 5 chain tiles, chain sum 31744, 4 arrangements, first 14 13 12 11 / 10  .  .  . /  .  .  .  . /  .  .  .  .
+probe: 1728 of 1728 boards are in the table
+  tile sum 32368, 4.8% of the states, 63 s
+  tile sum 32350, 9.5% of the states, 129 s
+  tile sum 32334, 13.7% of the states, 189 s
+  tile sum 32316, 18.4% of the states, 254 s
+  tile sum 32300, 22.7% of the states, 314 s
+  tile sum 32282, 27.2% of the states, 377 s
+  tile sum 32264, 31.8% of the states, 440 s
+  tile sum 32246, 36.5% of the states, 505 s
+  tile sum 32230, 40.9% of the states, 565 s
+  tile sum 32212, 45.6% of the states, 631 s
+  tile sum 32194, 50.1% of the states, 692 s
+  tile sum 32176, 54.7% of the states, 753 s
+  tile sum 32156, 59.3% of the states, 816 s
+  tile sum 32134, 64.1% of the states, 879 s
+  tile sum 32112, 68.9% of the states, 941 s
+  tile sum 32088, 73.6% of the states, 1001 s
+  tile sum 32060, 78.5% of the states, 1061 s
+  tile sum 32026, 83.6% of the states, 1122 s
+  tile sum 31986, 88.8% of the states, 1184 s
+  tile sum 31938, 93.9% of the states, 1245 s
+  tile sum 31846, 99.1% of the states, 1305 s
+solved in 1315 s, 5.33e7 states per second
+mask table: 51626719454 states with advice (73.66% of all), eps 0.0002
+probe: mean value 0.98384 over 1728 boards (all 1728 boards, the others at 0: 0.98384) | lowest 0.9192, tenth 0.9827, median 0.9849, highest 0.9854

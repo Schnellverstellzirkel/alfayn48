@@ -1,0 +1,2 @@
+/mnt/steamlibrary/g2048math/combo_w64b.bin: best r + V mean 215056, sd 4246, gap to the second 5068 (4000 boards)
+weights/fvi1_t600.bin: best r + V mean 218540, sd 6349, gap to the second 3992 (4000 boards)

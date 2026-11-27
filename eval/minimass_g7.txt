@@ -1,0 +1,17 @@
+exact solve with the guides: 277 s, cache written to /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/r4_minimass/c374.bin
+3 rows, G = 7, 4 blocks: 2853576495 states. Best start layout X.../XX../X... with one spawn: optimum 0.986022
+3 rows, G = 7, 4 blocks: 2853576495 states. Best start layout X.../XX../X... with one spawn: optimum 0.986022
+M1. forward under the optimal policy (one best move per state): win 0.986022 + dead 0.013978 = 1.000000000; states with a visit probability above 0: 242488144 (8.4977%), 73 s
+M2 solved, 191 s
+M1 and M2. E_t = states with a visit probability above t under the optimal policy. Optimum 0.986022
+        t        states  share of all   P(leave E_t)  same, backward   win inside E_t, optimal policy   M2 value inside E_t (all moves)   loss of M2
+     1e-4        42996     0.00151%            NaN     5.74163e-1   0.424430                         0.616379                          0.369643
+     1e-5       123205     0.00432%            NaN     1.71286e-1   0.823543                         0.900129                          0.085893
+     1e-6       326521     0.01144%            NaN     3.97690e-2   0.951263                         0.967360                          0.018661
+     1e-7      1001972     0.03511%            NaN     1.18999e-2   0.976832                         0.980721                          0.005301
+     1e-8      3223402     0.11296%            NaN     4.32557e-3   0.983161                         0.984455                          0.001566
+     1e-9      9159179     0.32097%            NaN     1.31873e-3   0.985320                         0.985631                          0.000391
+    1e-10     21793876     0.76374%            NaN     3.00537e-4   0.985898                         0.985946                          0.000076
+    1e-11     42958120     1.50541%            NaN     5.13800e-5   0.986005                         0.986010                          0.000012
+    1e-12     71108043     2.49189%            NaN     6.73335e-6   0.986020                         0.986021                          0.000001
+M1 and M2 done, 191 s

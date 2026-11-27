@@ -1,0 +1,22 @@
+--- src/search.rs	2026-11-22 21:44:56.845917689 +0100
++++ src/search.rs	2026-11-22 21:44:56.875289377 +0100
+@@ -90,15 +90,16 @@
+ // far line (the row or column opposite the edge that holds the two) exceeds rank K. Off = same bytes.
+ fn leaffar() -> Option<(f32, u64, u64, u64)> { static L: std::sync::OnceLock<Option<(f32, u64, u64, u64)>> = std::sync::OnceLock::new();
+     *L.get_or_init(|| std::env::var("G2048_LEAFFAR").ok().map(|x| { let p: Vec<&str> = x.split(':').collect(); (p[0].parse().unwrap(), p[1].parse().unwrap(), p[2].parse().unwrap(), p[3].parse().unwrap()) })) }
+-#[inline] pub fn far_excess(x: u64, k: u64) -> u64 {
++/// the same value from src/repr_far.rs (row tables, 5 ns against 14 ns per leaf with the gate); far_excess_ref is the form it is tested against
++#[inline] pub fn far_excess(x: u64, k: u64) -> u64 { crate::repr_far::far_excess(x, k) }
++#[inline] pub fn far_excess_ref(x: u64, k: u64) -> u64 {
+     let e = |i: usize| (x >> (4 * i)) & 15; let mut mi = 0; for i in 1..16 { if e(i) > e(mi) { mi = i; } }
+     let (r0, c0) = (mi / 4, mi % 4); if !((r0 == 0 || r0 == 3) && (c0 == 0 || c0 == 3)) { return 0; }
+     let rn = if c0 == 0 { mi + 1 } else { mi - 1 }; let cn = if r0 == 0 { mi + 4 } else { mi - 4 };
+     let far = if e(rn) >= e(cn) { (0..4).map(|c| e((3 - r0) * 4 + c)).max().unwrap() } else { (0..4).map(|r| e(r * 4 + (3 - c0))).max().unwrap() };
+     far.saturating_sub(k) }
+ #[inline(always)] fn lv(x: u64, v: f32) -> f32 { let v = v.max(leaf_min());
+-    let v = match leaffar() { None => v, Some((c, k, lo, hi)) => { let s: u64 = (0..16).map(|i| { let r = (x >> (4 * i)) & 15; if r == 0 { 0 } else { 1u64 << r } }).sum();
+-        if s >= lo && s < hi { v - c * v.abs() * far_excess(x, k) as f32 } else { v } } };
++    let v = match leaffar() { None => v, Some((c, k, lo, hi)) => crate::repr_far::leaf_far(x, v, c, k, lo, hi) };
+     let v = match leaftight() { None => v, Some((c, hi)) => { if count_empty(x) <= 3 && (0..16).map(|i| { let r = (x >> (4 * i)) & 15; if r == 0 { 0 } else { 1u64 << r } }).sum::<u64>() < hi { v + c } else { v } } };
+     match leafblk() { None => v, Some((bb, lo, hi)) => { let s: u64 = (0..16).map(|i| { let r = (x >> (4 * i)) & 15; if r == 0 { 0 } else { 1u64 << r } }).sum();
+         if s >= lo && s < hi && block4f(x) { v + bb } else { v } } } }

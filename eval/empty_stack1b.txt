@@ -1,0 +1,4 @@
+frames in play: 55
+luck | --envpol: 129466 moves from the table, 59432390 other moves (0.22% from the table) | a board to move was not in the table in 4096 of 4096 games (4096 of them with a move played outside, 2951 of them won) | 0 games never left the table (0 of them won)
+luck | /mnt/steamlibrary/g2048math/nets/hyb_x14mid_f94late.bin | ply 3 | from an empty board | 4096 games | seed 20261113 | 16384 98.29% | 32768 72.05% +- 0.70 (plain count) | 3.46 s per game per core
+32768 71.79% +- 0.46 luck-adjusted | plain count 72.05% +- 0.70 | 4096 games | variance ratio 2.3

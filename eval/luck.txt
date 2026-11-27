@@ -1,0 +1,10 @@
+luck | /mnt/steamlibrary/g2048math/nets/bt_b.bin | 3-ply | from /mnt/steamlibrary/g2048math/pools/combo_w64b_16384.bin | 4096 games | seed 7 | 16384 100.00% | 32768 62.08% +- 0.76 (plain count) | 1.83 s per game per core
+luck | /mnt/steamlibrary/g2048math/nets/bt_b.bin | 1-ply | from /mnt/steamlibrary/g2048math/pools/combo_w64b_16384.bin | 8192 games | seed 20261112 | 16384 100.00% | 32768 40.92% +- 0.54 (plain count) | 0.05 s per game per core
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | 1-ply | from an empty board | 16384 games | seed 20261113 | 16384 85.86% | 32768 42.65% +- 0.39 (plain count) | 0.10 s per game per core
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/combo_w64b_16384.bin | 4096 games | seed 7 | 16384 100.00% | 32768 66.43% +- 0.74 (plain count) | 1.75 s per game per core
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from an empty board | 4096 games | seed 20261113 | 16384 96.63% | 32768 64.48% +- 0.75 (plain count) | 3.92 s per game per core
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3,24576:5 | from an empty board | 256 games | seed 20261114 | 16384 94.92% | 32768 64.45% +- 2.99 (plain count) | 79.28 s per game per core
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | 3686 of 4096 games arrive at a tile sum of 31744, boards in /mnt/steamlibrary/g2048math/pools/f94_3ply_31744.bin
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/combo_w64b_16384.bin | 4096 games | seed 7 | 16384 100.00% | 32768 0.00% +- 0.00 (plain count) | 1.75 s per game per core
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema.bin | ply 1 | 12491 of 16384 games arrive at a tile sum of 31744, boards in /mnt/steamlibrary/g2048math/pools/train_f154_1ply_31744.bin
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema.bin | ply 1 | from /mnt/steamlibrary/g2048math/pools/train16k_s9001_16384.bin | 16384 games | seed 7 | 16384 100.00% | 32768 0.00% +- 0.00 (plain count) | 0.04 s per game per core

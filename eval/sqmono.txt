@@ -1,0 +1,8 @@
+G = 5, 9765625 states (value of the state with the player to move; better / worse / equal)
+4 spawn against 2 spawn in the same cell: 11.84% / 11.05% / 77.11%   largest gaps +1.0000 at [4 3 2 1 2 1 0 0 0 0 ], -1.0000 at [4 3 1 2 1 1 0 0 0 0 ]
+one more 2 against the empty cell:        15.16% / 10.99% / 73.85%   largest gaps +1.0000 at [2 1 0 0 0 0 0 0 0 0 ], -1.0000 at [3 4 1 3 2 0 0 0 0 0 ]
+a tile one step bigger against the tile:  10.88% / 9.24% / 79.87%   largest gaps +1.0000 at [4 3 0 0 0 0 0 0 0 0 ], -1.0000 at [1 0 4 3 3 0 0 0 0 0 ]
+G = 6, 60466176 states (value of the state with the player to move; better / worse / equal)
+4 spawn against 2 spawn in the same cell: 24.71% / 26.45% / 48.84%   largest gaps +1.0000 at [5 4 1 3 2 1 0 0 0 0 ], -1.0000 at [5 4 3 2 1 1 0 0 0 0 ]
+one more 2 against the empty cell:        25.43% / 28.90% / 45.67%   largest gaps +1.0000 at [2 5 0 0 0 0 0 0 0 0 ], -1.0000 at [4 5 1 4 2 0 0 0 0 0 ]
+a tile one step bigger against the tile:  23.20% / 24.79% / 52.01%   largest gaps +1.0000 at [5 4 0 0 0 0 0 0 0 0 ], -1.0000 at [1 0 5 4 4 0 0 0 0 0 ]

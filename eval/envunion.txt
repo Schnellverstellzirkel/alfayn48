@@ -1,0 +1,8 @@
+pool 16
+total: 20529155 states kept | won 0.602659 dead 0.206455 leaked 0.190882 (sum 0.999995) | 6 s
+pool 64
+total: 26277557 states kept | won 0.555369 dead 0.204065 leaked 0.240561 (sum 0.999995) | 7 s
+pool 256
+total: 27129841 states kept | won 0.557939 dead 0.197068 leaked 0.244988 (sum 0.999995) | 7 s
+pool 1024
+total: 27642310 states kept | won 0.553721 dead 0.196286 leaked 0.249988 (sum 0.999996) | 7 s

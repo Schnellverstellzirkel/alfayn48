@@ -1,0 +1,22 @@
+/mnt/steamlibrary/g2048math/nets/s2oi_p2_avg8.bin: 673521 boards, the 2-ply move differs on 25.83%
+  where it differs: shared lookups k/64 = 0.148, gap 1231, adv 183, d 1415
+  1-ply move and its runner-up on every board: shared k/64 = 0.139, gap 10732
+  weights that an afterstate shares with its successor (one spawn, then the 1-ply move): 0.296 after the 1-ply move, 0.231 after the 2-ply move where it differs
+  histogram of k/64 in tenths (0.0-0.1, ..., 1.0): 47.2% 28.7% 9.6% 8.8% 3.2% 2.5% 0.0% 0.0% 0.0% 0.0% 0.0%
+  adv quantiles 10, 25, 50, 75, 90, 99, 99.9%: 7 19 50 132 335 2239 9951
+  gap quantiles 10, 25, 50, 75, 90, 99, 99.9%: 14 40 125 462 1880 23747 80933
+  the largest 0.1% of the adv values carry 9.9% of the total adv
+  the largest 1.0% of the adv values carry 29.7% of the total adv
+  the largest 10.0% of the adv values carry 66.2% of the total adv
+  adv > 100: 31.34% of the differing boards, 8.093% of all boards
+  adv > 300: 11.27% of the differing boards, 2.912% of all boards
+  adv > 1000: 2.94% of the differing boards, 0.759% of all boards
+  adv > 3000: 0.66% of the differing boards, 0.171% of all boards
+  adv > 10000: 0.10% of the differing boards, 0.026% of all boards
+  every board: mean of V(a1) - B1(a1) = -3, mean absolute value 150, mean empty cells 2.83
+  adv in (0, 100]: 119411 boards, gap 644, adv 35, e1 = V(a1) - B1(a1) 23, e2 = B1(a2) - V(a2) 656, e1 > e2 on 21.8%, gap > e1 on 81.5%, empty cells 3.13
+  adv in (100, 300]: 34897 boards, gap 1337, adv 170, e1 = V(a1) - B1(a1) 67, e2 = B1(a2) - V(a2) 1440, e1 > e2 on 17.8%, gap > e1 on 76.6%, empty cells 2.57
+  adv in (300, 1000]: 14498 boards, gap 3245, adv 515, e1 = V(a1) - B1(a1) 196, e2 = B1(a2) - V(a2) 3564, e1 > e2 on 17.0%, gap > e1 on 75.4%, empty cells 2.40
+  adv in (1000, 3000]: 3958 boards, gap 6610, adv 1614, e1 = V(a1) - B1(a1) 577, e2 = B1(a2) - V(a2) 7648, e1 > e2 on 16.9%, gap > e1 on 73.6%, empty cells 2.21
+  adv in (3000, 10000]: 981 boards, gap 13579, adv 4928, e1 = V(a1) - B1(a1) 1729, e2 = B1(a2) - V(a2) 16778, e1 > e2 on 16.7%, gap > e1 on 73.9%, empty cells 1.80
+  adv in (10000, 1000000015047466219876688855040]: 173 boards, gap 21906, adv 18175, e1 = V(a1) - B1(a1) 8692, e2 = B1(a2) - V(a2) 31389, e1 > e2 on 26.0%, gap > e1 on 64.2%, empty cells 1.39

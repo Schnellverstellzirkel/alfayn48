@@ -1,0 +1,2 @@
+x12f30 | 3-ply from the first 16384, 1024 games | 32768 67.15% +- 0.41 luck-adjusted with the weights of eval/ | 20480-24576: on the path mean -701 rms 4658 | off the path mean -19101 rms 45659 | 1-ply choice differs | 26624-28672: off the path mean -14175 rms 34487 | 1-p
+x13best240 | 3-ply from the first 16384, 4096 games | 32768 68.32% +- 0.22 luck-adjusted with the weights of eval/ | 20480-24576: on the path mean -787 rms 6973 | off the path mean -4338 rms 21609 | 1-ply choice differs  | 26624-28672: off the path mean -2232 rms 13682 | 1-pl

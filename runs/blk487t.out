@@ -1,0 +1,8 @@
+4 rows, G = 8, 7 blocks, 9 free cells, 1465 layouts, 196628971520 states, largest layer 5.57 GB of values
+probe: 100473 of 100473 boards fit a listed layout
+  half-sum 258, 4.6% of the states, 61 s
+  half-sum 235, 8.2% of the states, 122 s
+  half-sum 220, 11.7% of the states, 186 s
+  half-sum 210, 14.8% of the states, 250 s
+  half-sum 201, 17.8% of the states, 312 s
+  half-sum 193, 20.7% of the states, 373 s

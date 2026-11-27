@@ -1,0 +1,5 @@
+s2w64_t3600: 32768 24.80% 16384 83.85% cond 29.6% | vs old combo: lost 280 gained 335 p=0.0294 | vs combo_w64: lost 379 gained 361 p=0.5320
+s2w64_t7200: 32768 25.30% 16384 83.75% cond 30.2% | vs old combo: lost 282 gained 347 p=0.0107 | vs combo_w64: lost 372 gained 364 p=0.7964
+combo_w64: 32768 25.70% 16384 85.60% cond 30.0% | vs old combo: lost 329 gained 402 p=0.0077 | vs combo_w64: lost 0 gained 0 p=1.0000
+combo_w64b: 32768 27.10% 16384 86.95% cond 31.2% | vs old combo: lost 326 gained 427 p=0.0003 | vs combo_w64: lost 349 gained 377 p=0.3163
+combo_w64c: 32768 24.10% 16384 84.85% cond 28.4% | vs old combo: lost 327 gained 368 p=0.1291 | vs combo_w64: lost 364 gained 332 p=0.2400

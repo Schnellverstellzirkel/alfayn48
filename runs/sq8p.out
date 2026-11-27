@@ -1,0 +1,11 @@
+1165 arrangements seen on 1537392 boards of tile sum 32640 and more, 291 listed (seen at least 10 times), they hold 99.851% of the boards
+G = 8 from 0, 291 arrangements in 4 families, tile sums 32640 to 32848, 9733773585 states (16 bits)
+   family 14 13 12 11 10 9 8 8 (G 8) : 8 chain tiles, chain sum 32768, 108 arrangements, first 14 13 12 11 / 10  9  8  8 /  .  .  .  . /  .  .  .  .
+   family 14 13 12 11 10 9 8 (G 8) : 7 chain tiles, chain sum 32512, 130 arrangements, first 14 13 12 11 / 10  9  8  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 11 10 9 9 (G 8) : 7 chain tiles, chain sum 32768, 49 arrangements, first 11 12 13 14 / 10  9  9  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 11 10 9 (G 8) : 6 chain tiles, chain sum 32256, 4 arrangements, first 14 13 12 11 /  . 10  9  . /  .  .  .  . /  .  .  .  .
+probe: 3490 of 3490 boards are in the table
+  tile sum 32762, 41.9% of the states, 60 s
+  tile sum 32692, 80.2% of the states, 121 s
+solved in 154 s, 6.33e7 states per second
+probe: mean value 0.86075 over 3490 boards (all 3490 boards, the others at 0: 0.86075) | lowest 0.0000, tenth 0.7844, median 0.8954, highest 0.8958

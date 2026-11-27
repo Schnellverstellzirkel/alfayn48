@@ -1,0 +1,5 @@
+#!/bin/bash
+cd /home/amipo/workspace/Glass-of-water/g2048; T=/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/tp4; export RAYON_NUM_THREADS=1
+VB="--v 31 --ltab /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/g_big_r1.bin --lshapes lines,squares,L,T,S --lstages 11,12,13 --llayout eval/tdlines_layout_big.txt --ahead 6 --pcut 1e-2"
+one() { perf stat -e task-clock,L1-dcache-load-misses,cache-misses -x, -o $T/sbx.perf /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/rails_exp16 1 9 $VB 2> /dev/null > $T/sbx.out; echo "SBITS ${G2048_SBITS:-16} VBITS ${G2048_VBITS:-12}: $(awk -F, '/task-clock/{printf "%.2f CPU s", $1 / 1000} /L1-dcache|cache-misses/{printf " | %s %.3e", $3, $1}' $T/sbx.perf) | $(md5sum < $T/sbx.out | cut -c1-8)" >> /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/sbx.log; }
+one; G2048_SBITS=17 one; G2048_SBITS=18 one; G2048_SBITS=15 one; G2048_VBITS=14 one; G2048_SBITS=17 G2048_VBITS=14 one; one

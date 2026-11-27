@@ -1,0 +1,38 @@
+home condition: blocks on XXXX/XXX./..../.... (any turn), new tile on one of 2 cells, otherwise 0.5
+4 rows, G = 7, 7 blocks, 9 free cells, 1465 layouts, 59118034255 states, largest layer 3.11 GB of values
+probe: 3516 of 3516 boards fit a listed layout
+  half-sum 123, 10.6% of the states, 61 s
+  half-sum 109, 19.4% of the states, 126 s
+  half-sum 100, 27.0% of the states, 189 s
+  half-sum 92, 35.2% of the states, 258 s
+  half-sum 86, 42.0% of the states, 320 s
+  half-sum 80, 49.0% of the states, 384 s
+  half-sum 75, 55.1% of the states, 446 s
+  half-sum 70, 61.2% of the states, 507 s
+  half-sum 64, 68.3% of the states, 579 s
+  half-sum 59, 74.2% of the states, 639 s
+  half-sum 53, 80.5% of the states, 701 s
+  half-sum 46, 86.7% of the states, 763 s
+  half-sum 36, 93.3% of the states, 826 s
+  half-sum 17, 99.5% of the states, 886 s
+solved in 890 s (52 s pass A, 779 s pass V), 6.64e7 states per second
+mask table: 35978956284 states with advice (60.86% of all), eps 0.0002
+value from the empty region with one spawn, by layout of the blocks: best 0.98223, median 0.68987, worst 0.54298
+   0.98223  .X.X/..XX/.XX./X...
+   0.98223  .X.X/.XX./..XX/X...
+   0.98223  .XX./..XX/.X.X/X...
+   0.98210  ..XX/..XX/XX../.X..
+   0.98209  XX../.XX./..XX/X...
+   0.98209  X.X./.XX./.X.X/X...
+   0.98209  X.X./X.X./.X.X/.X..
+   0.98209  ..XX/X.X./.X.X/.X..
+   0.98209  X..X/.XX./.XX./X...
+   0.98209  XX../..XX/.XX./X...
+   0.98209  X.X./..XX/XX../.X..
+   0.98209  .XX./XX../..XX/X...
+probe: mean value 0.95793 over 3516 boards (all 3516 boards, the others at 0: 0.95793) | lowest 0.3588, tenth 0.9585, median 0.9735, highest 0.9858
+   XXXX/XXX./..../....  3421 boards, mean 0.97083
+   XXX./XXXX/..../....  90 boards, mean 0.49316
+   XXX./XXX./X.../....  1 boards, mean 0.71689
+   .XXX/.XXX/X.../....  2 boards, mean 0.49297
+   .XXX/XXX./.X../....  2 boards, mean 0.39262

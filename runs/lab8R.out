@@ -1,0 +1,31 @@
+111 arrangements seen on 100473 boards, 58 listed (seen at least 3 times), they hold 99.931% of the boards
+      81207 boards  14 13 12 11 / 10  9  8  . /  .  .  .  . /  .  .  .  .
+      10902 boards  11 12 13 14 /  8  9 10  . /  .  .  .  . /  .  .  .  .
+       1778 boards  11 12 13 14 / 10  9  8  . /  .  .  .  . /  .  .  .  .
+       1775 boards   . 12 13 14 / 11  8  9 10 /  .  .  .  . /  .  .  .  .
+       1425 boards   9 12 13 14 /  8 11 10  . /  .  .  .  . /  .  .  .  .
+        906 boards   . 13 12 11 / 14  9  8  . / 10  .  .  . /  .  .  .  .
+        349 boards   . 12 13 14 / 11  9 10  . /  8  .  .  . /  .  .  .  .
+        316 boards   . 13 12  . / 14  9  8 11 / 10  .  .  . /  .  .  .  .
+        204 boards   . 13 12 11 / 14 10  9  8 /  .  .  .  . /  .  .  .  .
+        191 boards   . 12 13 14 /  9 11 10  . /  8  .  .  . /  .  .  .  .
+        181 boards   . 13 12  . / 14  9  8 11 /  . 10  .  . /  .  .  .  .
+        133 boards   . 13 12 11 / 14  9  8  . /  . 10  .  . /  .  .  .  .
+--ring 58 2: 58 arrangements -> 692
+G = 8, 7 chain tiles, 9 free cells, 692 arrangements, half-sum up to 160, 59149950444 states, largest layer 1.32 GB of values (16 bits)
+probe: 100453 of 100473 boards are in the table
+  half-sum 151, 9.3% of the states, 62 s
+  half-sum 142, 17.8% of the states, 125 s
+  half-sum 133, 26.4% of the states, 189 s
+  half-sum 124, 35.2% of the states, 254 s
+  half-sum 116, 43.5% of the states, 319 s
+  half-sum 108, 51.5% of the states, 383 s
+  half-sum 100, 58.8% of the states, 443 s
+  half-sum 91, 66.8% of the states, 508 s
+  half-sum 82, 73.9% of the states, 568 s
+  half-sum 71, 81.1% of the states, 628 s
+  half-sum 58, 88.3% of the states, 689 s
+  half-sum 42, 95.1% of the states, 749 s
+solved in 794 s, 7.45e7 states per second
+mask table: 9430116852 states with advice (15.94% of all), eps 0.0002
+probe: mean value 0.86602 over 100453 boards (all 100473 boards, the others at 0: 0.86585) | lowest 0.0000, tenth 0.8124, median 0.8824, highest 1.0000

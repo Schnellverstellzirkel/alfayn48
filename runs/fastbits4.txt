@@ -1,0 +1,22 @@
+--- 4-ply, transposition 2^16, leaf cache 2^17
+check, 4-ply, 100 boards: 0 differences between the fast path and the first path
+4-ply fast  path,  6 thread(s): 14400 moves, 9031 evaluations per move | 220 moves per CPU-second | 1271 moves per second in total | wall 11.33 s
+--- 4-ply, transposition 2^17, leaf cache 2^19
+check, 4-ply, 100 boards: 0 differences between the fast path and the first path
+4-ply fast  path,  6 thread(s): 14400 moves, 8937 evaluations per move | 218 moves per CPU-second | 1272 moves per second in total | wall 11.32 s
+--- 4-ply, transposition 2^18, leaf cache 2^20
+check, 4-ply, 100 boards: 0 differences between the fast path and the first path
+4-ply fast  path,  6 thread(s): 14400 moves, 8918 evaluations per move | 210 moves per CPU-second | 1236 moves per second in total | wall 11.65 s
+--- 4-ply, transposition 2^18, leaf cache 2^22
+check, 4-ply, 100 boards: 0 differences between the fast path and the first path
+4-ply fast  path,  6 thread(s): 14400 moves, 8898 evaluations per move | 225 moves per CPU-second | 1312 moves per second in total | wall 10.98 s
+--- 4-ply, transposition 2^19, leaf cache 2^22
+check, 4-ply, 100 boards: 0 differences between the fast path and the first path
+4-ply fast  path,  6 thread(s): 14400 moves, 8896 evaluations per move | 225 moves per CPU-second | 1301 moves per second in total | wall 11.07 s
+--- 5-ply, transposition 2^16, leaf cache 2^17
+check, 5-ply, 100 boards: 0 differences between the fast path and the first path
+5-ply fast  path,  6 thread(s): 1440 moves, 170673 evaluations per move | 11 moves per CPU-second | 61 moves per second in total | wall 23.57 s
+--- 5-ply, transposition 2^18, leaf cache 2^22
+check, 5-ply, 100 boards: 0 differences between the fast path and the first path
+5-ply fast  path,  6 thread(s): 1440 moves, 144846 evaluations per move | 11 moves per CPU-second | 65 moves per second in total | wall 22.09 s
+--- 5-ply, transposition 2^19, leaf cache 2^23

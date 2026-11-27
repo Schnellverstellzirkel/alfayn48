@@ -1,0 +1,17 @@
+400 games, 2181046 late afterstates (16384 on the board, before 32768), 1.396e8 reads, 1486059 distinct weights of 134217728
+hits in sample      weights % of reads    % in window % of reads, not chosen
+0                 132731669                                           29.53%
+1                    371273      0.27%          0.37%                  2.87%
+2-3                  281567      0.48%          0.63%                  2.26%
+4-7                  213514      0.79%          1.02%                  2.03%
+8-15                 160107      1.25%          1.59%                  2.08%
+16-63                224961      5.24%          6.45%                  5.69%
+64-255               140748     13.05%         14.83%                  9.98%
+256-1023              68291     24.27%         25.37%                 15.37%
+1024-4095             21456     28.67%         28.74%                 16.49%
+4096+                  4142     25.98%         20.99%                 13.70%
+5531132 afterstates not chosen: reads on weights with under 4 hits: mean 22.2, median 3, 90th percentile 60, 99th 63
+reads on weights with under 4 hits, per position (of 64): median 0, 90th percentile 1, 99th 11
+chosen        n   2181046: reads on weights still at the init   0.00%, positions with at least one   0.00%, mean trained weight  2555.0
+not chosen    n   5531132: reads on weights still at the init   0.00%, positions with at least one   0.11%, mean trained weight  1390.7
+2-ply leaves  n   1179102: reads on weights still at the init   0.00%, positions with at least one   0.11%, mean trained weight  1718.0

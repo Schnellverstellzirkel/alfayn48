@@ -1,0 +1,4 @@
+#!/bin/bash
+/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_ref2 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/five4.ltab 12000 5 --shapes lines,squares,L,T,S --stages 11,12,13 2>&1 | tail -1 | cut -c1-120
+/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_ref2 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/lT.ltab 4000 6 --shapes lines,T 2>&1 | tail -1 | cut -c1-120
+/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_ref2 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/five1raw.ltab 4000 7 --shapes lines,squares,L,T,S --raw 2>&1 | tail -1 | cut -c1-120

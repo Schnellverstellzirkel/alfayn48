@@ -1,0 +1,4 @@
+16 start boards, tile sum from 32276, mass threshold 1e-8, at most 1500000 states per layer, 6 rounds after round 0, exploration 0.05
+round   states in E   below 32768   added   | forward: won      dead      leaked (below 32768)   by the table | exact value inside E   seconds
+    0      83425289      83195234    83425289 | 0.000117   0.552535   0.447346 (0.445412)   0.0000 | 0.248566   139
+    1     102625411     102311279    19200122 | 0.000548   0.663290   0.336159 (0.334201)   0.8972 | 0.410385   255

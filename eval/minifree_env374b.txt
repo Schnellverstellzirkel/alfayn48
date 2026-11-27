@@ -1,0 +1,22 @@
+3 rows, G = 7, 4 free blocks, 8 free cells, 495 layouts: 2853576495 states, 314 s
+value from the empty region with one spawn, by layout of the blocks: best 0.98602, median 0.96652, worst 0.92436
+   0.98602  X.../XX../X...
+   0.98602  ...X/..XX/...X
+   0.98331  X.../X.../XX..
+   0.98331  ...X/...X/..XX
+   0.98331  XX../X.../X...
+   0.98331  ..XX/...X/...X
+   0.98272  XX../.X../X...
+   0.98272  X.../.X../XX..
+   0.98272  ..XX/..X./...X
+   0.98272  ...X/..X./..XX
+   0.98264  XX../X.../.X..
+   0.98264  .X../X.../XX..
+   row of four                            XXXX/..../....  0.92479  (rank 494 of 495)
+   corner block 2x2                       XX../XX../....  0.97132  (rank 204 of 495)
+   two pairs, same side                   XX../..../XX..  0.96952  (rank 225 of 495)
+   two pairs, opposite corners            XX../..../..XX  0.96794  (rank 232 of 495)
+   row of three + cell under the corner   XXX./X.../....  0.93016  (rank 459 of 495)
+   row of three + cell under the third    XXX./..X./....  0.92833  (rank 464 of 495)
+states that play can reach from the best layout: moves within 0.005 of the best: 401098713 (14.0560% of all states) | within 1: 775877815 (27.1897%)
+   largest layer: half-sum 64 with 7603436 and 14048820 states of 37554165

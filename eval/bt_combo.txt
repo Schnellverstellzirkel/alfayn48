@@ -1,0 +1,8 @@
+bandsearch bt_a.bin | plies by tile sum 1 | cprob 0 | 13969 pool games, seed 7 | 32768 39.81% +- 0.41 | moves: 1-ply 100.00% | 3 leaf evaluations per move | 0.13 s per game per core
+real	1m54.057s
+user	15m53.118s
+sys	0m3.130s
+bandsearch j7_init_a.bin | plies by tile sum 1 | cprob 0 | 13969 pool games, seed 7 | 32768 12.17% +- 0.28 | moves: 1-ply 100.00% | 3 leaf evaluations per move | 0.11 s per game per core
+--- new best tables, 4-table layout
+bandsearch bt_b.bin | plies by tile sum 1 | cprob 0 | 13969 pool games, seed 7 | 32768 40.88% +- 0.42 | moves: 1-ply 100.00% | 3 leaf evaluations per move | 0.20 s per game per core
+bandsearch j11.bin | plies by tile sum 1 | cprob 0 | 13969 pool games, seed 7 | 32768 40.88% +- 0.42 | moves: 1-ply 100.00% | 3 leaf evaluations per move | 0.23 s per game per core

@@ -1,0 +1,4 @@
+frames in play: 55
+luck | --envpol: 280412 moves from the table, 59001397 other moves (0.47% from the table) | a board to move was not in the table in 8192 of 8192 games (8192 of them with a move played outside, 5900 of them won) | 0 games never left the table (0 of them won)
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/combo_w64b_16384.bin | 8192 games | seed 7 | 16384 100.00% | 32768 72.02% +- 0.50 (plain count) | 1.20 s per game per core
+32768 72.50% +- 0.33 luck-adjusted | plain count 72.02% +- 0.50 | 8192 games | variance ratio 2.2

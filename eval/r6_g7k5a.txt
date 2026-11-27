@@ -1,0 +1,33 @@
+== /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/r6_scale/out_b34_g7k5_main.txt
+exact solve with the guides: 724 s, cache written to /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/r6_scale/c_b34_g7k5.bin
+3 rows, G = 7, 5 blocks: 652246056 states. Best start layout .XX./X.../XX.. with one spawn: optimum 0.606880
+M3a. exact value of the greedy policy of the noisy guide from that start: sigma 0.01 -> 0.575891 | sigma 0.03 -> 0.509407 | sigma 0.1 -> 0.182917
+main wall 724.04 s rss 1011376 kB
+== /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/r6_scale/out_b34_g7k5_sc.txt
+3 rows, G = 7, 5 blocks: 652246056 states. Best start layout .XX./X.../XX.. with one spawn: optimum 0.606880
+M3a. exact value of the greedy policy of the noisy guide from that start: sigma 0.01 -> 0.575891 | sigma 0.03 -> 0.509407 | sigma 0.1 -> 0.182917
+SC reach: 138375956 states reachable from the start (21.2153% of all 652246056), 126 layers with a reachable state, win 0.000000 dead 1.000000, 40 s
+SC optimal policy: win 0.606880 + dead 0.393120 = 1.000000000; states with a visit probability above 0: 23556287 (3.6116%), 68 s
+SC layers 126 | neff sum 8234 max 211 mean 65.3 | n99 sum 55655 max 1440 mean 441.7 | n999 sum 177634 max 4788 mean 1409.8 | sum of mass x neff 6368
+SCA t  1.00e-2 states        1087 share   0.000167% value 0.000420 loss 0.606460, 72 s
+SCA t  3.16e-3 states        3181 share   0.000488% value 0.023802 loss 0.583079, 72 s
+SCA t  1.00e-3 states        7550 share   0.001158% value 0.142258 loss 0.464622, 72 s
+SCA t  3.16e-4 states       15403 share   0.002362% value 0.315812 loss 0.291069, 76 s
+SCA t  1.00e-4 states       27200 share   0.004170% value 0.448456 loss 0.158424, 76 s
+SCA t  3.16e-5 states       43448 share   0.006661% value 0.534681 loss 0.072199, 76 s
+SCA t  1.00e-5 states       64790 share   0.009933% value 0.578237 loss 0.028643, 80 s
+SCA t  3.16e-6 states       93439 share   0.014326% value 0.596382 loss 0.010498, 80 s
+SCA t  1.00e-6 states      132909 share   0.020377% value 0.603133 loss 0.003748, 80 s
+SCA t  3.16e-7 states      192701 share   0.029544% value 0.605526 loss 0.001354, 84 s
+SCA t  1.00e-7 states      284537 share   0.043624% value 0.606391 loss 0.000490, 84 s
+SCA t  3.16e-8 states      429234 share   0.065809% value 0.606704 loss 0.000176, 84 s
+SCA t  1.00e-8 states      646142 share   0.099064% value 0.606815 loss 0.000065, 88 s
+SCA t  3.16e-9 states      959828 share   0.147157% value 0.606856 loss 0.000024, 88 s
+SCA t  1.00e-9 states     1390393 share   0.213170% value 0.606871 loss 0.000009, 88 s
+SCA t 3.16e-10 states     1956671 share   0.299990% value 0.606877 loss 0.000004, 95 s
+SCA t 1.00e-10 states     2668559 share   0.409134% value 0.606879 loss 0.000001, 95 s
+SCA t 3.16e-11 states     3530181 share   0.541235% value 0.606880 loss 0.000001, 95 s
+SCA t 1.00e-11 states     4533032 share   0.694988% value 0.606880 loss 0.000000, 105 s
+SCA t 3.16e-12 states     5660739 share   0.867884% value 0.606880 loss 0.000000, 105 s
+SCA t 1.00e-12 states     6882154 share   1.055147% value 0.606880 loss 0.000000, 105 s
+sc wall 105.03 s rss 1619192 kB

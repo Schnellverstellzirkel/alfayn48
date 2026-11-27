@@ -1,0 +1,3 @@
+  value of the empty region by placement (first 8): [231764.47, 233158.66, 199343.38, 153182.5, 233158.66, 233158.66, 154948.73, 233158.66]
+  half-sum 0 done, 100.0% of the states, 9109 s
+solved in 9109 s | stored moves by direction [37221844222, 29836829202, 25717762895, 46694939721] | wrote /mnt/steamlibrary/g2048math/tb/f94_f94_g9_14_13_12_11_10_9.pol

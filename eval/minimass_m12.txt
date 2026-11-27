@@ -1,0 +1,21 @@
+3 rows, G = 6, 4 blocks: 831409920 states. Best start layout X.../XX../X... with one spawn: optimum 0.999894
+M3a. exact value of the greedy policy of the noisy guide from that start: sigma 0.01 -> 0.970874 | sigma 0.03 -> 0.889924 | sigma 0.1 -> 0.593244
+chk forward, all moves kept: 284125003 states reached (34.1739%), win 0.000027 + dead 0.999973 = 1.000000000, 45 s
+chk solve inside the reached states, outside worth 0: 0.999894 (optimum 0.999894), 77 s
+chk forward, best move only: win 0.999894 + dead 0.000106 = 1.000000000 (optimum 0.999894), 103 s
+3 rows, G = 6, 4 blocks: 831409920 states. Best start layout X.../XX../X... with one spawn: optimum 0.999894
+M3a. exact value of the greedy policy of the noisy guide from that start: sigma 0.01 -> 0.970874 | sigma 0.03 -> 0.889924 | sigma 0.1 -> 0.593244
+M1. forward under the optimal policy (one best move per state): win 0.999894 + dead 0.000106 = 1.000000000; states with a visit probability above 0: 83600526 (10.0553%), 29 s
+M2 solved, 39 s
+M1 and M2. E_t = states with a visit probability above t under the optimal policy. Optimum 0.999894
+        t        states  share of all   P(leave E_t)   win inside E_t, optimal policy   M2 value inside E_t (all moves)   loss of M2
+     1e-4        25026     0.00301%     4.23945e-1   0.576055                         0.730717                          0.269177
+     1e-5        79705     0.00959%     1.30135e-1   0.869865                         0.943492                          0.056402
+     1e-6       206578     0.02485%     3.11183e-2   0.968882                         0.987772                          0.012122
+     1e-7       477453     0.05743%     6.60480e-3   0.993380                         0.997176                          0.002718
+     1e-8      1095761     0.13180%     1.48685e-3   0.998468                         0.999287                          0.000607
+     1e-9      2590697     0.31160%     3.64377e-4   0.999563                         0.999757                          0.000137
+    1e-10      5909633     0.71080%     8.33053e-5   0.999824                         0.999864                          0.000030
+    1e-11     12016841     1.44536%     1.55280e-5   0.999882                         0.999888                          0.000006
+    1e-12     21065971     2.53376%     2.26373e-6   0.999892                         0.999893                          0.000001
+M1 and M2 done, 206 s

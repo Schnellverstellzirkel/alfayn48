@@ -1,0 +1,2 @@
+B=/mnt/steamlibrary/g2048math/tgt_lean/release/blkud; S=/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/sq/shp
+for o in 0 1; do echo "== outv $o"; /usr/bin/time -v $B 8 $S/pool_shapes.bin --smin 32512 --scap 32912 --target 15 --dup 10 --u16 --min 1 --outv $o --probe $S/pool_shapes.bin $S/probe_out$o.txt 2>&1 | grep -v "^   family\|tile sum [0-9]*, " | grep -i "probe\|states\|Maximum resident\|Elapsed\|error\|panic"; done

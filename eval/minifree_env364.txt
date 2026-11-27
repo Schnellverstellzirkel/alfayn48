@@ -1,0 +1,44 @@
+3 rows, G = 6, 4 free blocks, 8 free cells, 495 layouts: 831409920 states, 135 s
+value from the empty region with one spawn, by layout of the blocks: best 0.99989, median 0.99912, worst 0.99633
+   0.99989  X.../XX../X...
+   0.99989  ...X/..XX/...X
+   0.99975  ..X./...X/..XX
+   0.99975  .X../X.../XX..
+   0.99975  ..XX/...X/..X.
+   0.99975  XX../X.../.X..
+   0.99975  ..XX/..X./...X
+   0.99975  XX../.X../X...
+   0.99975  X.../.X../XX..
+   0.99975  ...X/..X./..XX
+   0.99974  XX../.X../.X..
+   0.99974  .X../.X../XX..
+   row of four                            XXXX/..../....  0.99884  (rank 332 of 495)
+   corner block 2x2                       XX../XX../....  0.99927  (rank 205 of 495)
+   two pairs, same side                   XX../..../XX..  0.99908  (rank 280 of 495)
+   two pairs, opposite corners            XX../..../..XX  0.99883  (rank 352 of 495)
+   row of three + cell under the corner   XXX./X.../....  0.99672  (rank 484 of 495)
+   row of three + cell under the third    XXX./..X./....  0.99685  (rank 477 of 495)
+states that play can reach from the best layout: moves within 0 of the best: 114991335 (13.8309% of all states) | within 0.02: 163865771 (19.7094%)
+   largest layer: half-sum 41 with 4038544 and 4977702 states of 19875240
+3 rows, G = 6, 4 free blocks, 8 free cells, 495 layouts: 831409920 states, 149 s
+value from the empty region with one spawn, by layout of the blocks: best 0.99989, median 0.99912, worst 0.99633
+   0.99989  X.../XX../X...
+   0.99989  ...X/..XX/...X
+   0.99975  ..X./...X/..XX
+   0.99975  .X../X.../XX..
+   0.99975  ..XX/...X/..X.
+   0.99975  XX../X.../.X..
+   0.99975  ..XX/..X./...X
+   0.99975  XX../.X../X...
+   0.99975  X.../.X../XX..
+   0.99975  ...X/..X./..XX
+   0.99974  XX../.X../.X..
+   0.99974  .X../.X../XX..
+   row of four                            XXXX/..../....  0.99884  (rank 332 of 495)
+   corner block 2x2                       XX../XX../....  0.99927  (rank 205 of 495)
+   two pairs, same side                   XX../..../XX..  0.99908  (rank 280 of 495)
+   two pairs, opposite corners            XX../..../..XX  0.99883  (rank 352 of 495)
+   row of three + cell under the corner   XXX./X.../....  0.99672  (rank 484 of 495)
+   row of three + cell under the third    XXX./..X./....  0.99685  (rank 477 of 495)
+states that play can reach from the best layout: moves within 0.005 of the best: 141450129 (17.0133% of all states) | within 1: 284125003 (34.1739%)
+   largest layer: half-sum 33 with 3865458 and 8831446 states of 19681200

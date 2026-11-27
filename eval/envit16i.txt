@@ -1,0 +1,11 @@
+16 start boards, tile sum from 32276, mass threshold 1e-8, at most 1500000 states per layer, 6 rounds after round 0, exploration 0.01
+round   states in E   below 32768   added   | forward: won      dead      leaked (below 32768)   by the table | value inside E: proved, with boundary estimates   seconds
+16 start boards, tile sum from 32276, mass threshold 1e-8, at most 400000 states per layer, 5 rounds after round 0, exploration 0.03
+round   states in E   below 32768   added   | forward: won      dead      leaked (below 32768)   by the table | value inside E: proved, with boundary estimates   seconds
+16 start boards, tile sum from 32276, mass threshold 1e-9, at most 3000000 states per layer, 1 rounds after round 0, exploration 0
+round   states in E   below 32768   added   | forward: won      dead      leaked (below 32768)   by the table | value inside E: proved, with boundary estimates   seconds
+    0     106744672      38758788   106744672 | 0.734235   0.232383   0.033377 (0.007762)   0.0000 | 0.791636   0.791636   194
+    1     108803091      39858122     2058419 | 0.788738   0.197156   0.014101 (0.004722)   0.9986 | 0.794597   0.794597   316
+final table player, no exploration: won 0.790026   dead 0.196208   leaked 0.013761 (0.004624 below 32768)   by the table 0.9987   335 s
+1-ply network against the table on 45508505 visited states: same move 84.78% of states (87.70% by mass) | other move with regret up to 1e-4: 0.84% (3.65%), up to 1e-3: 1.47% (5.56%), up to 1e-2: 3.73% (2.67%), above: 9.18% (0.43%)
+wrote 83330094 afterstates (board, value, mass of the state, reward: 20 bytes) to /mnt/steamlibrary/g2048math/tb/tmp_envit16i_after.bin

@@ -1,0 +1,10 @@
+guard: rate in 360 to 420 s is 0%
+guard: stopped fvi4
+      0-     60 s |     602.3 M moves | made  17656 died  41259 | rate  29.97% +- 0.19 | corrections 0
+     60-    120 s |     646.4 M moves | made  21228 died  49726 | rate  29.92% +- 0.17 | corrections 0
+    120-    180 s |      72.3 M moves | made   1959 died  10065 | rate  16.29% +- 0.34 | corrections 7028211
+    180-    240 s |      22.8 M moves | made      7 died   9723 | rate   0.07% +- 0.03 | corrections 8127354
+    240-    300 s |      22.5 M moves | made      5 died  10532 | rate   0.05% +- 0.02 | corrections 8094885
+    300-    360 s |      20.4 M moves | made      5 died   9512 | rate   0.05% +- 0.02 | corrections 7356852
+    360-    420 s |      22.3 M moves | made      1 died  10020 | rate   0.01% +- 0.01 | corrections 8023216
+    420-    480 s |       6.6 M moves | made      0 died   2933 | rate   0.00% +- 0.00 | corrections 2355431

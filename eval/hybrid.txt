@@ -1,0 +1,5 @@
+plys 1 | 1000 games | score 382189 | 16384 88.10% | 32768 28.30% | 65536 0.00% | 0.0% of moves at another depth than the last | 0.16 s per game per core
+plys 3,1 | 1000 games | score 390791 | 16384 88.20% | 32768 30.60% | 65536 0.00% | 3.0% of moves at another depth than the last | 0.39 s per game per core
+plys 3,3,1 | 1000 games | score 411672 | 16384 91.10% | 32768 37.10% | 65536 0.00% | 16.0% of moves at another depth than the last | 2.05 s per game per core
+plys 3,3,3,1 | 1000 games | score 435698 | 16384 93.90% | 32768 48.90% | 65536 0.00% | 39.3% of moves at another depth than the last | 6.66 s per game per core
+plys 3 | 1000 games | score 437775 | 16384 96.50% | 32768 55.30% | 65536 0.00% | 0.0% of moves at another depth than the last | 29.91 s per game per core

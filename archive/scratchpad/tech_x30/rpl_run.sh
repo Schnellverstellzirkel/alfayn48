@@ -1,0 +1,4 @@
+#!/bin/bash
+# 4 single-thread record games side by side over the 240-board 30720 pool (60 each), time ratio 1.0, with traces
+cd /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/tech_x30/recapp; export PYTHONPATH=/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/tech_x30/recstub OMP_NUM_THREADS=1
+for w in 0 1 2 3; do python3 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/tech_x30/rec_play.py /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/tech_x30/rpl30.bin $((w*60)) $((w*60+60)) /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/tech_x30/rpl30t_$w.out 1.0 1 5101 > /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/tech_x30/rpl30t_$w.log 2>&1 & done; wait

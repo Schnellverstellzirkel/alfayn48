@@ -1,0 +1,2 @@
+luck | frame tables: 99.7% of the games use one, 1589.9 table moves per such game
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/combo_w64b_16384.bin | 4096 games | seed 7 | 16384 100.00% | 32768 71.90% +- 0.70 (plain count) | 1.67 s per game per core

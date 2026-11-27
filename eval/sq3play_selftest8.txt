@@ -1,0 +1,2 @@
+values file: mean value of the first state 0.95805, largest gap between a state and the afterstate of its stored move 0.00379 over 2539725 moves
+G = 8: policy played 200000 times from an empty region, win rate 0.95857 (se 0.00045)

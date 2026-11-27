@@ -1,0 +1,5 @@
+#!/bin/bash
+# gfplay2.sh "K frac wait_us" ...: the full player with games in flight, one run per setting, play time and GPU share
+cd /home/amipo/workspace/Glass-of-water/g2048; M=/mnt/steamlibrary/g2048math
+for c in "$@"; do set -- $c; K=$1; export G2048_FLIGHT_FRAC=$2 G2048_FLIGHT_WAIT_US=$3
+PLAYER_BIN=/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/${BIN:-luck_t3} /usr/bin/time -f "   K $K frac $2 wait $3: %e s wall, %U s user, %S s sys" bash runs/player.sh 256 31 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/gfplay_$K_$2.out $M/pools/leaf_f94_16384.bin --luck2 weights/x19x.bin --plyempty 0:4,1:4 --gpuflight $K 2>&1 | grep -E "^luck \| /|wall" | sed 's/^luck | \/[^|]*| ply.*(plain count) |/   play:/' | cut -c1-200; grep "gpuflight:" /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/gfplay_$K_$2.log | cut -c1-200; md5sum /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/gfplay_$K_$2.out | cut -c1-8; done

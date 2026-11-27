@@ -1,0 +1,909 @@
+eval/luck_f94r31744_p3.txt: 3686 games, 75.39% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.45% +- 0.30 go on to 32256
+  from 32256: reached by  96.45% |  96.48% +- 0.31 go on to 32512
+  from 32512: reached by  93.05% |  96.12% +- 0.33 go on to 32640
+  from 32640: reached by  89.45% |  97.00% +- 0.30 go on to 32704
+  from 32704: reached by  86.76% |  98.69% +- 0.20 go on to 32736
+  from 32736: reached by  85.62% |  98.23% +- 0.24 go on to 32766
+  from 32766: reached by  84.10% |  89.65% +- 0.55 go on to the 32768 tile
+eval/luck_f94r31744_p1.txt: 3686 games, 68.80% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  93.98% +- 0.39 go on to 32256
+  from 32256: reached by  93.98% |  94.72% +- 0.38 go on to 32512
+  from 32512: reached by  89.01% |  94.64% +- 0.39 go on to 32640
+  from 32640: reached by  84.24% |  96.49% +- 0.33 go on to 32704
+  from 32704: reached by  81.28% |  98.06% +- 0.25 go on to 32736
+  from 32736: reached by  79.71% |  97.96% +- 0.26 go on to 32766
+  from 32766: reached by  78.08% |  88.12% +- 0.60 go on to the 32768 tile
+eval/luck_f94r31744_p2.txt: 3686 games, 73.52% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.23% +- 0.31 go on to 32256
+  from 32256: reached by  96.23% |  96.28% +- 0.32 go on to 32512
+  from 32512: reached by  92.65% |  95.72% +- 0.35 go on to 32640
+  from 32640: reached by  88.69% |  96.85% +- 0.31 go on to 32704
+  from 32704: reached by  85.89% |  98.39% +- 0.22 go on to 32736
+  from 32736: reached by  84.51% |  97.75% +- 0.27 go on to 32766
+  from 32766: reached by  82.61% |  89.00% +- 0.57 go on to the 32768 tile
+eval/luck_f94r31744_p4.txt: 3686 games, 75.96% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.58% +- 0.30 go on to 32256
+  from 32256: reached by  96.58% |  97.19% +- 0.28 go on to 32512
+  from 32512: reached by  93.87% |  96.53% +- 0.31 go on to 32640
+  from 32640: reached by  90.61% |  97.22% +- 0.28 go on to 32704
+  from 32704: reached by  88.09% |  98.46% +- 0.22 go on to 32736
+  from 32736: reached by  86.73% |  98.40% +- 0.22 go on to 32766
+  from 32766: reached by  85.35% |  89.00% +- 0.56 go on to the 32768 tile
+eval/luck_f94r31744_p5c01.txt: 1024 games, 73.93% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.19% +- 0.60 go on to 32256
+  from 32256: reached by  96.19% |  95.84% +- 0.64 go on to 32512
+  from 32512: reached by  92.19% |  95.66% +- 0.66 go on to 32640
+  from 32640: reached by  88.18% |  96.57% +- 0.61 go on to 32704
+  from 32704: reached by  85.16% |  98.74% +- 0.38 go on to 32736
+  from 32736: reached by  84.08% |  97.91% +- 0.49 go on to 32766
+  from 32766: reached by  82.32% |  89.80% +- 1.04 go on to the 32768 tile
+eval/luck_f154r31744_p1.txt: 3686 games, 68.29% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  94.79% +- 0.37 go on to 32256
+  from 32256: reached by  94.79% |  94.53% +- 0.38 go on to 32512
+  from 32512: reached by  89.61% |  94.79% +- 0.39 go on to 32640
+  from 32640: reached by  84.94% |  95.78% +- 0.36 go on to 32704
+  from 32704: reached by  81.36% |  97.50% +- 0.29 go on to 32736
+  from 32736: reached by  79.33% |  97.64% +- 0.28 go on to 32766
+  from 32766: reached by  77.46% |  88.16% +- 0.60 go on to the 32768 tile
+eval/luck_f154r31744_p3.txt: 3686 games, 75.15% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.96% +- 0.32 go on to 32256
+  from 32256: reached by  95.96% |  96.55% +- 0.31 go on to 32512
+  from 32512: reached by  92.65% |  95.93% +- 0.34 go on to 32640
+  from 32640: reached by  88.88% |  96.83% +- 0.31 go on to 32704
+  from 32704: reached by  86.06% |  98.68% +- 0.20 go on to 32736
+  from 32736: reached by  84.92% |  98.75% +- 0.20 go on to 32766
+  from 32766: reached by  83.86% |  89.62% +- 0.55 go on to the 32768 tile
+eval/luck_f94r31744_p6c01.txt: 1024 games, 75.68% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.19% +- 0.60 go on to 32256
+  from 32256: reached by  96.19% |  97.36% +- 0.51 go on to 32512
+  from 32512: reached by  93.65% |  95.83% +- 0.65 go on to 32640
+  from 32640: reached by  89.75% |  96.95% +- 0.57 go on to 32704
+  from 32704: reached by  87.01% |  98.65% +- 0.39 go on to 32736
+  from 32736: reached by  85.84% |  97.95% +- 0.48 go on to 32766
+  from 32766: reached by  84.08% |  90.01% +- 1.02 go on to the 32768 tile
+eval/luck_f94r31744_p5.txt: 1024 games, 73.34% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.09% +- 0.61 go on to 32256
+  from 32256: reached by  96.09% |  96.54% +- 0.58 go on to 32512
+  from 32512: reached by  92.77% |  95.37% +- 0.68 go on to 32640
+  from 32640: reached by  88.48% |  97.13% +- 0.55 go on to 32704
+  from 32704: reached by  85.94% |  98.52% +- 0.41 go on to 32736
+  from 32736: reached by  84.67% |  97.35% +- 0.55 go on to 32766
+  from 32766: reached by  82.42% |  88.98% +- 1.08 go on to the 32768 tile
+eval/luck_f94r31744_spol3.txt: 3686 games, 77.46% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.45% +- 0.30 go on to 32256
+  from 32256: reached by  96.45% |  96.79% +- 0.30 go on to 32512
+  from 32512: reached by  93.35% |  97.36% +- 0.27 go on to 32640
+  from 32640: reached by  90.88% |  97.91% +- 0.25 go on to 32704
+  from 32704: reached by  88.99% |  98.93% +- 0.18 go on to 32736
+  from 32736: reached by  88.04% |  98.77% +- 0.19 go on to 32766
+  from 32766: reached by  86.95% |  89.08% +- 0.55 go on to the 32768 tile
+eval/luck_f94r31744_spol1.txt: 3686 games, 74.74% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  93.98% +- 0.39 go on to 32256
+  from 32256: reached by  93.98% |  95.67% +- 0.35 go on to 32512
+  from 32512: reached by  89.91% |  97.62% +- 0.26 go on to 32640
+  from 32640: reached by  87.76% |  97.77% +- 0.26 go on to 32704
+  from 32704: reached by  85.81% |  98.99% +- 0.18 go on to 32736
+  from 32736: reached by  84.94% |  98.63% +- 0.21 go on to 32766
+  from 32766: reached by  83.78% |  89.22% +- 0.56 go on to the 32768 tile
+eval/luck_f94r31744_spol4.txt: 3686 games, 77.73% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.58% +- 0.30 go on to 32256
+  from 32256: reached by  96.58% |  97.58% +- 0.26 go on to 32512
+  from 32512: reached by  94.25% |  97.50% +- 0.27 go on to 32640
+  from 32640: reached by  91.89% |  97.82% +- 0.25 go on to 32704
+  from 32704: reached by  89.88% |  98.82% +- 0.19 go on to 32736
+  from 32736: reached by  88.82% |  98.47% +- 0.21 go on to 32766
+  from 32766: reached by  87.47% |  88.86% +- 0.55 go on to the 32768 tile
+eval/luck_j14f120_spol3.txt: 3686 games, 77.67% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.55% +- 0.30 go on to 32256
+  from 32256: reached by  96.55% |  97.08% +- 0.28 go on to 32512
+  from 32512: reached by  93.73% |  97.45% +- 0.27 go on to 32640
+  from 32640: reached by  91.35% |  97.89% +- 0.25 go on to 32704
+  from 32704: reached by  89.42% |  98.79% +- 0.19 go on to 32736
+  from 32736: reached by  88.33% |  98.65% +- 0.20 go on to 32766
+  from 32766: reached by  87.14% |  89.13% +- 0.55 go on to the 32768 tile
+eval/luck_j14f120_p4.txt: 3686 games, 77.02% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.80% +- 0.29 go on to 32256
+  from 32256: reached by  96.80% |  97.09% +- 0.28 go on to 32512
+  from 32512: reached by  93.98% |  96.19% +- 0.33 go on to 32640
+  from 32640: reached by  90.40% |  97.21% +- 0.29 go on to 32704
+  from 32704: reached by  87.87% |  98.77% +- 0.19 go on to 32736
+  from 32736: reached by  86.79% |  98.22% +- 0.23 go on to 32766
+  from 32766: reached by  85.24% |  90.36% +- 0.53 go on to the 32768 tile
+eval/luck_j14f120_spol4.txt: 3686 games, 78.40% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.80% +- 0.29 go on to 32256
+  from 32256: reached by  96.80% |  97.28% +- 0.27 go on to 32512
+  from 32512: reached by  94.17% |  97.67% +- 0.26 go on to 32640
+  from 32640: reached by  91.97% |  97.64% +- 0.26 go on to 32704
+  from 32704: reached by  89.80% |  98.85% +- 0.19 go on to 32736
+  from 32736: reached by  88.77% |  98.69% +- 0.20 go on to 32766
+  from 32766: reached by  87.60% |  89.50% +- 0.54 go on to the 32768 tile
+eval/luck_f94r31744_rx6_0.002.txt: 3686 games, 75.12% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.45% +- 0.30 go on to 32256
+  from 32256: reached by  96.45% |  96.48% +- 0.31 go on to 32512
+  from 32512: reached by  93.05% |  96.12% +- 0.33 go on to 32640
+  from 32640: reached by  89.45% |  97.00% +- 0.30 go on to 32704
+  from 32704: reached by  86.76% |  98.72% +- 0.20 go on to 32736
+  from 32736: reached by  85.65% |  98.16% +- 0.24 go on to 32766
+  from 32766: reached by  84.07% |  89.35% +- 0.55 go on to the 32768 tile
+eval/luck_f94r31744_rx6_0.02.txt: 3686 games, 75.47% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.45% +- 0.30 go on to 32256
+  from 32256: reached by  96.45% |  96.48% +- 0.31 go on to 32512
+  from 32512: reached by  93.05% |  96.12% +- 0.33 go on to 32640
+  from 32640: reached by  89.45% |  97.00% +- 0.30 go on to 32704
+  from 32704: reached by  86.76% |  98.69% +- 0.20 go on to 32736
+  from 32736: reached by  85.62% |  98.45% +- 0.22 go on to 32766
+  from 32766: reached by  84.29% |  89.54% +- 0.55 go on to the 32768 tile
+eval/luck_f94r31744_rx6_0.0002.txt: 3686 games, 75.09% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.45% +- 0.30 go on to 32256
+  from 32256: reached by  96.45% |  96.48% +- 0.31 go on to 32512
+  from 32512: reached by  93.05% |  96.12% +- 0.33 go on to 32640
+  from 32640: reached by  89.45% |  97.00% +- 0.30 go on to 32704
+  from 32704: reached by  86.76% |  98.72% +- 0.20 go on to 32736
+  from 32736: reached by  85.65% |  98.19% +- 0.24 go on to 32766
+  from 32766: reached by  84.10% |  89.29% +- 0.56 go on to the 32768 tile
+eval/luck_f94r31744_rx7_0.002.txt: 3686 games, 74.25% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.45% +- 0.30 go on to 32256
+  from 32256: reached by  96.45% |  96.48% +- 0.31 go on to 32512
+  from 32512: reached by  93.05% |  96.12% +- 0.33 go on to 32640
+  from 32640: reached by  89.45% |  97.12% +- 0.29 go on to 32704
+  from 32704: reached by  86.87% |  98.78% +- 0.19 go on to 32736
+  from 32736: reached by  85.81% |  98.32% +- 0.23 go on to 32766
+  from 32766: reached by  84.37% |  88.01% +- 0.58 go on to the 32768 tile
+eval/luck_f94r31744_rx7_0.02.txt: 3686 games, 75.56% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.45% +- 0.30 go on to 32256
+  from 32256: reached by  96.45% |  96.48% +- 0.31 go on to 32512
+  from 32512: reached by  93.05% |  96.12% +- 0.33 go on to 32640
+  from 32640: reached by  89.45% |  97.06% +- 0.29 go on to 32704
+  from 32704: reached by  86.81% |  98.62% +- 0.21 go on to 32736
+  from 32736: reached by  85.62% |  98.57% +- 0.21 go on to 32766
+  from 32766: reached by  84.40% |  89.52% +- 0.55 go on to the 32768 tile
+eval/luck_f94r31744_rx7_l20000.txt: 3686 games, 75.23% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.45% +- 0.30 go on to 32256
+  from 32256: reached by  96.45% |  96.48% +- 0.31 go on to 32512
+  from 32512: reached by  93.05% |  96.12% +- 0.33 go on to 32640
+  from 32640: reached by  89.45% |  97.00% +- 0.30 go on to 32704
+  from 32704: reached by  86.76% |  98.59% +- 0.21 go on to 32736
+  from 32736: reached by  85.54% |  98.19% +- 0.24 go on to 32766
+  from 32766: reached by  83.99% |  89.57% +- 0.55 go on to the 32768 tile
+eval/luck_f94r31744_rx7_l60000.txt: 3686 games, 75.39% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.45% +- 0.30 go on to 32256
+  from 32256: reached by  96.45% |  96.48% +- 0.31 go on to 32512
+  from 32512: reached by  93.05% |  96.12% +- 0.33 go on to 32640
+  from 32640: reached by  89.45% |  97.03% +- 0.30 go on to 32704
+  from 32704: reached by  86.79% |  98.44% +- 0.22 go on to 32736
+  from 32736: reached by  85.43% |  98.41% +- 0.22 go on to 32766
+  from 32766: reached by  84.07% |  89.67% +- 0.55 go on to the 32768 tile
+eval/luck_f94r31744_rx7_l200000.txt: 3686 games, 75.66% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.45% +- 0.30 go on to 32256
+  from 32256: reached by  96.45% |  96.48% +- 0.31 go on to 32512
+  from 32512: reached by  93.05% |  96.12% +- 0.33 go on to 32640
+  from 32640: reached by  89.45% |  97.06% +- 0.29 go on to 32704
+  from 32704: reached by  86.81% |  98.47% +- 0.22 go on to 32736
+  from 32736: reached by  85.49% |  98.41% +- 0.22 go on to 32766
+  from 32766: reached by  84.13% |  89.94% +- 0.54 go on to the 32768 tile
+eval/luck_f94r31744_rx7_l600000.txt: 3686 games, 75.83% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.45% +- 0.30 go on to 32256
+  from 32256: reached by  96.45% |  96.48% +- 0.31 go on to 32512
+  from 32512: reached by  93.05% |  96.12% +- 0.33 go on to 32640
+  from 32640: reached by  89.45% |  97.06% +- 0.29 go on to 32704
+  from 32704: reached by  86.81% |  98.56% +- 0.21 go on to 32736
+  from 32736: reached by  85.57% |  98.19% +- 0.24 go on to 32766
+  from 32766: reached by  84.02% |  90.25% +- 0.53 go on to the 32768 tile
+eval/luck_f94r31744_rx7_l2000000.txt: 3686 games, 76.04% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.45% +- 0.30 go on to 32256
+  from 32256: reached by  96.45% |  96.48% +- 0.31 go on to 32512
+  from 32512: reached by  93.05% |  96.12% +- 0.33 go on to 32640
+  from 32640: reached by  89.45% |  97.15% +- 0.29 go on to 32704
+  from 32704: reached by  86.90% |  98.75% +- 0.20 go on to 32736
+  from 32736: reached by  85.81% |  98.07% +- 0.24 go on to 32766
+  from 32766: reached by  84.16% |  90.36% +- 0.53 go on to the 32768 tile
+eval/luck_f94r31744_rx78_68_l200000.txt: 3686 games, 75.99% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.61% +- 0.30 go on to 32256
+  from 32256: reached by  96.61% |  96.24% +- 0.32 go on to 32512
+  from 32512: reached by  92.97% |  96.38% +- 0.32 go on to 32640
+  from 32640: reached by  89.61% |  97.37% +- 0.28 go on to 32704
+  from 32704: reached by  87.25% |  98.35% +- 0.22 go on to 32736
+  from 32736: reached by  85.81% |  98.13% +- 0.24 go on to 32766
+  from 32766: reached by  84.21% |  90.24% +- 0.53 go on to the 32768 tile
+eval/luck_f94r31744_rx78_68_l600000.txt: 3686 games, 73.87% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.07% +- 0.32 go on to 32256
+  from 32256: reached by  96.07% |  95.65% +- 0.34 go on to 32512
+  from 32512: reached by  91.89% |  95.96% +- 0.34 go on to 32640
+  from 32640: reached by  88.17% |  97.05% +- 0.30 go on to 32704
+  from 32704: reached by  85.57% |  97.88% +- 0.26 go on to 32736
+  from 32736: reached by  83.75% |  97.80% +- 0.26 go on to 32766
+  from 32766: reached by  81.90% |  90.20% +- 0.54 go on to the 32768 tile
+eval/luck_f94r31744_rx78_68_l2000000.txt: 3686 games, 64.51% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  94.41% +- 0.38 go on to 32256
+  from 32256: reached by  94.41% |  91.58% +- 0.47 go on to 32512
+  from 32512: reached by  86.46% |  93.88% +- 0.42 go on to 32640
+  from 32640: reached by  81.17% |  95.02% +- 0.40 go on to 32704
+  from 32704: reached by  77.13% |  97.26% +- 0.31 go on to 32736
+  from 32736: reached by  75.01% |  96.82% +- 0.33 go on to 32766
+  from 32766: reached by  72.63% |  88.83% +- 0.61 go on to the 32768 tile
+eval/luck_f94r31744_rx68c0_0.002_0.txt: 3686 games, 72.41% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.69% +- 0.33 go on to 32256
+  from 32256: reached by  95.69% |  95.24% +- 0.36 go on to 32512
+  from 32512: reached by  91.13% |  95.47% +- 0.36 go on to 32640
+  from 32640: reached by  87.00% |  97.38% +- 0.28 go on to 32704
+  from 32704: reached by  84.73% |  97.21% +- 0.29 go on to 32736
+  from 32736: reached by  82.37% |  98.22% +- 0.24 go on to 32766
+  from 32766: reached by  80.90% |  89.50% +- 0.56 go on to the 32768 tile
+eval/luck_f94r31744_rx68c0_0.02_0.txt: 3686 games, 73.96% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.79% +- 0.33 go on to 32256
+  from 32256: reached by  95.79% |  96.12% +- 0.32 go on to 32512
+  from 32512: reached by  92.08% |  95.82% +- 0.34 go on to 32640
+  from 32640: reached by  88.23% |  97.60% +- 0.27 go on to 32704
+  from 32704: reached by  86.11% |  97.73% +- 0.26 go on to 32736
+  from 32736: reached by  84.16% |  98.19% +- 0.24 go on to 32766
+  from 32766: reached by  82.64% |  89.49% +- 0.56 go on to the 32768 tile
+eval/luck_f94r31744_rx68c0_1_200000.txt: 3686 games, 75.18% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.20% +- 0.31 go on to 32256
+  from 32256: reached by  96.20% |  96.02% +- 0.33 go on to 32512
+  from 32512: reached by  92.38% |  96.12% +- 0.33 go on to 32640
+  from 32640: reached by  88.80% |  97.65% +- 0.26 go on to 32704
+  from 32704: reached by  86.71% |  98.31% +- 0.23 go on to 32736
+  from 32736: reached by  85.24% |  98.09% +- 0.24 go on to 32766
+  from 32766: reached by  83.61% |  89.91% +- 0.54 go on to the 32768 tile
+eval/luck_f94r31744_rx68c0_1_2000000.txt: 3686 games, 72.82% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.74% +- 0.33 go on to 32256
+  from 32256: reached by  95.74% |  95.44% +- 0.35 go on to 32512
+  from 32512: reached by  91.37% |  95.04% +- 0.37 go on to 32640
+  from 32640: reached by  86.84% |  97.63% +- 0.27 go on to 32704
+  from 32704: reached by  84.78% |  97.28% +- 0.29 go on to 32736
+  from 32736: reached by  82.47% |  98.39% +- 0.23 go on to 32766
+  from 32766: reached by  81.14% |  89.74% +- 0.55 go on to the 32768 tile
+eval/luck_f94r31744_rx68bad_0.002_0.txt: 3686 games, 72.60% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.52% +- 0.34 go on to 32256
+  from 32256: reached by  95.52% |  95.14% +- 0.36 go on to 32512
+  from 32512: reached by  90.88% |  95.85% +- 0.34 go on to 32640
+  from 32640: reached by  87.11% |  96.54% +- 0.32 go on to 32704
+  from 32704: reached by  84.10% |  98.03% +- 0.25 go on to 32736
+  from 32736: reached by  82.45% |  97.99% +- 0.25 go on to 32766
+  from 32766: reached by  80.79% |  89.86% +- 0.55 go on to the 32768 tile
+eval/luck_f94r31744_rx68bad_0.02_0.txt: 3686 games, 72.71% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.47% +- 0.34 go on to 32256
+  from 32256: reached by  95.47% |  95.28% +- 0.36 go on to 32512
+  from 32512: reached by  90.97% |  95.82% +- 0.35 go on to 32640
+  from 32640: reached by  87.17% |  96.76% +- 0.31 go on to 32704
+  from 32704: reached by  84.35% |  98.20% +- 0.24 go on to 32736
+  from 32736: reached by  82.83% |  97.74% +- 0.27 go on to 32766
+  from 32766: reached by  80.95% |  89.81% +- 0.55 go on to the 32768 tile
+eval/luck_f94r31744_rx68bad_1_600000.txt: 3686 games, 74.63% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.31% +- 0.31 go on to 32256
+  from 32256: reached by  96.31% |  96.28% +- 0.32 go on to 32512
+  from 32512: reached by  92.73% |  96.23% +- 0.33 go on to 32640
+  from 32640: reached by  89.23% |  96.84% +- 0.31 go on to 32704
+  from 32704: reached by  86.41% |  98.27% +- 0.23 go on to 32736
+  from 32736: reached by  84.92% |  98.02% +- 0.25 go on to 32766
+  from 32766: reached by  83.23% |  89.67% +- 0.55 go on to the 32768 tile
+eval/luck_f94r31744_rx68bad_1_6000000.txt: 3686 games, 72.57% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.58% +- 0.34 go on to 32256
+  from 32256: reached by  95.58% |  95.15% +- 0.36 go on to 32512
+  from 32512: reached by  90.94% |  95.88% +- 0.34 go on to 32640
+  from 32640: reached by  87.19% |  96.67% +- 0.32 go on to 32704
+  from 32704: reached by  84.29% |  97.97% +- 0.25 go on to 32736
+  from 32736: reached by  82.58% |  97.83% +- 0.26 go on to 32766
+  from 32766: reached by  80.79% |  89.83% +- 0.55 go on to the 32768 tile
+eval/luck_f94r31744_rx68h0.5_0.002_0.txt: 3686 games, 69.02% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.36% +- 0.35 go on to 32256
+  from 32256: reached by  95.36% |  93.49% +- 0.42 go on to 32512
+  from 32512: reached by  89.15% |  94.83% +- 0.39 go on to 32640
+  from 32640: reached by  84.54% |  97.40% +- 0.29 go on to 32704
+  from 32704: reached by  82.34% |  96.21% +- 0.35 go on to 32736
+  from 32736: reached by  79.22% |  97.36% +- 0.30 go on to 32766
+  from 32766: reached by  77.13% |  89.48% +- 0.58 go on to the 32768 tile
+eval/luck_f94r31744_rx68h0.5_0.02_0.txt: 3686 games, 70.78% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.44% +- 0.34 go on to 32256
+  from 32256: reached by  95.44% |  94.29% +- 0.39 go on to 32512
+  from 32512: reached by  89.99% |  95.57% +- 0.36 go on to 32640
+  from 32640: reached by  86.00% |  97.38% +- 0.28 go on to 32704
+  from 32704: reached by  83.75% |  96.99% +- 0.31 go on to 32736
+  from 32736: reached by  81.23% |  97.26% +- 0.30 go on to 32766
+  from 32766: reached by  79.00% |  89.59% +- 0.57 go on to the 32768 tile
+eval/luck_f94r31744_rx68h0.5_1_600000.txt: 3686 games, 73.93% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.28% +- 0.31 go on to 32256
+  from 32256: reached by  96.28% |  95.52% +- 0.35 go on to 32512
+  from 32512: reached by  91.97% |  96.02% +- 0.34 go on to 32640
+  from 32640: reached by  88.31% |  97.73% +- 0.26 go on to 32704
+  from 32704: reached by  86.30% |  97.74% +- 0.26 go on to 32736
+  from 32736: reached by  84.35% |  97.97% +- 0.25 go on to 32766
+  from 32766: reached by  82.64% |  89.46% +- 0.56 go on to the 32768 tile
+eval/luck_f94r31744_rx68h0.2_0.002_0.txt: 3686 games, 69.32% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.33% +- 0.35 go on to 32256
+  from 32256: reached by  95.33% |  93.68% +- 0.41 go on to 32512
+  from 32512: reached by  89.31% |  94.78% +- 0.39 go on to 32640
+  from 32640: reached by  84.64% |  97.44% +- 0.28 go on to 32704
+  from 32704: reached by  82.47% |  96.25% +- 0.34 go on to 32736
+  from 32736: reached by  79.38% |  97.51% +- 0.29 go on to 32766
+  from 32766: reached by  77.40% |  89.55% +- 0.57 go on to the 32768 tile
+eval/luck_f94r31744_rx68h0.2_0.02_0.txt: 3686 games, 72.90% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.09% +- 0.32 go on to 32256
+  from 32256: reached by  96.09% |  95.17% +- 0.36 go on to 32512
+  from 32512: reached by  91.45% |  95.73% +- 0.35 go on to 32640
+  from 32640: reached by  87.55% |  97.61% +- 0.27 go on to 32704
+  from 32704: reached by  85.46% |  97.56% +- 0.28 go on to 32736
+  from 32736: reached by  83.37% |  97.75% +- 0.27 go on to 32766
+  from 32766: reached by  81.50% |  89.45% +- 0.56 go on to the 32768 tile
+eval/luck_f94r31744_rx68h0.2_1_600000.txt: 3686 games, 74.04% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.26% +- 0.31 go on to 32256
+  from 32256: reached by  96.26% |  95.72% +- 0.34 go on to 32512
+  from 32512: reached by  92.13% |  95.91% +- 0.34 go on to 32640
+  from 32640: reached by  88.36% |  97.94% +- 0.25 go on to 32704
+  from 32704: reached by  86.54% |  97.71% +- 0.26 go on to 32736
+  from 32736: reached by  84.56% |  97.95% +- 0.25 go on to 32766
+  from 32766: reached by  82.83% |  89.39% +- 0.56 go on to the 32768 tile
+eval/luck_f94r31744_tb7a.txt: 3686 games, 77.35% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.50% +- 0.30 go on to 32256
+  from 32256: reached by  96.50% |  97.39% +- 0.27 go on to 32512
+  from 32512: reached by  93.98% |  96.16% +- 0.33 go on to 32640
+  from 32640: reached by  90.37% |  97.93% +- 0.25 go on to 32704
+  from 32704: reached by  88.50% |  99.05% +- 0.17 go on to 32736
+  from 32736: reached by  87.66% |  98.95% +- 0.18 go on to 32766
+  from 32766: reached by  86.73% |  89.18% +- 0.55 go on to the 32768 tile
+eval/luck_f94r31744_tb7b.txt: 3686 games, 78.16% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.91% +- 0.29 go on to 32256
+  from 32256: reached by  96.91% |  97.76% +- 0.25 go on to 32512
+  from 32512: reached by  94.74% |  96.28% +- 0.32 go on to 32640
+  from 32640: reached by  91.21% |  98.10% +- 0.24 go on to 32704
+  from 32704: reached by  89.47% |  99.12% +- 0.16 go on to 32736
+  from 32736: reached by  88.69% |  98.72% +- 0.20 go on to 32766
+  from 32766: reached by  87.55% |  89.28% +- 0.54 go on to the 32768 tile
+eval/luck_f94r31744_tb7aL.txt: 3686 games, 76.78% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.36% +- 0.31 go on to 32256
+  from 32256: reached by  96.36% |  97.41% +- 0.27 go on to 32512
+  from 32512: reached by  93.87% |  96.24% +- 0.32 go on to 32640
+  from 32640: reached by  90.34% |  97.78% +- 0.26 go on to 32704
+  from 32704: reached by  88.33% |  98.83% +- 0.19 go on to 32736
+  from 32736: reached by  87.30% |  98.94% +- 0.18 go on to 32766
+  from 32766: reached by  86.38% |  88.88% +- 0.56 go on to the 32768 tile
+eval/luck_f94r31744_tb8x.txt: 3686 games, 78.84% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.91% +- 0.29 go on to 32256
+  from 32256: reached by  96.91% |  97.76% +- 0.25 go on to 32512
+  from 32512: reached by  94.74% |  96.39% +- 0.32 go on to 32640
+  from 32640: reached by  91.32% |  98.40% +- 0.22 go on to 32704
+  from 32704: reached by  89.85% |  98.76% +- 0.19 go on to 32736
+  from 32736: reached by  88.74% |  98.38% +- 0.22 go on to 32766
+  from 32766: reached by  87.30% |  90.30% +- 0.52 go on to the 32768 tile
+eval/luck_f94r31744_tb8x_x.txt: 3686 games, 78.97% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  97.02% +- 0.28 go on to 32256
+  from 32256: reached by  97.02% |  97.71% +- 0.25 go on to 32512
+  from 32512: reached by  94.79% |  96.31% +- 0.32 go on to 32640
+  from 32640: reached by  91.29% |  98.42% +- 0.21 go on to 32704
+  from 32704: reached by  89.85% |  98.85% +- 0.19 go on to 32736
+  from 32736: reached by  88.82% |  98.41% +- 0.22 go on to 32766
+  from 32766: reached by  87.41% |  90.35% +- 0.52 go on to the 32768 tile
+eval/luck_f94r31744_tb8x_p4.txt: 3686 games, 78.62% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.85% +- 0.29 go on to 32256
+  from 32256: reached by  96.85% |  97.84% +- 0.24 go on to 32512
+  from 32512: reached by  94.76% |  96.25% +- 0.32 go on to 32640
+  from 32640: reached by  91.21% |  98.39% +- 0.22 go on to 32704
+  from 32704: reached by  89.74% |  98.76% +- 0.19 go on to 32736
+  from 32736: reached by  88.63% |  98.29% +- 0.23 go on to 32766
+  from 32766: reached by  87.11% |  90.25% +- 0.52 go on to the 32768 tile
+eval/luck_a14r31744_p3.txt: 3686 games, 77.27% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.39% +- 0.31 go on to 32256
+  from 32256: reached by  96.39% |  96.90% +- 0.29 go on to 32512
+  from 32512: reached by  93.41% |  96.75% +- 0.30 go on to 32640
+  from 32640: reached by  90.37% |  97.21% +- 0.29 go on to 32704
+  from 32704: reached by  87.85% |  99.10% +- 0.17 go on to 32736
+  from 32736: reached by  87.06% |  98.38% +- 0.22 go on to 32766
+  from 32766: reached by  85.65% |  90.21% +- 0.53 go on to the 32768 tile
+eval/luck_a14r31744_tb8x.txt: 3686 games, 79.19% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.96% +- 0.28 go on to 32256
+  from 32256: reached by  96.96% |  97.62% +- 0.25 go on to 32512
+  from 32512: reached by  94.66% |  96.45% +- 0.31 go on to 32640
+  from 32640: reached by  91.29% |  98.16% +- 0.23 go on to 32704
+  from 32704: reached by  89.61% |  98.94% +- 0.18 go on to 32736
+  from 32736: reached by  88.66% |  98.50% +- 0.21 go on to 32766
+  from 32766: reached by  87.33% |  90.68% +- 0.51 go on to the 32768 tile
+eval/luck_f94r31744_tb7m2.txt: 3686 games, 78.16% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.91% +- 0.29 go on to 32256
+  from 32256: reached by  96.91% |  97.73% +- 0.25 go on to 32512
+  from 32512: reached by  94.71% |  96.48% +- 0.31 go on to 32640
+  from 32640: reached by  91.37% |  98.10% +- 0.24 go on to 32704
+  from 32704: reached by  89.64% |  99.18% +- 0.16 go on to 32736
+  from 32736: reached by  88.90% |  98.66% +- 0.20 go on to 32766
+  from 32766: reached by  87.71% |  89.11% +- 0.55 go on to the 32768 tile
+eval/luck_a14r31744_tba14.txt: 3686 games, 78.95% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  97.12% +- 0.28 go on to 32256
+  from 32256: reached by  97.12% |  97.57% +- 0.26 go on to 32512
+  from 32512: reached by  94.76% |  96.54% +- 0.31 go on to 32640
+  from 32640: reached by  91.48% |  98.16% +- 0.23 go on to 32704
+  from 32704: reached by  89.80% |  98.88% +- 0.18 go on to 32736
+  from 32736: reached by  88.80% |  98.99% +- 0.17 go on to 32766
+  from 32766: reached by  87.90% |  89.81% +- 0.53 go on to the 32768 tile
+eval/luck_f94r31744_tb8x_p1.txt: 3686 games, 77.43% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.55% +- 0.30 go on to 32256
+  from 32256: reached by  96.55% |  97.25% +- 0.27 go on to 32512
+  from 32512: reached by  93.90% |  95.95% +- 0.33 go on to 32640
+  from 32640: reached by  90.10% |  98.10% +- 0.24 go on to 32704
+  from 32704: reached by  88.39% |  98.80% +- 0.19 go on to 32736
+  from 32736: reached by  87.33% |  98.38% +- 0.22 go on to 32766
+  from 32766: reached by  85.92% |  90.12% +- 0.53 go on to the 32768 tile
+eval/luck_f94r31744_tb8x_p2.txt: 3686 games, 78.35% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.58% +- 0.30 go on to 32256
+  from 32256: reached by  96.58% |  97.70% +- 0.25 go on to 32512
+  from 32512: reached by  94.36% |  96.12% +- 0.33 go on to 32640
+  from 32640: reached by  90.69% |  98.24% +- 0.23 go on to 32704
+  from 32704: reached by  89.09% |  98.81% +- 0.19 go on to 32736
+  from 32736: reached by  88.04% |  98.43% +- 0.22 go on to 32766
+  from 32766: reached by  86.65% |  90.42% +- 0.52 go on to the 32768 tile
+eval/luck_f94r31744_resc68_0.002_0_1_0_0.99.txt: 3686 games, 78.84% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.93% +- 0.28 go on to 32256
+  from 32256: reached by  96.93% |  97.73% +- 0.25 go on to 32512
+  from 32512: reached by  94.74% |  96.42% +- 0.31 go on to 32640
+  from 32640: reached by  91.35% |  98.37% +- 0.22 go on to 32704
+  from 32704: reached by  89.85% |  98.73% +- 0.19 go on to 32736
+  from 32736: reached by  88.71% |  98.41% +- 0.22 go on to 32766
+  from 32766: reached by  87.30% |  90.30% +- 0.52 go on to the 32768 tile
+eval/luck_f94r31744_resc68_0.002_0_1_0_0.95.txt: 3686 games, 78.84% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.93% +- 0.28 go on to 32256
+  from 32256: reached by  96.93% |  97.73% +- 0.25 go on to 32512
+  from 32512: reached by  94.74% |  96.42% +- 0.31 go on to 32640
+  from 32640: reached by  91.35% |  98.37% +- 0.22 go on to 32704
+  from 32704: reached by  89.85% |  98.73% +- 0.19 go on to 32736
+  from 32736: reached by  88.71% |  98.41% +- 0.22 go on to 32766
+  from 32766: reached by  87.30% |  90.30% +- 0.52 go on to the 32768 tile
+eval/luck_f94r31744_resc68_1_2000000_1_0_0.99.txt: 3686 games, 78.84% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.93% +- 0.28 go on to 32256
+  from 32256: reached by  96.93% |  97.76% +- 0.25 go on to 32512
+  from 32512: reached by  94.76% |  96.39% +- 0.32 go on to 32640
+  from 32640: reached by  91.35% |  98.37% +- 0.22 go on to 32704
+  from 32704: reached by  89.85% |  98.73% +- 0.19 go on to 32736
+  from 32736: reached by  88.71% |  98.41% +- 0.22 go on to 32766
+  from 32766: reached by  87.30% |  90.30% +- 0.52 go on to the 32768 tile
+eval/luck_x13r31744_p3.txt: 3686 games, 75.12% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.61% +- 0.30 go on to 32256
+  from 32256: reached by  96.61% |  96.35% +- 0.31 go on to 32512
+  from 32512: reached by  93.08% |  96.30% +- 0.32 go on to 32640
+  from 32640: reached by  89.64% |  96.76% +- 0.31 go on to 32704
+  from 32704: reached by  86.73% |  98.78% +- 0.19 go on to 32736
+  from 32736: reached by  85.68% |  98.54% +- 0.21 go on to 32766
+  from 32766: reached by  84.43% |  88.98% +- 0.56 go on to the 32768 tile
+eval/luck_x13r31744_tbf94.txt: 3686 games, 78.97% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.91% +- 0.29 go on to 32256
+  from 32256: reached by  96.91% |  97.82% +- 0.24 go on to 32512
+  from 32512: reached by  94.79% |  96.31% +- 0.32 go on to 32640
+  from 32640: reached by  91.29% |  98.54% +- 0.21 go on to 32704
+  from 32704: reached by  89.96% |  98.76% +- 0.19 go on to 32736
+  from 32736: reached by  88.85% |  98.38% +- 0.22 go on to 32766
+  from 32766: reached by  87.41% |  90.35% +- 0.52 go on to the 32768 tile
+eval/luck_x13r31744_tbx13.txt: 3686 games, 78.54% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.91% +- 0.29 go on to 32256
+  from 32256: reached by  96.91% |  97.84% +- 0.24 go on to 32512
+  from 32512: reached by  94.82% |  96.34% +- 0.32 go on to 32640
+  from 32640: reached by  91.35% |  98.37% +- 0.22 go on to 32704
+  from 32704: reached by  89.85% |  98.73% +- 0.19 go on to 32736
+  from 32736: reached by  88.71% |  98.38% +- 0.22 go on to 32766
+  from 32766: reached by  87.28% |  89.99% +- 0.53 go on to the 32768 tile
+eval/luck_f94r31744_tbx13.txt: 3686 games, 78.65% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.99% +- 0.28 go on to 32256
+  from 32256: reached by  96.99% |  97.73% +- 0.25 go on to 32512
+  from 32512: reached by  94.79% |  96.39% +- 0.32 go on to 32640
+  from 32640: reached by  91.37% |  98.31% +- 0.22 go on to 32704
+  from 32704: reached by  89.83% |  98.76% +- 0.19 go on to 32736
+  from 32736: reached by  88.71% |  98.38% +- 0.22 go on to 32766
+  from 32766: reached by  87.28% |  90.12% +- 0.53 go on to the 32768 tile
+eval/luck_f94r31744_tbv7.txt: 3686 games, 78.30% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.91% +- 0.29 go on to 32256
+  from 32256: reached by  96.91% |  97.76% +- 0.25 go on to 32512
+  from 32512: reached by  94.74% |  96.28% +- 0.32 go on to 32640
+  from 32640: reached by  91.21% |  98.10% +- 0.24 go on to 32704
+  from 32704: reached by  89.47% |  99.12% +- 0.16 go on to 32736
+  from 32736: reached by  88.69% |  98.72% +- 0.20 go on to 32766
+  from 32766: reached by  87.55% |  89.43% +- 0.54 go on to the 32768 tile
+eval/luck_f94r31744_tbv8.txt: 3686 games, 78.02% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.91% +- 0.29 go on to 32256
+  from 32256: reached by  96.91% |  97.76% +- 0.25 go on to 32512
+  from 32512: reached by  94.74% |  96.39% +- 0.32 go on to 32640
+  from 32640: reached by  91.32% |  98.37% +- 0.22 go on to 32704
+  from 32704: reached by  89.83% |  98.70% +- 0.20 go on to 32736
+  from 32736: reached by  88.66% |  98.62% +- 0.20 go on to 32766
+  from 32766: reached by  87.44% |  89.23% +- 0.55 go on to the 32768 tile
+eval/luck_f94r31744_tb8c.txt: 3686 games, 79.11% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  97.04% +- 0.28 go on to 32256
+  from 32256: reached by  97.04% |  97.60% +- 0.26 go on to 32512
+  from 32512: reached by  94.71% |  96.39% +- 0.32 go on to 32640
+  from 32640: reached by  91.29% |  98.45% +- 0.21 go on to 32704
+  from 32704: reached by  89.88% |  98.67% +- 0.20 go on to 32736
+  from 32736: reached by  88.69% |  98.35% +- 0.22 go on to 32766
+  from 32766: reached by  87.22% |  90.70% +- 0.51 go on to the 32768 tile
+eval/luck_f94r31744_tbpr0.3.txt: 3686 games, 19.02% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  94.57% +- 0.37 go on to 32256
+  from 32256: reached by  94.57% |  68.01% +- 0.79 go on to 32512
+  from 32512: reached by  64.32% |  85.20% +- 0.73 go on to 32640
+  from 32640: reached by  54.80% |  79.65% +- 0.90 go on to 32704
+  from 32704: reached by  43.65% |  77.94% +- 1.03 go on to 32736
+  from 32736: reached by  34.02% |  81.10% +- 1.11 go on to 32766
+  from 32766: reached by  27.59% |  68.93% +- 1.45 go on to the 32768 tile
+eval/luck_f94r31744_tbpr0.7.txt: 3686 games, 19.21% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  94.55% +- 0.37 go on to 32256
+  from 32256: reached by  94.55% |  67.46% +- 0.79 go on to 32512
+  from 32512: reached by  63.78% |  85.24% +- 0.73 go on to 32640
+  from 32640: reached by  54.37% |  79.14% +- 0.91 go on to 32704
+  from 32704: reached by  43.03% |  78.69% +- 1.03 go on to 32736
+  from 32736: reached by  33.86% |  81.57% +- 1.10 go on to 32766
+  from 32766: reached by  27.62% |  69.55% +- 1.44 go on to the 32768 tile
+eval/luck_f94r31744_tbpr1.txt: 3686 games, 19.18% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  93.60% +- 0.40 go on to 32256
+  from 32256: reached by  93.60% |  68.12% +- 0.79 go on to 32512
+  from 32512: reached by  63.75% |  88.17% +- 0.67 go on to 32640
+  from 32640: reached by  56.21% |  83.78% +- 0.81 go on to 32704
+  from 32704: reached by  47.10% |  90.21% +- 0.71 go on to 32736
+  from 32736: reached by  42.49% |  84.74% +- 0.91 go on to 32766
+  from 32766: reached by  36.00% |  53.28% +- 1.37 go on to the 32768 tile
+eval/luck_f94r31744_tb9.txt: 3686 games, 79.82% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.91% +- 0.29 go on to 32256
+  from 32256: reached by  96.91% |  97.59% +- 0.26 go on to 32512
+  from 32512: reached by  94.57% |  98.05% +- 0.23 go on to 32640
+  from 32640: reached by  92.73% |  98.54% +- 0.21 go on to 32704
+  from 32704: reached by  91.37% |  98.72% +- 0.19 go on to 32736
+  from 32736: reached by  90.21% |  98.38% +- 0.22 go on to 32766
+  from 32766: reached by  88.74% |  89.94% +- 0.53 go on to the 32768 tile
+eval/luck_f94r31744_ch7.txt: 3686 games, 78.95% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  97.34% +- 0.26 go on to 32256
+  from 32256: reached by  97.34% |  97.88% +- 0.24 go on to 32512
+  from 32512: reached by  95.28% |  96.75% +- 0.30 go on to 32640
+  from 32640: reached by  92.19% |  98.09% +- 0.23 go on to 32704
+  from 32704: reached by  90.42% |  98.86% +- 0.18 go on to 32736
+  from 32736: reached by  89.39% |  98.51% +- 0.21 go on to 32766
+  from 32766: reached by  88.06% |  89.65% +- 0.53 go on to the 32768 tile
+eval/luck_f94r31744_ch7_9.txt: 3686 games, 80.20% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  97.34% +- 0.26 go on to 32256
+  from 32256: reached by  97.34% |  97.85% +- 0.24 go on to 32512
+  from 32512: reached by  95.25% |  98.09% +- 0.23 go on to 32640
+  from 32640: reached by  93.43% |  98.14% +- 0.23 go on to 32704
+  from 32704: reached by  91.70% |  98.67% +- 0.20 go on to 32736
+  from 32736: reached by  90.48% |  98.35% +- 0.22 go on to 32766
+  from 32766: reached by  88.99% |  90.12% +- 0.52 go on to the 32768 tile
+eval/luck_f94r31744_dg.txt: 3686 games, 19.45% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  93.98% +- 0.39 go on to 32256
+  from 32256: reached by  93.98% |  91.05% +- 0.49 go on to 32512
+  from 32512: reached by  85.57% |  86.11% +- 0.62 go on to 32640
+  from 32640: reached by  73.68% |  86.23% +- 0.66 go on to 32704
+  from 32704: reached by  63.54% |  89.71% +- 0.63 go on to 32736
+  from 32736: reached by  57.00% |  75.30% +- 0.94 go on to 32766
+  from 32766: reached by  42.92% |  45.32% +- 1.25 go on to the 32768 tile
+eval/luck_f94r31744_dgjam.txt: 3686 games, 25.34% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  90.99% +- 0.47 go on to 32256
+  from 32256: reached by  90.99% |  83.04% +- 0.65 go on to 32512
+  from 32512: reached by  75.56% |  87.32% +- 0.63 go on to 32640
+  from 32640: reached by  65.98% |  83.35% +- 0.76 go on to 32704
+  from 32704: reached by  54.99% |  90.73% +- 0.64 go on to 32736
+  from 32736: reached by  49.89% |  85.97% +- 0.81 go on to 32766
+  from 32766: reached by  42.89% |  59.08% +- 1.24 go on to the 32768 tile
+eval/luck_f94r31744_no9.txt: 3686 games, 79.00% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  97.34% +- 0.26 go on to 32256
+  from 32256: reached by  97.34% |  97.91% +- 0.24 go on to 32512
+  from 32512: reached by  95.31% |  96.81% +- 0.30 go on to 32640
+  from 32640: reached by  92.27% |  98.09% +- 0.23 go on to 32704
+  from 32704: reached by  90.50% |  98.77% +- 0.19 go on to 32736
+  from 32736: reached by  89.39% |  98.54% +- 0.21 go on to 32766
+  from 32766: reached by  88.09% |  89.68% +- 0.53 go on to the 32768 tile
+eval/luck_f94r31744_one.txt: 3686 games, 79.16% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  97.34% +- 0.26 go on to 32256
+  from 32256: reached by  97.34% |  97.77% +- 0.25 go on to 32512
+  from 32512: reached by  95.17% |  97.69% +- 0.25 go on to 32640
+  from 32640: reached by  92.97% |  97.78% +- 0.25 go on to 32704
+  from 32704: reached by  90.91% |  98.81% +- 0.19 go on to 32736
+  from 32736: reached by  89.83% |  98.67% +- 0.20 go on to 32766
+  from 32766: reached by  88.63% |  89.32% +- 0.54 go on to the 32768 tile
+eval/luck_f94r31744_onep.txt: 3686 games, 68.72% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  97.34% +- 0.26 go on to 32256
+  from 32256: reached by  97.34% |  97.60% +- 0.26 go on to 32512
+  from 32512: reached by  95.01% |  96.60% +- 0.31 go on to 32640
+  from 32640: reached by  91.78% |  96.84% +- 0.30 go on to 32704
+  from 32704: reached by  88.88% |  98.57% +- 0.21 go on to 32736
+  from 32736: reached by  87.60% |  93.53% +- 0.43 go on to 32766
+  from 32766: reached by  81.93% |  83.87% +- 0.67 go on to the 32768 tile
+eval/luck_f94r31744_onep3.txt: 3686 games, 68.72% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  97.34% +- 0.26 go on to 32256
+  from 32256: reached by  97.34% |  97.60% +- 0.26 go on to 32512
+  from 32512: reached by  95.01% |  96.60% +- 0.31 go on to 32640
+  from 32640: reached by  91.78% |  96.84% +- 0.30 go on to 32704
+  from 32704: reached by  88.88% |  98.57% +- 0.21 go on to 32736
+  from 32736: reached by  87.60% |  93.53% +- 0.43 go on to 32766
+  from 32766: reached by  81.93% |  83.87% +- 0.67 go on to the 32768 tile
+eval/luck_f94r31744_all55.txt: 3686 games, 80.20% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  97.34% +- 0.26 go on to 32256
+  from 32256: reached by  97.34% |  97.88% +- 0.24 go on to 32512
+  from 32512: reached by  95.28% |  98.09% +- 0.23 go on to 32640
+  from 32640: reached by  93.46% |  98.14% +- 0.23 go on to 32704
+  from 32704: reached by  91.73% |  98.67% +- 0.20 go on to 32736
+  from 32736: reached by  90.50% |  98.35% +- 0.22 go on to 32766
+  from 32766: reached by  89.01% |  90.09% +- 0.52 go on to the 32768 tile
+eval/luck_f94r31744_rp.txt: 3686 games, 76.40% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  97.34% +- 0.26 go on to 32256
+  from 32256: reached by  97.34% |  97.71% +- 0.25 go on to 32512
+  from 32512: reached by  95.12% |  97.35% +- 0.27 go on to 32640
+  from 32640: reached by  92.59% |  97.42% +- 0.27 go on to 32704
+  from 32704: reached by  90.21% |  98.62% +- 0.20 go on to 32736
+  from 32736: reached by  88.96% |  97.90% +- 0.25 go on to 32766
+  from 32766: reached by  87.09% |  87.73% +- 0.58 go on to the 32768 tile
+eval/luck_f94r31744_all55_po5.txt: 3686 games, 80.25% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  97.34% +- 0.26 go on to 32256
+  from 32256: reached by  97.34% |  97.80% +- 0.24 go on to 32512
+  from 32512: reached by  95.20% |  98.06% +- 0.23 go on to 32640
+  from 32640: reached by  93.35% |  98.20% +- 0.23 go on to 32704
+  from 32704: reached by  91.67% |  98.67% +- 0.20 go on to 32736
+  from 32736: reached by  90.45% |  98.41% +- 0.22 go on to 32766
+  from 32766: reached by  89.01% |  90.16% +- 0.52 go on to the 32768 tile
+eval/luck_f94r31744_all55_po5skip.txt: 3686 games, 72.79% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  97.50% +- 0.26 go on to 32256
+  from 32256: reached by  97.50% |  97.80% +- 0.24 go on to 32512
+  from 32512: reached by  95.36% |  91.61% +- 0.47 go on to 32640
+  from 32640: reached by  87.36% |  97.20% +- 0.29 go on to 32704
+  from 32704: reached by  84.92% |  97.96% +- 0.25 go on to 32736
+  from 32736: reached by  83.18% |  97.68% +- 0.27 go on to 32766
+  from 32766: reached by  81.25% |  89.58% +- 0.56 go on to the 32768 tile
+eval/luck_f94r31744_all55_m9a.txt: 3686 games, 79.90% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.93% +- 0.28 go on to 32256
+  from 32256: reached by  96.93% |  98.18% +- 0.22 go on to 32512
+  from 32512: reached by  95.17% |  97.32% +- 0.27 go on to 32640
+  from 32640: reached by  92.62% |  98.30% +- 0.22 go on to 32704
+  from 32704: reached by  91.05% |  98.72% +- 0.19 go on to 32736
+  from 32736: reached by  89.88% |  98.28% +- 0.23 go on to 32766
+  from 32766: reached by  88.33% |  90.45% +- 0.52 go on to the 32768 tile
+eval/luck_f94r31744_rowBp.txt: 3686 games, 73.28% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.58% +- 0.30 go on to 32256
+  from 32256: reached by  96.58% |  98.57% +- 0.20 go on to 32512
+  from 32512: reached by  95.20% |  97.44% +- 0.27 go on to 32640
+  from 32640: reached by  92.76% |  97.34% +- 0.28 go on to 32704
+  from 32704: reached by  90.29% |  98.68% +- 0.20 go on to 32736
+  from 32736: reached by  89.09% |  97.44% +- 0.28 go on to 32766
+  from 32766: reached by  86.81% |  84.41% +- 0.64 go on to the 32768 tile
+eval/luck_x19x_f15_31744_p3.txt: 3686 games, 68.94% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.23% +- 0.35 go on to 32256
+  from 32256: reached by  95.23% |  95.73% +- 0.34 go on to 32512
+  from 32512: reached by  91.16% |  95.27% +- 0.37 go on to 32640
+  from 32640: reached by  86.84% |  97.22% +- 0.29 go on to 32704
+  from 32704: reached by  84.43% |  98.26% +- 0.23 go on to 32736
+  from 32736: reached by  82.96% |  97.91% +- 0.26 go on to 32766
+  from 32766: reached by  81.23% |  84.87% +- 0.65 go on to the 32768 tile
+eval/luck_x19x_f30_31744_p3.txt: 3686 games, 69.29% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.55% +- 0.34 go on to 32256
+  from 32256: reached by  95.55% |  96.20% +- 0.32 go on to 32512
+  from 32512: reached by  91.92% |  95.69% +- 0.35 go on to 32640
+  from 32640: reached by  87.95% |  97.01% +- 0.30 go on to 32704
+  from 32704: reached by  85.32% |  98.51% +- 0.22 go on to 32736
+  from 32736: reached by  84.05% |  98.00% +- 0.25 go on to 32766
+  from 32766: reached by  82.37% |  84.12% +- 0.66 go on to the 32768 tile
+eval/luck_x19x_raw_f30_31744_p3.txt: 3686 games, 69.72% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.58% +- 0.34 go on to 32256
+  from 32256: reached by  95.58% |  96.74% +- 0.30 go on to 32512
+  from 32512: reached by  92.46% |  95.39% +- 0.36 go on to 32640
+  from 32640: reached by  88.20% |  96.68% +- 0.31 go on to 32704
+  from 32704: reached by  85.27% |  98.38% +- 0.23 go on to 32736
+  from 32736: reached by  83.88% |  98.71% +- 0.20 go on to 32766
+  from 32766: reached by  82.80% |  84.21% +- 0.66 go on to the 32768 tile
+eval/luck_x19x_f30_31744_p3.txt: 3686 games, 69.29% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.55% +- 0.34 go on to 32256
+  from 32256: reached by  95.55% |  96.20% +- 0.32 go on to 32512
+  from 32512: reached by  91.92% |  95.69% +- 0.35 go on to 32640
+  from 32640: reached by  87.95% |  97.01% +- 0.30 go on to 32704
+  from 32704: reached by  85.32% |  98.51% +- 0.22 go on to 32736
+  from 32736: reached by  84.05% |  98.00% +- 0.25 go on to 32766
+  from 32766: reached by  82.37% |  84.12% +- 0.66 go on to the 32768 tile
+eval/luck_x19x_f45_31744_p3.txt: 3686 games, 69.45% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.58% +- 0.34 go on to 32256
+  from 32256: reached by  95.58% |  95.74% +- 0.34 go on to 32512
+  from 32512: reached by  91.51% |  95.46% +- 0.36 go on to 32640
+  from 32640: reached by  87.36% |  96.96% +- 0.30 go on to 32704
+  from 32704: reached by  84.70% |  98.46% +- 0.22 go on to 32736
+  from 32736: reached by  83.40% |  98.37% +- 0.23 go on to 32766
+  from 32766: reached by  82.04% |  84.66% +- 0.66 go on to the 32768 tile
+eval/luck_x19x_f60_31744_p3.txt: 3686 games, 69.99% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.52% +- 0.34 go on to 32256
+  from 32256: reached by  95.52% |  96.42% +- 0.31 go on to 32512
+  from 32512: reached by  92.11% |  95.41% +- 0.36 go on to 32640
+  from 32640: reached by  87.87% |  96.94% +- 0.30 go on to 32704
+  from 32704: reached by  85.19% |  98.57% +- 0.21 go on to 32736
+  from 32736: reached by  83.97% |  98.29% +- 0.23 go on to 32766
+  from 32766: reached by  82.53% |  84.81% +- 0.65 go on to the 32768 tile
+eval/luck_weak8_f94_p3.txt: 1640 games, 67.20% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  87.50% +- 0.82 go on to 32256
+  from 32256: reached by  87.50% |  96.17% +- 0.51 go on to 32512
+  from 32512: reached by  84.15% |  95.14% +- 0.58 go on to 32640
+  from 32640: reached by  80.06% |  96.42% +- 0.51 go on to 32704
+  from 32704: reached by  77.20% |  98.74% +- 0.31 go on to 32736
+  from 32736: reached by  76.22% |  98.64% +- 0.33 go on to 32766
+  from 32766: reached by  75.18% |  89.38% +- 0.88 go on to the 32768 tile
+eval/luck_weak8_f94_p4.txt: 1640 games, 67.20% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  87.74% +- 0.81 go on to 32256
+  from 32256: reached by  87.74% |  95.97% +- 0.52 go on to 32512
+  from 32512: reached by  84.21% |  94.57% +- 0.61 go on to 32640
+  from 32640: reached by  79.63% |  96.40% +- 0.52 go on to 32704
+  from 32704: reached by  76.77% |  98.73% +- 0.32 go on to 32736
+  from 32736: reached by  75.79% |  97.99% +- 0.40 go on to 32766
+  from 32766: reached by  74.27% |  90.48% +- 0.84 go on to the 32768 tile
+eval/luck_x19s_f15_31744_p3.txt: 3686 games, 43.30% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  91.16% +- 0.47 go on to 32256
+  from 32256: reached by  91.16% |  92.77% +- 0.45 go on to 32512
+  from 32512: reached by  84.56% |  92.04% +- 0.48 go on to 32640
+  from 32640: reached by  77.84% |  94.63% +- 0.42 go on to 32704
+  from 32704: reached by  73.66% |  96.28% +- 0.36 go on to 32736
+  from 32736: reached by  70.92% |  97.05% +- 0.33 go on to 32766
+  from 32766: reached by  68.83% |  62.91% +- 0.96 go on to the 32768 tile
+eval/luck_x19s_f30_31744_p3.txt: 3686 games, 57.30% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.55% +- 0.34 go on to 32256
+  from 32256: reached by  95.55% |  95.54% +- 0.35 go on to 32512
+  from 32512: reached by  91.29% |  94.23% +- 0.40 go on to 32640
+  from 32640: reached by  86.03% |  95.30% +- 0.38 go on to 32704
+  from 32704: reached by  81.99% |  97.49% +- 0.28 go on to 32736
+  from 32736: reached by  79.92% |  97.83% +- 0.27 go on to 32766
+  from 32766: reached by  78.19% |  73.28% +- 0.82 go on to the 32768 tile
+eval/luck_x19s_f45_31744_p3.txt: 3686 games, 61.77% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.66% +- 0.30 go on to 32256
+  from 32256: reached by  96.66% |  95.93% +- 0.33 go on to 32512
+  from 32512: reached by  92.73% |  95.23% +- 0.36 go on to 32640
+  from 32640: reached by  88.31% |  95.98% +- 0.34 go on to 32704
+  from 32704: reached by  84.75% |  97.92% +- 0.26 go on to 32736
+  from 32736: reached by  82.99% |  98.30% +- 0.23 go on to 32766
+  from 32766: reached by  81.58% |  75.72% +- 0.78 go on to the 32768 tile
+eval/luck_ens_f94_x19x60_31744_p3.txt: 3686 games, 75.58% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.07% +- 0.32 go on to 32256
+  from 32256: reached by  96.07% |  96.47% +- 0.31 go on to 32512
+  from 32512: reached by  92.67% |  96.28% +- 0.32 go on to 32640
+  from 32640: reached by  89.23% |  97.08% +- 0.29 go on to 32704
+  from 32704: reached by  86.63% |  98.68% +- 0.20 go on to 32736
+  from 32736: reached by  85.49% |  98.32% +- 0.23 go on to 32766
+  from 32766: reached by  84.05% |  89.93% +- 0.54 go on to the 32768 tile
+eval/luck_x19s_f60_31744_p3.txt: 3686 games, 63.65% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.80% +- 0.29 go on to 32256
+  from 32256: reached by  96.80% |  96.52% +- 0.31 go on to 32512
+  from 32512: reached by  93.43% |  95.62% +- 0.35 go on to 32640
+  from 32640: reached by  89.34% |  96.66% +- 0.31 go on to 32704
+  from 32704: reached by  86.35% |  97.96% +- 0.25 go on to 32736
+  from 32736: reached by  84.59% |  98.62% +- 0.21 go on to 32766
+  from 32766: reached by  83.42% |  76.29% +- 0.77 go on to the 32768 tile
+eval/luck_lab7L1_f94_31744_p3.txt: 3686 games, 75.99% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.45% +- 0.30 go on to 32256
+  from 32256: reached by  96.45% |  96.48% +- 0.31 go on to 32512
+  from 32512: reached by  93.05% |  96.12% +- 0.33 go on to 32640
+  from 32640: reached by  89.45% |  97.06% +- 0.29 go on to 32704
+  from 32704: reached by  86.81% |  98.94% +- 0.18 go on to 32736
+  from 32736: reached by  85.89% |  98.26% +- 0.23 go on to 32766
+  from 32766: reached by  84.40% |  90.04% +- 0.54 go on to the 32768 tile
+eval/luck_blk8_f94_31744_p3.txt: 3686 games, 75.20% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.45% +- 0.30 go on to 32256
+  from 32256: reached by  96.45% |  96.48% +- 0.31 go on to 32512
+  from 32512: reached by  93.05% |  96.88% +- 0.30 go on to 32640
+  from 32640: reached by  90.15% |  98.28% +- 0.23 go on to 32704
+  from 32704: reached by  88.61% |  99.17% +- 0.16 go on to 32736
+  from 32736: reached by  87.87% |  98.09% +- 0.24 go on to 32766
+  from 32766: reached by  86.19% |  87.25% +- 0.59 go on to the 32768 tile
+eval/luck_lab8R_f94_31744_p3.txt: 3686 games, 77.46% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.45% +- 0.30 go on to 32256
+  from 32256: reached by  96.45% |  96.48% +- 0.31 go on to 32512
+  from 32512: reached by  93.05% |  96.53% +- 0.31 go on to 32640
+  from 32640: reached by  89.83% |  97.86% +- 0.25 go on to 32704
+  from 32704: reached by  87.90% |  99.01% +- 0.17 go on to 32736
+  from 32736: reached by  87.03% |  98.04% +- 0.24 go on to 32766
+  from 32766: reached by  85.32% |  90.78% +- 0.52 go on to the 32768 tile
+eval/luck_u8a_f94_31744_p3.txt: 3686 games, 81.20% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  97.31% +- 0.27 go on to 32256
+  from 32256: reached by  97.31% |  98.24% +- 0.22 go on to 32512
+  from 32512: reached by  95.60% |  97.87% +- 0.24 go on to 32640
+  from 32640: reached by  93.57% |  98.38% +- 0.22 go on to 32704
+  from 32704: reached by  92.05% |  98.88% +- 0.18 go on to 32736
+  from 32736: reached by  91.02% |  98.06% +- 0.24 go on to 32766
+  from 32766: reached by  89.26% |  90.97% +- 0.50 go on to the 32768 tile
+eval/luck_u6a_f94_31744_p3.txt: 3686 games, 80.06% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.99% +- 0.28 go on to 32256
+  from 32256: reached by  96.99% |  97.54% +- 0.26 go on to 32512
+  from 32512: reached by  94.60% |  97.48% +- 0.27 go on to 32640
+  from 32640: reached by  92.21% |  97.91% +- 0.25 go on to 32704
+  from 32704: reached by  90.29% |  99.07% +- 0.17 go on to 32736
+  from 32736: reached by  89.45% |  98.39% +- 0.22 go on to 32766
+  from 32766: reached by  88.01% |  90.97% +- 0.50 go on to the 32768 tile
+eval/luck_u8q_f94_31744_p3.txt: 3686 games, 81.93% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  97.69% +- 0.25 go on to 32256
+  from 32256: reached by  97.69% |  98.36% +- 0.21 go on to 32512
+  from 32512: reached by  96.09% |  98.73% +- 0.19 go on to 32640
+  from 32640: reached by  94.87% |  98.43% +- 0.21 go on to 32704
+  from 32704: reached by  93.38% |  98.75% +- 0.19 go on to 32736
+  from 32736: reached by  92.21% |  97.97% +- 0.24 go on to 32766
+  from 32766: reached by  90.34% |  90.69% +- 0.50 go on to the 32768 tile

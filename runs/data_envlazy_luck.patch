@@ -1,0 +1,27 @@
+--- src/bin/luck.rs	2026-11-21 19:32:59.328919389 +0100
++++ /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/env2/tree/src/bin/luck.rs	2026-11-21 20:40:07.155550494 +0100
+@@ -148,7 +148,12 @@
+     let um_open = |flag: &str| -> Vec<std::thread::JoinHandle<g2048::blku::UMask>> { a.iter().enumerate().filter(|(_, x)| *x == flag)
+         .map(|(i, _)| { let d = a[i + 1].clone(); std::thread::spawn(move || g2048::blku::UMask::open(&d)) }).collect() };
+     let (um_h, ur_h, ur2_h) = (um_open("--umask"), um_open("--umaskrel"), um_open("--umaskrel2"));
+-    let env_h = opt("--envpol").map(|p| std::thread::spawn(move || {
++    // G2048_ENVLAZY=1 (data agent, 2026-11-21): the envelope table read on demand (src/repr_env.rs): mapped without
++    // MAP_POPULATE, with MADV_RANDOM, and searched through the sidecar FILE.eix (layer starts and every 256th board), so a
++    // player job holds the pages its lookups touch instead of 2.03 GB. The same records are searched, so the same moves.
++    // Without a matching sidecar the old reader below is used.
++    let envlz: Option<g2048::repr_env::EnvLazy> = if std::env::var("G2048_ENVLAZY").map_or(false, |v| v == "1") { opt("--envpol").and_then(|p| g2048::repr_env::EnvLazy::open(&p)) } else { None };
++    let env_h = opt("--envpol").filter(|_| envlz.is_none()).map(|p| std::thread::spawn(move || {
+         // the file is mapped read-only (MAP_PRIVATE | MAP_POPULATE) instead of read into a Vec: 0.1 s against 1.0 to 1.6 s for 2.03 GB.
+         // Live files change only by mv, so the mapped inode stays as it was for the whole run.
+         extern "C" { fn mmap(a: *mut u8, l: usize, p: i32, f: i32, fd: i32, o: i64) -> *mut u8; }
+@@ -245,8 +250,8 @@
+     let dg: Option<u64> = opt("--dg").map(|x| x.parse().unwrap());
+     // --envpol: the file stays as it is in memory (9 bytes per board), with the first record of every layer (a layer =
+     // one tile sum, layer index = (tile sum - first tile sum) / 2). A board is found by a binary search in its layer.
+-    let envpol: Option<(&'static [u8], u64, Vec<usize>)> = env_h.map(|h| h.join().unwrap());
+-    let envmove = |b: u64, sum: u64| -> Option<usize> { let (v, s0, st) = envpol.as_ref()?;
++    let envpol: Option<(&'static [u8], u64, Vec<usize>)> = match &envlz { Some(e) => Some((e.v, e.s0, e.st.clone())), None => env_h.map(|h| h.join().unwrap()) };
++    let envmove = |b: u64, sum: u64| -> Option<usize> { if let Some(e) = &envlz { return e.get(b, sum); } let (v, s0, st) = envpol.as_ref()?;
+         if sum < *s0 { return None; } let l = ((sum - s0) / 2) as usize; if l + 1 >= st.len() { return None; }
+         let (mut lo, mut hi) = (st[l], st[l + 1]);
+         while lo < hi { let m = (lo + hi) / 2; let x = u64::from_le_bytes(v[9 * m..9 * m + 8].try_into().unwrap());

@@ -1,0 +1,82 @@
+--- src/bin/luck.rs	2026-11-23 13:41:32.764035003 +0100
++++ /mnt/steamlibrary/g2048math/src_sched/src/bin/luck.rs	2026-11-23 15:17:41.295717230 +0100
+@@ -480,6 +480,28 @@
+     // --tracex (with --trace): the afterstate of every move and the last board of the game are written too
+     // (b0 x0 b1 x1 ... bT xT b_last 0), for src/bin/luckcol.rs (runs/speed_apply_tracex.py)
+     let tracex = a.iter().any(|x| x == "--tracex");
++    // --follow TRACE:OUT:LO (scheduling agent, 2026-11-23, STRATEGY round 2 idea 2): arm B replays arm A's moves from A's
++    // --trace --tracex file on every board with a tile sum under LO and searches only from LO on. The spawns come from the
++    // game's own generator, as in a full run, and each replayed board is checked against A's trace. The luck bands under LO
++    // (LO a multiple of 1024) are copied from A's --out file. The result equals a full run of B only if B plays as A on every
++    // board under LO (same seeds, same start boards, same luck options): a byte check against a full run proves it per arm.
++    let follow: Option<(Vec<Vec<u64>>, Vec<Vec<f64>>, u64)> = opt("--follow").map(|f| { let p: Vec<&str> = f.split(':').collect();
++        let lo: u64 = p[2].parse().unwrap(); assert!(lo % 1024 == 0 && lo <= 32768, "--follow: LO must be a multiple of 1024, at most 32768");
++        let (mut gs, mut cur) = (Vec::new(), Vec::new());
++        for c in std::fs::read(p[0]).unwrap().chunks_exact(8) { let x = u64::from_le_bytes(c.try_into().unwrap()); if x == 0 { gs.push(std::mem::take(&mut cur)); } else { cur.push(x); } }
++        let ls: Vec<Vec<f64>> = std::fs::read_to_string(p[1]).unwrap().lines().map(|l| l.split_whitespace().skip(4).take(2 * NB).map(|v| v.parse().unwrap()).collect()).collect();
++        assert!(gs.len() as u64 >= games && ls.len() as u64 >= games, "--follow: fewer games in A's files than asked");
++        (gs, ls, lo) });
++    let (fln, flm) = (AtomicU64::new(0), AtomicU64::new(0));
++    // --anti (scheduling agent, 2026-11-23, STRATEGY round 2 idea 15): antithetic spawns. Games 2k and 2k+1 share a seed (and,
++    // from a pool, the board k); game 2k+1 takes !r for every draw r of its generator, so its spawn cell and its 2 or 4 run
++    // against game 2k's under the same law (the cell index is a bijection of the high word, P(4) stays 6554/65536).
++    // Every game alone is unbiased; read the error bar over pairs (mean of games 2k and 2k+1) as the units.
++    let anti = a.iter().any(|x| x == "--anti");
++    fn spawn_r(b: u64, r: u64) -> u64 { let mut x = b; x |= (x >> 2) & 0x3333_3333_3333_3333; x |= x >> 1;
++        let mut e = !x & 0x1111_1111_1111_1111; let n = e.count_ones(); if n == 0 { return b; }
++        let mut k = (((r >> 32) * n as u64) >> 32) as u32; while k > 0 { e &= e - 1; k -= 1; }
++        b | ((if (r & 0xFFFF) < 6554 { 2u64 } else { 1u64 }) << e.trailing_zeros()) }
+     // --score FILE: no games. Every line of FILE holds a board (the first word of 16 hex digits, so a --clog file can be read);
+     // the line is printed again with its number of empty cells, the five recognisers of fn recog (0 or 1 each) and the search score of each direction (left, right, up, down; nan for an illegal move) at the
+     // depth PLY. For judging the moves of a proposer with a deeper search or with another network.
+@@ -522,15 +544,25 @@
+         let mut s = Search::new(&net, &t); s.cprob = cprob; s.sq = sq.as_ref();
+         let s = g2048::fastgpu::GS::new(s, flight);
+         let s_end = tend.map(|(_, _, c)| { let mut e = Search::new(&net, &t); e.cprob = c; e.sq = sq.as_ref(); g2048::fastgpu::GS::new(e, None) });
++        let neg = anti && g & 1 == 1; let (gs_, pi) = if anti { (g & !1, (g >> 1) as usize) } else { (g, g as usize) };
++        let sp = |x: u64, rng: &mut Rng| -> u64 { if neg { spawn_r(x, !rng.next()) } else { spawn(x, rng) } };
+         let (mut rng, mut b) = match &pool {
+             // --pafter (techniques agent 2026-11-20, for rollouts of a move): the pool boards are afterstates, a game starts with a new tile
+-            Some(p) if pafter => { let mut rng = Rng(seed ^ ((g + 1) * 0x9E3779B97F4A7C15)); let b = spawn(p[g as usize], &mut rng); (rng, b) },
+-            Some(p) => (Rng(seed ^ ((g + 1) * 0x9E3779B97F4A7C15)), p[g as usize]),
+-            None => { let mut rng = Rng(seed ^ (g * 0x9E3779B97F4A7C15)); let b = new_game(&mut rng); (rng, b) } };
++            Some(p) if pafter => { let mut rng = Rng(seed ^ ((gs_ + 1) * 0x9E3779B97F4A7C15)); let b = sp(p[pi], &mut rng); (rng, b) },
++            Some(p) => (Rng(seed ^ ((gs_ + 1) * 0x9E3779B97F4A7C15)), p[pi]),
++            None => { let mut rng = Rng(seed ^ (gs_ * 0x9E3779B97F4A7C15)); let b = if neg { let b0 = sp(0, &mut rng); sp(b0, &mut rng) } else { new_game(&mut rng) }; (rng, b) } };
+         let (mut score, mut moves) = (0u64, 0u64); let (mut la, mut lr) = ([0f64; NB], [0f64; NB]);
+         let mut won = false; let mut arrived: Option<u64> = None; let mut tm = 0u64; let mut tr: Vec<u64> = Vec::new();
+         let (mut em, mut eo, mut eleft) = (0u64, 0u64, false); let mut lastk = [0u8; 50]; let mut lastm = [0u8; 50];
+         let pstop_at = pstop.map(|d| tsum(b) + d);
++        if let Some((gs, ls, lo)) = &follow { let tg = &gs[g as usize]; let mut i = 0usize;
++            while i + 1 < tg.len() && tsum(b) < *lo {
++                assert!(tg[i] == b, "--follow: game {g}, move {moves}: the board is not the one in A's trace");
++                let x = tg[i + 1]; let d = (0..4).find(|&d| { let z = t.mv(b, d).0; z != b && z == x }).expect("--follow: A's afterstate is no move of the board");
++                if trace.is_some() { tr.push(b); if tracex { tr.push(x); } }
++                score += t.mv(b, d).1 as u64; moves += 1; b = sp(x, &mut rng); i += 2; }
++            for k in 0..((*lo >> 10) as usize).min(NB) { la[k] = ls[g as usize][k]; lr[k] = ls[g as usize][NB + k]; }
++            fln.fetch_add(1, Relaxed); flm.fetch_add(moves, Relaxed); }
+         loop {
+             if max_exp(b) >= 15 { won = true; break; }
+             if let Some(ps) = pstop_at { if tsum(b) >= ps { won = true; break; } }
+@@ -813,11 +845,11 @@
+                         eu += pw / ne * v; vals[n] = (sb, v); n += 1;
+                     }
+                 }
+-                b = spawn(x, &mut rng);
++                b = sp(x, &mut rng);
+                 (eu, vals[..n].iter().find(|e| e.0 == b).unwrap().1)
+             } else {
+                 let eu = if ply >= 2 { (q - rr as f32) as f64 } else { s.after_v(x, ply, 1) as f64 };
+-                b = spawn(x, &mut rng);
++                b = sp(x, &mut rng);
+                 (eu, s.state_v(b, ply, ply.saturating_sub(2)).unwrap_or(0.0) as f64)
+             };
+             let band = ((tsum(x) >> 10) as usize).min(NB - 1);
+@@ -927,6 +959,7 @@
+         println!("luck | --envpol: {} moves from the table, {} other moves ({:.2}% from the table) | a board to move was not in the table in {} of {games} games ({} of them with a move played outside, {} of them won) | {} games never left the table ({} of them won)",
+             c[0], c[1], 100.0 * c[0] as f64 / (c[0] + c[1]).max(1) as f64, c[2], c[4], c[3], games - c[2], wn - c[3]); }
+     if let Some(f) = flight { println!("luck | --gpuflight: {}", f.report()); }   // before the summary: scripts read the last line
++    if let Some((_, _, lo)) = &follow { println!("luck | --follow: {:.1} moves per game replayed from A's trace under tile sum {lo}", flm.load(Relaxed) as f64 / fln.load(Relaxed).max(1) as f64); }
+     let n = games as f64; let w = r.iter().filter(|x| x.0).count() as f64; let p = w / n;
+     println!("luck | {} | ply {}{}{} | {} | {games} games | seed {seed} | 16384 {:.2}% | 32768 {:.2}% +- {:.2} (plain count) | {:.2} s per game per core",
+         a[1], a[5], if cprob > 0.0 { format!(" cprob {cprob}") } else { String::new() }, opt("--sq").map_or(String::new(), |f| format!(" with table {f}")) + &opt("--spol").map_or(String::new(), |f| format!(" with policy {f}")), opt("--pool").map_or("from an empty board".to_string(), |f| format!("from {f}")), 100.0 * r.iter().filter(|x| x.1).count() as f64 / n,

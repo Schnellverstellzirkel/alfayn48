@@ -1,0 +1,7 @@
+2000 games at 1-ply: 1716 reach 16384, 31.3% of those reach 32768
+in the 16384 band: 6361 moves per game, a home row on 70.4% of them
+breaks per game 0.79 (forced 0.14, chosen 0.64), restored within 8 moves 0.0%
+P(32768) by breaks:  0: 40.9% of 653  1: 25.6% of 820  2: 24.2% of 198  3: 26.2% of 42  4+: 33.3% of 3
+P(32768) by forced breaks:  0: 34.5% of 1470  1: 12.3% of 244  2: 0.0% of 2  3: 0.0% of 0  4+: 0.0% of 0
+P(32768) by breaks not restored:  0: 40.9% of 653  1: 25.6% of 820  2: 24.2% of 198  3: 26.2% of 42  4+: 33.3% of 3
+lost games: 793 of 1179 had a break; moves from the last break to the death: median 32, 25th 2, 75th 245

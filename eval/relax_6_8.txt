@@ -1,0 +1,27 @@
+G = 6, 8 blocks, 8 free cells: 1674 block layouts up to symmetry, 2811677184 states, largest layer 0.29 GB
+  half-sum 33 done, 69.3% of the states, 61 s
+value from an empty region with one random spawn, over the 1674 block layouts: best 0.99864, 10% 0.99586, median 0.98566, 90% 0.96697, worst 0.93241
+      1 0.99864 XXXX/XXXX/..../....
+      2 0.99853 ..XX/..XX/XX../XX..
+      3 0.99853 ..XX/X.X./.X.X/XX..
+      4 0.99853 ..XX/XX../..XX/XX..
+      5 0.99853 XX../..XX/..XX/XX..
+      6 0.99853 X..X/..XX/.XX./XX..
+      7 0.99853 X.X./..XX/.X.X/XX..
+      8 0.99853 X..X/.XX./..XX/XX..
+      9 0.99853 .XXX/XXXX/X.../....
+     10 0.99853 X.XX/XXXX/.X../....
+     11 0.99853 ..XX/XXXX/XX../....
+     12 0.99853 .X.X/XXXX/X.X./....
+   1671 0.93393 X.XX/..../XX.X/X..X
+   1672 0.93308 X..X/X..X/XXXX/....
+   1673 0.93241 X.XX/...X/X.../XX.X
+   1674 0.93241 X.XX/X.../...X/XX.X
+  rows layout XXXX/XXXX/..../.... : place 1 of 1674, 0.99864
+  snake layout XXXX/XXXX/..../.... : place 1 of 1674, 0.99864
+  half-sum 0 done, 100.0% of the states, 97 s
+solved in 97 s, wrote /mnt/steamlibrary/g2048math/relax_6_8.bin
+pool f94_32192_6_8: 3559 boards, 3559 on the model: mean value 0.99828, 10% 0.9986, median 0.9987, 90% 0.9988, largest 1.0000
+pool f94_32448_6_8: 3432 boards, 3432 on the model: mean value 0.99819, 10% 0.9986, median 0.9987, 90% 0.9988, largest 1.0000
+pool f94_32576_6_8: 3286 boards, 3286 on the model: mean value 0.99720, 10% 0.9974, median 0.9987, 90% 0.9988, largest 1.0000
+pool f94_32640_6_8: 3275 boards, 3275 on the model: mean value 0.99426, 10% 0.9882, median 1.0000, 90% 1.0000, largest 1.0000

@@ -1,0 +1,21 @@
+3 rows, G = 6, 4 blocks: 831409920 states. Best start layout X.../XX../X... with one spawn: optimum 0.999894
+M3a. exact value of the greedy policy of the noisy guide from that start: sigma 0.01 -> 0.970874 | sigma 0.03 -> 0.889924 | sigma 0.1 -> 0.593244
+M5 (known set recomputed) frozen player, blocks stay in the start layout: value 0.474286, 5 s
+M5 forward under the frozen player: win 0.474286, 28 s
+M5 round 0: known set       95900 states ( 0.01153%)  value at the start 0.474273  loss 0.525621, 33 s
+M5    envelope of round 1: 15582272 states with mass above t (1.87420%), 15542248 of them outside the known set; the split player wins 0.000030
+M5 round 1: known set    15582272 states ( 1.87420%)  value at the start 0.849560  loss 0.150334, 95 s
+M5    envelope of round 2: 8346910 states with mass above t (1.00395%), 3263592 of them outside the known set; the split player wins 0.413265
+M5 round 2: known set     8346910 states ( 1.00395%)  value at the start 0.996061  loss 0.003833, 139 s
+M5    envelope of round 3: 17670800 states with mass above t (2.12540%), 11526813 of them outside the known set; the split player wins 0.054435
+M5 round 3: known set    17670800 states ( 2.12540%)  value at the start 0.996155  loss 0.003739, 184 s
+M5    envelope of round 4: 14890786 states with mass above t (1.79103%), 5074388 of them outside the known set; the split player wins 0.083610
+M5 round 4: known set    14890786 states ( 1.79103%)  value at the start 0.996284  loss 0.003609, 228 s
+M5    envelope of round 5: 19243233 states with mass above t (2.31453%), 8497398 of them outside the known set; the split player wins 0.084985
+M5 round 5: known set    19243233 states ( 2.31453%)  value at the start 0.995476  loss 0.004418, 273 s
+M5    envelope of round 6: 18424176 states with mass above t (2.21602%), 5410745 of them outside the known set; the split player wins 0.059770
+M5 round 6: known set    18424176 states ( 2.21602%)  value at the start 0.994489  loss 0.005405, 319 s
+
+real	5m18.939s
+user	14m4.168s
+sys	0m58.419s

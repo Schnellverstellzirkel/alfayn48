@@ -1,0 +1,20 @@
+4 rows, G = 9, 6 blocks, 10 free cells, 3 layouts, 10460353203 states, largest layer 0.15 GB of values
+probe: 3466 of 3474 boards fit a listed layout
+  half-sum 466, 8.9% of the states, 60 s
+  half-sum 399, 18.2% of the states, 120 s
+  half-sum 352, 28.0% of the states, 180 s
+  half-sum 313, 38.1% of the states, 240 s
+  half-sum 278, 48.5% of the states, 300 s
+  half-sum 242, 59.3% of the states, 360 s
+  half-sum 207, 70.3% of the states, 420 s
+  half-sum 163, 82.3% of the states, 480 s
+  half-sum 94, 95.0% of the states, 540 s
+solved in 560 s (193 s pass A, 361 s pass V), 1.87e7 states per second
+value from the empty region with one spawn, by layout of the blocks: best 0.70109, median 0.69595, worst 0.69595
+   0.70109  ..../..../.XX./XXXX
+   0.69595  ..../..../XX../XXXX
+   0.69595  ..../..../..XX/XXXX
+probe: mean value 0.70750 over 3466 boards (all 3474 boards, the others at 0: 0.70588) | lowest 0.1013, tenth 0.7073, median 0.7223, highest 0.7295
+   ..../..../..XX/XXXX  1682 boards, mean 0.71888
+   ..../..../.XX./XXXX  116 boards, mean 0.38836
+   ..../..../XX../XXXX  1668 boards, mean 0.71823

@@ -1,0 +1,5 @@
+400 positions from 64 games
+400 positions, 512 rollouts per move (half choose, half measure)
+1-ply differs from MC-best: 45.8%   regret in P(32768): -0.0010 (se 0.0006)
+3-ply differs from MC-best: 45.8%   regret in P(32768): -0.0013 (se 0.0005)
+mean spread of held-out P across legal moves: 0.4598

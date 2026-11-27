@@ -1,0 +1,8 @@
+frames in play: 40
+frames in play: 40
+frames in play: 55
+frames in play: 55
+frames in play: 55
+luck | frame tables: 99.5% of the games use one, 1978.2 table moves per such game
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from an empty board | 4096 games | seed 20261113 | 16384 98.22% | 32768 71.68% +- 0.70 (plain count) | 4.26 s per game per core
+32768 71.76% +- 0.48 luck-adjusted | plain count 71.68% +- 0.70 | 4096 games | variance ratio 2.2

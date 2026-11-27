@@ -1,0 +1,15 @@
+/mnt/steamlibrary/g2048math/nets/s2oi_p2_avg8.bin: 107217 boards, the 2-ply move differs on 25.97%
+  where it differs: shared lookups k/64 = 0.149, gap 1260, adv 184, d 1444
+  1-ply move and its runner-up on every board: shared k/64 = 0.140, gap 10687
+  weights that an afterstate shares with its successor (one spawn, then the 1-ply move): 0.296 after the 1-ply move, 0.230 after the 2-ply move where it differs
+  histogram of k/64 in tenths (0.0-0.1, ..., 1.0): 47.1% 28.5% 9.7% 9.1% 3.1% 2.5% 0.0% 0.0% 0.0% 0.0% 0.0%
+  adv quantiles 10, 25, 50, 75, 90, 99, 99.9%: 7 19 51 134 336 2181 11514
+  gap quantiles 10, 25, 50, 75, 90, 99, 99.9%: 14 40 125 458 1855 23768 80540
+  the largest 0.1% of the adv values carry 9.0% of the total adv
+  the largest 1.0% of the adv values carry 29.3% of the total adv
+  the largest 10.0% of the adv values carry 65.9% of the total adv
+  adv > 100: 31.72% of the differing boards, 8.238% of all boards
+  adv > 300: 11.26% of the differing boards, 2.925% of all boards
+  adv > 1000: 3.01% of the differing boards, 0.782% of all boards
+  adv > 3000: 0.66% of the differing boards, 0.173% of all boards
+  adv > 10000: 0.11% of the differing boards, 0.030% of all boards

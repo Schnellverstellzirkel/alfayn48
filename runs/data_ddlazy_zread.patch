@@ -1,0 +1,40 @@
+--- /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/env2/repr_zread.rs.before_ddlazy	2026-11-21 21:42:25.799818421 +0100
++++ /home/amipo/workspace/Glass-of-water/g2048/src/repr_zread.rs	2026-11-21 21:42:25.823228532 +0100
+@@ -57,17 +57,24 @@
+ /// converted from. The converter (src/bin/repr_zconv.rs) checks that every frame decodes to the block it was made of.
+ pub const ZK_MAGIC: [u8; 8] = *b"G2048ZK1";
+ pub const ZK_BLOCK: usize = 4096;
+-pub struct BlockZ { zk: File, zo: File, nbytes: usize, nblk: usize, dd: Option<crate::repr_zdict::DDict> }
++/// G2048_DDLAZY=1 (data agent, 2026-11-21): the dictionary of a layer is read and digested on the first lookup in that
++/// layer instead of at open. At open the 11,346 dictionaries of the six block tables cost 414 MB of private memory per job
++/// (37.4 KB each). The decoded bytes are the same: the same dictionary decodes the same frame.
++pub struct BlockZ { zk: File, zo: File, nbytes: usize, nblk: usize, dl: usize, dd: std::sync::OnceLock<Option<crate::repr_zdict::DDict>> }
++fn dd_lazy() -> bool { static L: std::sync::OnceLock<bool> = std::sync::OnceLock::new(); *L.get_or_init(|| std::env::var("G2048_DDLAZY").map_or(false, |v| v == "1")) }
+ impl BlockZ {
+-    pub fn has_dict(&self) -> bool { self.dd.is_some() }
++    pub fn has_dict(&self) -> bool { self.dl > 0 }
++    /// layers whose dictionary is digested now
++    pub fn dict_loaded(&self) -> bool { matches!(self.dd.get(), Some(Some(_))) }
++    fn ddict(&self) -> &Option<crate::repr_zdict::DDict> { self.dd.get_or_init(|| { if self.dl == 0 { return None; }
++        let mut dict = vec![0u8; self.dl]; self.zk.read_exact_at(&mut dict, 20).unwrap(); Some(crate::repr_zdict::DDict::new(&dict)) }) }
+     pub fn open(dir: &str, h: usize) -> Option<BlockZ> {
+         let zk = File::open(format!("{dir}/L{h}.zk")).ok()?; let zo = File::open(format!("{dir}/L{h}.zo")).expect("L.zo next to L.zk");
+         let mut hd = [0u8; 20]; zk.read_exact_at(&mut hd, 0).unwrap(); assert!(hd[..8] == ZK_MAGIC, "not a G2048ZK1 layer");
+         let nbytes = u64::from_le_bytes(hd[8..16].try_into().unwrap()) as usize; let dl = u32::from_le_bytes(hd[16..20].try_into().unwrap()) as usize;
+-        let mut dict = vec![0u8; dl]; zk.read_exact_at(&mut dict, 20).unwrap();
+         for f in [&zk, &zo] { unsafe { posix_fadvise(f.as_raw_fd(), 0, 0, 1); } }
+         let nblk = nbytes.div_ceil(ZK_BLOCK / 8);
+-        Some(BlockZ { zk, zo, nbytes, nblk, dd: if dl > 0 { Some(crate::repr_zdict::DDict::new(&dict)) } else { None } })
++        let b = BlockZ { zk, zo, nbytes, nblk, dl, dd: std::sync::OnceLock::new() }; if !dd_lazy() { b.ddict(); } Some(b)
+     }
+     pub fn read(&self, i: usize) -> u8 {
+         let q = i / ZK_BLOCK; if q >= self.nblk { return 0; } let r = i % ZK_BLOCK;
+@@ -76,7 +83,7 @@
+         let (a, b) = (u64::from_le_bytes(o[..8].try_into().unwrap()), u64::from_le_bytes(o[8..].try_into().unwrap())); if a == b { return 0; }
+         BUF.with(|bf| { let (raw, comp) = &mut *bf.borrow_mut(); let n = (b - a) as usize; if comp.len() < n { comp.resize(n, 0); }
+             self.zk.read_exact_at(&mut comp[..n], a).unwrap();
+-            let m = match &self.dd { None => crate::zs::decompress(&comp[..n], &mut raw[..]), Some(d) => d.decompress(&comp[..n], &mut raw[..]) };
++            let m = match self.ddict() { None => crate::zs::decompress(&comp[..n], &mut raw[..]), Some(d) => d.decompress(&comp[..n], &mut raw[..]) };
+             if raw[r / 8] >> (r % 8) & 1 == 0 { return 0; }
+             let mut before = (raw[r / 8] & ((1u8 << (r % 8)) - 1)).count_ones() as usize; for j in 0..r / 8 { before += raw[j].count_ones() as usize; }
+             let p = bl + before / 2; assert!(p < m); (raw[p] >> (4 * (before & 1))) & 15 })

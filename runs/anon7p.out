@@ -1,0 +1,9 @@
+32768 81.29% +- 0.49 luck-adjusted | plain count 80.85% +- 0.65 | 3686 games | variance ratio 1.7
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/f94_3ply_31744.bin | 3686 games | seed 3 | 16384 100.00% | 32768 52.47% +- 0.82 (plain count) | 0.05 s per game per core
+32768 52.31% +- 0.74 luck-adjusted | plain count 52.47% +- 0.82 | 3686 games | variance ratio 1.2
+32768 82.46% +- 0.49 luck-adjusted | plain count 82.15% +- 0.63 | 3686 games | variance ratio 1.6
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/f94_3ply_31744.bin | 3686 games | seed 4 | 16384 100.00% | 32768 50.38% +- 0.82 (plain count) | 0.05 s per game per core
+32768 50.83% +- 0.75 luck-adjusted | plain count 50.38% +- 0.82 | 3686 games | variance ratio 1.2
+32768 81.76% +- 0.49 luck-adjusted | plain count 81.12% +- 0.64 | 3686 games | variance ratio 1.7
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/f94_3ply_31744.bin | 3686 games | seed 5 | 16384 100.00% | 32768 51.06% +- 0.82 (plain count) | 0.05 s per game per core
+32768 51.30% +- 0.74 luck-adjusted | plain count 51.06% +- 0.82 | 3686 games | variance ratio 1.2

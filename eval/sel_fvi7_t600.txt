@@ -1,0 +1,1 @@
+selsearch fvi7_t600.bin | pool | plies 1..1 T -1 R -1 | 1024 games | 32768 0.00% +- 0.00 | moves decided at ply 1: 100.00% | 3 leaf evaluations per move | 0.03 s per game per core

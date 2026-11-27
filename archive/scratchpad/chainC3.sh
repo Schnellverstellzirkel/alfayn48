@@ -1,0 +1,8 @@
+#!/bin/bash
+cd /home/amipo/workspace/Glass-of-water/g2048
+S=/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad
+runs/qrun.sh net 2 5 -- bash $S/td/rdp.sh p13_e40r2_avg 500 77 --v 31 --lshapes lines,squares,L,T,S --lstages 11,12,13,14,15 --lsums 6144,7168,10240,11776,12288,13824,14336,14592,15360,15616,15872,16128,16256,16384,20480,23552,24576,25088,26624,28160,28672,28928,29696,30464,30720,30848,31232,31744,31872,32128,32256,32512,32704,32768 --llayout /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/td/layout_e40r.txt --stopat 14 --ltab $S/td/e40r2_avg_f.bin --pool /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/dump_v30_a4_min13.bin --poolmin 13 --poolmax 13 > $S/td/rdp_p13_e40r2_avg.log 2>&1 &
+until [ -s $S/td/gte_e40r8.log ]; do sleep 20; done
+L=$(cat $S/td/LE40r8.txt); RAYON_NUM_THREADS=1 nice -n 19 target/release/tdlines $S/td/e40r8_r6_f.bin 0 1 $L --load $S/td/e40r8.bin.r6 --layout $S/td/layout_e40r8.txt > /dev/null 2>&1
+runs/qrun.sh net 2 6 -- bash $S/td/rdp.sh p13_e40r8_r6 500 77 --v 31 --lshapes lines,squares,L,T,S --lstages 11,12,13,14,15 --lsums 6144,7168,10240,11776,12288,13824,14336,14592,15360,15616,15872,16128,16256,16384,20480,23552,24576,25088,26624,28160,28672,28928,29696,30464,30720,30848,31232,31744,31872,32128,32256,32512,32704,32768 --llayout $S/td/layout_e40r8.txt --stopat 14 --ltab $S/td/e40r8_r6_f.bin --pool /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/dump_v30_a4_min13.bin --poolmin 13 --poolmax 13 > $S/td/rdp_p13_e40r8_r6.log 2>&1
+wait

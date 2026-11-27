@@ -1,0 +1,37 @@
+# build outputs
+/target*/
+target/
+__pycache__/
+*.pyc
+*.olean
+# data, weights, replays (kept on the data disk)
+/weights
+/out/
+/eval/*.bin
+*.bin
+*.pool
+*.idx
+*.npz
+*.pkl
+# media of the reel
+/reel/out/
+/reel/voice*/
+*.mp4
+*.wav
+*.mp3
+# papers (third-party text)
+/lit/*.pdf
+/lit/*.txt
+# planner runtime state and logs
+/runs/q/
+/runs/research_pulse
+*.log
+*.err
+*.pid
+# raw game outputs (large, kept on disk)
+/eval/luck_*.txt
+/eval/*.out
+/runs/emawatch_*.txt
+# third-party readmes and headers in lit/ (only our own search notes are kept)
+/lit/*
+!/lit/search_*.md

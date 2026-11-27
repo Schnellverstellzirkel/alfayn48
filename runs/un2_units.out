@@ -1,0 +1,30 @@
+player: network j11_ema_f94.bin, 3-ply
+player: table free512i
+player: table u8
+player: table u7
+player: table u6
+player: table u5
+player: table u4
+player: table uni8q
+player: table st11j
+player: table uni6b
+player: table st13c
+player: table st12i
+player: 55 frames
+player: frame moves that leave every frame go to the search
+player: envelope table after the frames
+luck | frame tables: 81.0% of the games use one, 2.9 table moves per such game
+luck | --umask 0: 765722 moves with advice, 177367 changed
+luck | --umask 1: 374483 moves with advice, 121999 changed
+luck | --umask 2: 181443 moves with advice, 15908 changed
+luck | --umask 3: 83250 moves with advice, 11179 changed
+luck | --umask 4: 34241 moves with advice, 1744 changed
+luck | --umask 5: 15718 moves with advice, 2027 changed
+luck | --umask 6: 193502 moves with advice, 35245 changed
+luck | --umask 7: 0 moves with advice, 0 changed
+luck | --umask 8: 2037 moves with advice, 228 changed
+luck | --umask 9: 0 moves with advice, 0 changed
+luck | --umask 10: 0 moves with advice, 0 changed
+luck | --envpol: 29391 moves from the table, 1695842 other moves (1.70% from the table) | a board to move was not in the table in 3686 of 3686 games (3682 of them with a move played outside, 2736 of t
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/f94_3ply_31744.bin | 3686 games | seed 3 | 16384 100.00% | 32768 74.23% +- 0.72 (plain count) | 0.07 s per game per core
+32768 74.17% +- 0.52 luck-adjusted | plain count 74.23% +- 0.72 | 3686 games | variance ratio 1.9

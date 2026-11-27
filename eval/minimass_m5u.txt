@@ -1,0 +1,21 @@
+3 rows, G = 6, 4 blocks: 831409920 states. Best start layout X.../XX../X... with one spawn: optimum 0.999894
+M3a. exact value of the greedy policy of the noisy guide from that start: sigma 0.01 -> 0.970874 | sigma 0.03 -> 0.889924 | sigma 0.1 -> 0.593244
+M5 (known set grows) frozen player, blocks stay in the start layout: value 0.474286, 4 s
+M5 forward under the frozen player: win 0.474286, 20 s
+M5 round 0: known set       95900 states ( 0.01153%)  value at the start 0.474273  loss 0.525621, 23 s
+M5    envelope of round 1: 15582272 states with mass above t (1.87420%), 15542248 of them outside the known set; the split player wins 0.000030
+M5 round 1: known set    15638148 states ( 1.88092%)  value at the start 0.972478  loss 0.027416, 73 s
+M5    envelope of round 2: 7342351 states with mass above t (0.88312%), 4165074 of them outside the known set; the split player wins 0.198325
+M5 round 2: known set    19803222 states ( 2.38188%)  value at the start 0.999390  loss 0.000504, 122 s
+M5    envelope of round 3: 10353846 states with mass above t (1.24534%), 2100083 of them outside the known set; the split player wins 0.747483
+M5 round 3: known set    21903305 states ( 2.63448%)  value at the start 0.999593  loss 0.000301, 171 s
+M5    envelope of round 4: 12353873 states with mass above t (1.48589%), 1968983 of them outside the known set; the split player wins 0.771525
+M5 round 4: known set    23872288 states ( 2.87130%)  value at the start 0.999628  loss 0.000266, 223 s
+M5    envelope of round 5: 13779548 states with mass above t (1.65737%), 1785034 of them outside the known set; the split player wins 0.772112
+M5 round 5: known set    25657322 states ( 3.08600%)  value at the start 0.999643  loss 0.000251, 269 s
+M5    envelope of round 6: 14103663 states with mass above t (1.69635%), 1253579 of them outside the known set; the split player wins 0.789177
+M5 round 6: known set    26910901 states ( 3.23678%)  value at the start 0.999653  loss 0.000241, 314 s
+
+real	5m14.029s
+user	13m59.024s
+sys	1m45.994s

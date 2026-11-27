@@ -1,0 +1,300 @@
+== j11b, 15 folds, ply 1
+eval/luck_rw_j11b_p1.txt: 3686 games, 68.83% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.01% +- 0.36 go on to 32256
+  from 32256: reached by  95.01% |  94.92% +- 0.37 go on to 32512
+  from 32512: reached by  90.18% |  94.40% +- 0.40 go on to 32640
+  from 32640: reached by  85.13% |  96.08% +- 0.35 go on to 32704
+  from 32704: reached by  81.80% |  98.01% +- 0.25 go on to 32736
+  from 32736: reached by  80.17% |  97.33% +- 0.30 go on to 32766
+  from 32766: reached by  78.02% |  88.21% +- 0.60 go on to the 32768 tile
+== j11b, 15 folds, ply 1
+eval/luck_rw_j11b_p1.txt: 3686 games, 68.83% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.01% +- 0.36 go on to 32256
+  from 32256: reached by  95.01% |  94.92% +- 0.37 go on to 32512
+  from 32512: reached by  90.18% |  94.40% +- 0.40 go on to 32640
+  from 32640: reached by  85.13% |  96.08% +- 0.35 go on to 32704
+  from 32704: reached by  81.80% |  98.01% +- 0.25 go on to 32736
+  from 32736: reached by  80.17% |  97.33% +- 0.30 go on to 32766
+  from 32766: reached by  78.02% |  88.21% +- 0.60 go on to the 32768 tile
+== j11b, 15 folds, ply 3
+eval/luck_rw_j11b_p3.txt: 3686 games, 75.53% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.31% +- 0.31 go on to 32256
+  from 32256: reached by  96.31% |  97.27% +- 0.27 go on to 32512
+  from 32512: reached by  93.68% |  95.95% +- 0.34 go on to 32640
+  from 32640: reached by  89.88% |  96.71% +- 0.31 go on to 32704
+  from 32704: reached by  86.92% |  98.69% +- 0.20 go on to 32736
+  from 32736: reached by  85.78% |  98.45% +- 0.22 go on to 32766
+  from 32766: reached by  84.45% |  89.43% +- 0.55 go on to the 32768 tile
+== j11b, 30 folds, ply 1
+eval/luck_rw_j11b_p1.txt: 3686 games, 67.82% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  94.36% +- 0.38 go on to 32256
+  from 32256: reached by  94.36% |  94.51% +- 0.39 go on to 32512
+  from 32512: reached by  89.18% |  94.19% +- 0.41 go on to 32640
+  from 32640: reached by  83.99% |  96.74% +- 0.32 go on to 32704
+  from 32704: reached by  81.25% |  97.66% +- 0.28 go on to 32736
+  from 32736: reached by  79.35% |  97.37% +- 0.30 go on to 32766
+  from 32766: reached by  77.27% |  87.78% +- 0.61 go on to the 32768 tile
+== j11b, 30 folds, ply 3
+eval/luck_rw_j11b_p3.txt: 3686 games, 75.01% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.15% +- 0.32 go on to 32256
+  from 32256: reached by  96.15% |  96.36% +- 0.31 go on to 32512
+  from 32512: reached by  92.65% |  95.96% +- 0.34 go on to 32640
+  from 32640: reached by  88.90% |  96.83% +- 0.31 go on to 32704
+  from 32704: reached by  86.08% |  98.64% +- 0.21 go on to 32736
+  from 32736: reached by  84.92% |  98.59% +- 0.21 go on to 32766
+  from 32766: reached by  83.72% |  89.60% +- 0.55 go on to the 32768 tile
+== j14, 15 folds, ply 1
+eval/luck_rw_j14_p1.txt: 3686 games, 69.26% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  94.74% +- 0.37 go on to 32256
+  from 32256: reached by  94.74% |  95.22% +- 0.36 go on to 32512
+  from 32512: reached by  90.21% |  94.41% +- 0.40 go on to 32640
+  from 32640: reached by  85.16% |  95.99% +- 0.35 go on to 32704
+  from 32704: reached by  81.74% |  97.71% +- 0.27 go on to 32736
+  from 32736: reached by  79.87% |  98.10% +- 0.25 go on to 32766
+  from 32766: reached by  78.35% |  88.40% +- 0.60 go on to the 32768 tile
+== j14, 15 folds, ply 1
+eval/luck_rw_j14_p1.txt: 3686 games, 69.26% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  94.74% +- 0.37 go on to 32256
+  from 32256: reached by  94.74% |  95.22% +- 0.36 go on to 32512
+  from 32512: reached by  90.21% |  94.41% +- 0.40 go on to 32640
+  from 32640: reached by  85.16% |  95.99% +- 0.35 go on to 32704
+  from 32704: reached by  81.74% |  97.71% +- 0.27 go on to 32736
+  from 32736: reached by  79.87% |  98.10% +- 0.25 go on to 32766
+  from 32766: reached by  78.35% |  88.40% +- 0.60 go on to the 32768 tile
+== j14, 15 folds, ply 3
+eval/luck_rw_j14_p3.txt: 3686 games, 75.72% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.45% +- 0.30 go on to 32256
+  from 32256: reached by  96.45% |  96.91% +- 0.29 go on to 32512
+  from 32512: reached by  93.46% |  96.05% +- 0.33 go on to 32640
+  from 32640: reached by  89.77% |  96.95% +- 0.30 go on to 32704
+  from 32704: reached by  87.03% |  98.75% +- 0.20 go on to 32736
+  from 32736: reached by  85.95% |  98.48% +- 0.22 go on to 32766
+  from 32766: reached by  84.64% |  89.46% +- 0.55 go on to the 32768 tile
+== j14, 30 folds, ply 1
+eval/luck_rw_j14_p1.txt: 3686 games, 69.83% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  94.90% +- 0.36 go on to 32256
+  from 32256: reached by  94.90% |  95.05% +- 0.37 go on to 32512
+  from 32512: reached by  90.21% |  94.44% +- 0.40 go on to 32640
+  from 32640: reached by  85.19% |  96.05% +- 0.35 go on to 32704
+  from 32704: reached by  81.82% |  97.91% +- 0.26 go on to 32736
+  from 32736: reached by  80.11% |  97.97% +- 0.26 go on to 32766
+  from 32766: reached by  78.49% |  88.97% +- 0.58 go on to the 32768 tile
+== j14, 30 folds, ply 3
+eval/luck_rw_j14_p3.txt: 3686 games, 75.85% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.07% +- 0.32 go on to 32256
+  from 32256: reached by  96.07% |  96.44% +- 0.31 go on to 32512
+  from 32512: reached by  92.65% |  96.02% +- 0.33 go on to 32640
+  from 32640: reached by  88.96% |  97.32% +- 0.28 go on to 32704
+  from 32704: reached by  86.57% |  98.68% +- 0.20 go on to 32736
+  from 32736: reached by  85.43% |  98.35% +- 0.23 go on to 32766
+  from 32766: reached by  84.02% |  90.28% +- 0.53 go on to the 32768 tile
+== j14, 45 folds, ply 1
+eval/luck_rw_j14_p1.txt: 3686 games, 70.21% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  94.93% +- 0.36 go on to 32256
+  from 32256: reached by  94.93% |  94.68% +- 0.38 go on to 32512
+  from 32512: reached by  89.88% |  94.93% +- 0.38 go on to 32640
+  from 32640: reached by  85.32% |  96.09% +- 0.35 go on to 32704
+  from 32704: reached by  81.99% |  97.72% +- 0.27 go on to 32736
+  from 32736: reached by  80.11% |  98.24% +- 0.24 go on to 32766
+  from 32766: reached by  78.70% |  89.21% +- 0.58 go on to the 32768 tile
+== j14, 45 folds, ply 3
+eval/luck_rw_j14_p3.txt: 3686 games, 76.07% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.12% +- 0.32 go on to 32256
+  from 32256: reached by  96.12% |  96.39% +- 0.31 go on to 32512
+  from 32512: reached by  92.65% |  95.96% +- 0.34 go on to 32640
+  from 32640: reached by  88.90% |  97.35% +- 0.28 go on to 32704
+  from 32704: reached by  86.54% |  98.40% +- 0.22 go on to 32736
+  from 32736: reached by  85.16% |  98.34% +- 0.23 go on to 32766
+  from 32766: reached by  83.75% |  90.83% +- 0.52 go on to the 32768 tile
+== j14, 60 folds, ply 1
+eval/luck_rw_j14_p1.txt: 3686 games, 70.43% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  94.98% +- 0.36 go on to 32256
+  from 32256: reached by  94.98% |  94.94% +- 0.37 go on to 32512
+  from 32512: reached by  90.18% |  95.25% +- 0.37 go on to 32640
+  from 32640: reached by  85.89% |  96.37% +- 0.33 go on to 32704
+  from 32704: reached by  82.77% |  97.74% +- 0.27 go on to 32736
+  from 32736: reached by  80.90% |  98.32% +- 0.24 go on to 32766
+  from 32766: reached by  79.54% |  88.54% +- 0.59 go on to the 32768 tile
+== j14, 60 folds, ply 3
+eval/luck_rw_j14_p3.txt: 3686 games, 75.53% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.20% +- 0.31 go on to 32256
+  from 32256: reached by  96.20% |  96.22% +- 0.32 go on to 32512
+  from 32512: reached by  92.57% |  95.90% +- 0.34 go on to 32640
+  from 32640: reached by  88.77% |  97.28% +- 0.28 go on to 32704
+  from 32704: reached by  86.35% |  98.71% +- 0.20 go on to 32736
+  from 32736: reached by  85.24% |  98.35% +- 0.23 go on to 32766
+  from 32766: reached by  83.83% |  90.10% +- 0.54 go on to the 32768 tile
+== j14, 75 folds, ply 1
+eval/luck_rw_j14_p1.txt: 3686 games, 70.78% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.09% +- 0.36 go on to 32256
+  from 32256: reached by  95.09% |  94.89% +- 0.37 go on to 32512
+  from 32512: reached by  90.23% |  95.10% +- 0.37 go on to 32640
+  from 32640: reached by  85.81% |  96.30% +- 0.34 go on to 32704
+  from 32704: reached by  82.64% |  97.96% +- 0.26 go on to 32736
+  from 32736: reached by  80.95% |  98.29% +- 0.24 go on to 32766
+  from 32766: reached by  79.57% |  88.95% +- 0.58 go on to the 32768 tile
+== j14, 75 folds, ply 3
+eval/luck_rw_j14_p3.txt: 3686 games, 76.21% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.34% +- 0.31 go on to 32256
+  from 32256: reached by  96.34% |  96.06% +- 0.33 go on to 32512
+  from 32512: reached by  92.54% |  96.07% +- 0.33 go on to 32640
+  from 32640: reached by  88.90% |  97.28% +- 0.28 go on to 32704
+  from 32704: reached by  86.49% |  98.90% +- 0.18 go on to 32736
+  from 32736: reached by  85.54% |  98.60% +- 0.21 go on to 32766
+  from 32766: reached by  84.35% |  90.35% +- 0.53 go on to the 32768 tile
+== j14, 90 folds, ply 1
+eval/luck_rw_j14_p1.txt: 3686 games, 70.43% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  94.76% +- 0.37 go on to 32256
+  from 32256: reached by  94.76% |  94.42% +- 0.39 go on to 32512
+  from 32512: reached by  89.47% |  94.85% +- 0.39 go on to 32640
+  from 32640: reached by  84.86% |  96.48% +- 0.33 go on to 32704
+  from 32704: reached by  81.88% |  98.08% +- 0.25 go on to 32736
+  from 32736: reached by  80.30% |  98.34% +- 0.23 go on to 32766
+  from 32766: reached by  78.97% |  89.18% +- 0.58 go on to the 32768 tile
+== j14, 90 folds, ply 3
+eval/luck_rw_j14_p3.txt: 3686 games, 76.40% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.26% +- 0.31 go on to 32256
+  from 32256: reached by  96.26% |  96.31% +- 0.32 go on to 32512
+  from 32512: reached by  92.70% |  96.46% +- 0.32 go on to 32640
+  from 32640: reached by  89.42% |  97.39% +- 0.28 go on to 32704
+  from 32704: reached by  87.09% |  98.82% +- 0.19 go on to 32736
+  from 32736: reached by  86.06% |  98.20% +- 0.24 go on to 32766
+  from 32766: reached by  84.51% |  90.40% +- 0.53 go on to the 32768 tile
+== j14, 105 folds, ply 1
+eval/luck_rw_j14_p1.txt: 3686 games, 70.92% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.14% +- 0.35 go on to 32256
+  from 32256: reached by  95.14% |  94.87% +- 0.37 go on to 32512
+  from 32512: reached by  90.26% |  95.01% +- 0.38 go on to 32640
+  from 32640: reached by  85.76% |  96.49% +- 0.33 go on to 32704
+  from 32704: reached by  82.75% |  98.20% +- 0.24 go on to 32736
+  from 32736: reached by  81.25% |  98.50% +- 0.22 go on to 32766
+  from 32766: reached by  80.03% |  88.61% +- 0.58 go on to the 32768 tile
+== j14, 105 folds, ply 3
+eval/luck_rw_j14_p3.txt: 3686 games, 76.89% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.83% +- 0.29 go on to 32256
+  from 32256: reached by  96.83% |  96.39% +- 0.31 go on to 32512
+  from 32512: reached by  93.33% |  96.13% +- 0.33 go on to 32640
+  from 32640: reached by  89.72% |  97.67% +- 0.26 go on to 32704
+  from 32704: reached by  87.63% |  98.82% +- 0.19 go on to 32736
+  from 32736: reached by  86.60% |  98.37% +- 0.22 go on to 32766
+  from 32766: reached by  85.19% |  90.25% +- 0.53 go on to the 32768 tile
+== j14, 120 folds, ply 1
+eval/luck_rw_j14_p1.txt: 3686 games, 70.62% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.12% +- 0.35 go on to 32256
+  from 32256: reached by  95.12% |  94.47% +- 0.39 go on to 32512
+  from 32512: reached by  89.85% |  94.60% +- 0.39 go on to 32640
+  from 32640: reached by  85.00% |  96.52% +- 0.33 go on to 32704
+  from 32704: reached by  82.04% |  98.15% +- 0.25 go on to 32736
+  from 32736: reached by  80.52% |  98.48% +- 0.22 go on to 32766
+  from 32766: reached by  79.30% |  89.05% +- 0.58 go on to the 32768 tile
+== j14, 120 folds, ply 3
+eval/luck_rw_j14_p3.txt: 3686 games, 77.67% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.55% +- 0.30 go on to 32256
+  from 32256: reached by  96.55% |  96.97% +- 0.29 go on to 32512
+  from 32512: reached by  93.62% |  96.35% +- 0.32 go on to 32640
+  from 32640: reached by  90.21% |  97.62% +- 0.26 go on to 32704
+  from 32704: reached by  88.06% |  98.95% +- 0.18 go on to 32736
+  from 32736: reached by  87.14% |  98.38% +- 0.22 go on to 32766
+  from 32766: reached by  85.73% |  90.60% +- 0.52 go on to the 32768 tile
+== j14, 135 folds, ply 1
+eval/luck_rw_j14_p1.txt: 3686 games, 70.18% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.31% +- 0.35 go on to 32256
+  from 32256: reached by  95.31% |  94.16% +- 0.40 go on to 32512
+  from 32512: reached by  89.74% |  94.74% +- 0.39 go on to 32640
+  from 32640: reached by  85.02% |  96.55% +- 0.33 go on to 32704
+  from 32704: reached by  82.09% |  98.02% +- 0.25 go on to 32736
+  from 32736: reached by  80.47% |  98.38% +- 0.23 go on to 32766
+  from 32766: reached by  79.16% |  88.66% +- 0.59 go on to the 32768 tile
+== j14, 135 folds, ply 3
+eval/luck_rw_j14_p3.txt: 3686 games, 76.40% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.64% +- 0.30 go on to 32256
+  from 32256: reached by  96.64% |  96.66% +- 0.30 go on to 32512
+  from 32512: reached by  93.41% |  96.51% +- 0.31 go on to 32640
+  from 32640: reached by  90.15% |  97.17% +- 0.29 go on to 32704
+  from 32704: reached by  87.60% |  98.73% +- 0.20 go on to 32736
+  from 32736: reached by  86.49% |  98.46% +- 0.22 go on to 32766
+  from 32766: reached by  85.16% |  89.71% +- 0.54 go on to the 32768 tile
+== j14, 150 folds, ply 1
+eval/luck_rw_j14_p1.txt: 3686 games, 70.13% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.25% +- 0.35 go on to 32256
+  from 32256: reached by  95.25% |  94.50% +- 0.38 go on to 32512
+  from 32512: reached by  90.02% |  94.73% +- 0.39 go on to 32640
+  from 32640: reached by  85.27% |  96.66% +- 0.32 go on to 32704
+  from 32704: reached by  82.42% |  97.96% +- 0.26 go on to 32736
+  from 32736: reached by  80.74% |  98.25% +- 0.24 go on to 32766
+  from 32766: reached by  79.33% |  88.41% +- 0.59 go on to the 32768 tile
+== j14, 150 folds, ply 3
+eval/luck_rw_j14_p3.txt: 3686 games, 76.97% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.45% +- 0.30 go on to 32256
+  from 32256: reached by  96.45% |  96.99% +- 0.29 go on to 32512
+  from 32512: reached by  93.54% |  96.64% +- 0.31 go on to 32640
+  from 32640: reached by  90.40% |  97.51% +- 0.27 go on to 32704
+  from 32704: reached by  88.14% |  98.83% +- 0.19 go on to 32736
+  from 32736: reached by  87.11% |  98.29% +- 0.23 go on to 32766
+  from 32766: reached by  85.62% |  89.89% +- 0.54 go on to the 32768 tile
+== j14, 165 folds, ply 1
+eval/luck_rw_j14_p1.txt: 3686 games, 70.40% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.31% +- 0.35 go on to 32256
+  from 32256: reached by  95.31% |  94.82% +- 0.37 go on to 32512
+  from 32512: reached by  90.37% |  94.84% +- 0.38 go on to 32640
+  from 32640: reached by  85.70% |  96.52% +- 0.33 go on to 32704
+  from 32704: reached by  82.72% |  97.97% +- 0.26 go on to 32736
+  from 32736: reached by  81.04% |  98.49% +- 0.22 go on to 32766
+  from 32766: reached by  79.82% |  88.21% +- 0.59 go on to the 32768 tile
+== j14, 165 folds, ply 3
+eval/luck_rw_j14_p3.txt: 3686 games, 77.84% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.47% +- 0.30 go on to 32256
+  from 32256: reached by  96.47% |  96.88% +- 0.29 go on to 32512
+  from 32512: reached by  93.46% |  96.52% +- 0.31 go on to 32640
+  from 32640: reached by  90.21% |  97.62% +- 0.26 go on to 32704
+  from 32704: reached by  88.06% |  99.04% +- 0.17 go on to 32736
+  from 32736: reached by  87.22% |  98.35% +- 0.22 go on to 32766
+  from 32766: reached by  85.78% |  90.73% +- 0.52 go on to the 32768 tile
+== j14, 180 folds, ply 1
+eval/luck_rw_j14_p1.txt: 3686 games, 72.30% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  95.58% +- 0.34 go on to 32256
+  from 32256: reached by  95.58% |  95.17% +- 0.36 go on to 32512
+  from 32512: reached by  90.97% |  95.20% +- 0.37 go on to 32640
+  from 32640: reached by  86.60% |  96.71% +- 0.32 go on to 32704
+  from 32704: reached by  83.75% |  98.25% +- 0.24 go on to 32736
+  from 32736: reached by  82.28% |  98.48% +- 0.22 go on to 32766
+  from 32766: reached by  81.04% |  89.22% +- 0.57 go on to the 32768 tile
+== j14, 180 folds, ply 3
+eval/luck_rw_j14_p3.txt: 3686 games, 77.27% make the 32768
+  from 30720: reached by 100.00% | 100.00% +- 0.00 go on to 31744
+  from 31744: reached by 100.00% |  96.39% +- 0.31 go on to 32256
+  from 32256: reached by  96.39% |  96.90% +- 0.29 go on to 32512
+  from 32512: reached by  93.41% |  96.75% +- 0.30 go on to 32640
+  from 32640: reached by  90.37% |  97.21% +- 0.29 go on to 32704
+  from 32704: reached by  87.85% |  99.10% +- 0.17 go on to 32736
+  from 32736: reached by  87.06% |  98.38% +- 0.22 go on to 32766
+  from 32766: reached by  85.65% |  90.21% +- 0.53 go on to the 32768 tile

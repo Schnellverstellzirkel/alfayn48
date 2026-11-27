@@ -1,0 +1,65 @@
+1122 arrangements seen on 4204698 boards of tile sum 31744 and more, 302 listed (seen at least 10 times), they hold 99.950% of the boards
+G = 8, 302 arrangements in 10 families, tile sums 31744 to 32848, 223748445337 states (16 bits)
+   family 14 13 12 11 10 9 8 8 : 8 chain tiles, chain sum 32768, 49 arrangements, first 14 13 12 11 / 10  9  8  8 /  .  .  .  . /  .  .  .  .
+   family 14 13 12 11 9 8 8 : 7 chain tiles, chain sum 31744, 9 arrangements, first 14 13 12 11 /  9  8  8  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 11 10 8 8 : 7 chain tiles, chain sum 32256, 8 arrangements, first 14 13 12 11 / 10  8  8  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 11 10 9 8 : 7 chain tiles, chain sum 32512, 80 arrangements, first 14 13 12 11 / 10  9  8  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 11 9 8 : 6 chain tiles, chain sum 31488, 16 arrangements, first 14 13 12 11 /  9  8  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 11 10 8 : 6 chain tiles, chain sum 32000, 27 arrangements, first 14 13 12 11 / 10  8  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 11 10 9 9 : 7 chain tiles, chain sum 32768, 29 arrangements, first 11 12 13 14 / 10  9  9  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 11 9 9 : 6 chain tiles, chain sum 31744, 6 arrangements, first 14 13 12 11 /  9  9  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 11 10 9 : 6 chain tiles, chain sum 32256, 33 arrangements, first 14 13 12 11 / 10  9  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 11 10 : 5 chain tiles, chain sum 31744, 45 arrangements, first 14 13 12 11 / 10  .  .  . /  .  .  .  . /  .  .  .  .
+probe: 821203 of 845174 boards are in the table
+  tile sum 32704, 2.0% of the states, 60 s
+  tile sum 32564, 3.8% of the states, 121 s
+  tile sum 32526, 5.6% of the states, 182 s
+  tile sum 32488, 7.5% of the states, 244 s
+  tile sum 32446, 9.2% of the states, 305 s
+  tile sum 32386, 11.0% of the states, 365 s
+  tile sum 32300, 12.8% of the states, 426 s
+  tile sum 32248, 14.9% of the states, 487 s
+  tile sum 32192, 16.8% of the states, 547 s
+  tile sum 32096, 18.7% of the states, 607 s
+  tile sum 32062, 21.0% of the states, 675 s
+  tile sum 32058, 23.1% of the states, 740 s
+  tile sum 32054, 25.2% of the states, 803 s
+  tile sum 32050, 27.2% of the states, 867 s
+  tile sum 32046, 29.2% of the states, 931 s
+  tile sum 32042, 31.2% of the states, 994 s
+  tile sum 32038, 33.2% of the states, 1057 s
+  tile sum 32034, 35.1% of the states, 1119 s
+  tile sum 32030, 37.1% of the states, 1182 s
+  tile sum 32026, 39.1% of the states, 1246 s
+  tile sum 32022, 41.0% of the states, 1308 s
+  tile sum 32018, 42.9% of the states, 1369 s
+  tile sum 32014, 44.8% of the states, 1430 s
+  tile sum 32010, 46.7% of the states, 1492 s
+  tile sum 32006, 48.5% of the states, 1553 s
+  tile sum 32002, 50.4% of the states, 1615 s
+  tile sum 31998, 52.3% of the states, 1677 s
+  tile sum 31994, 54.2% of the states, 1740 s
+  tile sum 31990, 56.0% of the states, 1800 s
+  tile sum 31984, 58.7% of the states, 1889 s
+  tile sum 31978, 61.3% of the states, 1974 s
+  tile sum 31972, 63.8% of the states, 2057 s
+  tile sum 31966, 66.2% of the states, 2137 s
+  tile sum 31960, 68.5% of the states, 2214 s
+  tile sum 31954, 70.7% of the states, 2287 s
+  tile sum 31948, 72.9% of the states, 2357 s
+  tile sum 31942, 74.9% of the states, 2425 s
+  tile sum 31936, 76.9% of the states, 2490 s
+  tile sum 31930, 78.8% of the states, 2553 s
+  tile sum 31924, 80.5% of the states, 2613 s
+  tile sum 31916, 82.7% of the states, 2686 s
+  tile sum 31908, 84.7% of the states, 2752 s
+  tile sum 31900, 86.5% of the states, 2813 s
+  tile sum 31890, 88.6% of the states, 2881 s
+  tile sum 31880, 90.5% of the states, 2944 s
+  tile sum 31868, 92.5% of the states, 3012 s
+  tile sum 31854, 94.5% of the states, 3077 s
+  tile sum 31836, 96.3% of the states, 3140 s
+  tile sum 31804, 98.2% of the states, 3203 s
+solved in 3259 s, 6.87e7 states per second
+mask table: 30761083415 states with advice (13.75% of all), eps 0.0002
+probe: mean value 0.82430 over 821203 boards (all 845174 boards, the others at 0: 0.80093) | lowest 0.0000, tenth 0.8173, median 0.8307, highest 1.0000

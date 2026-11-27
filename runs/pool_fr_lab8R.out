@@ -1,0 +1,4 @@
+frames in play: 55
+luck | --blkmask or --labmask: 390851 moves with advice from the table, 38311 of them changed the move of the search
+luck | /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin | ply 3 | from /mnt/steamlibrary/g2048math/pools/f94_3ply_31744.bin | 3686 games | seed 7 | 16384 100.00% | 32768 81.20% +- 0.64 (plain count) | 0.03 s per game per core
+32768 80.76% +- 0.47 luck-adjusted | plain count 81.20% +- 0.64 | 3686 games | variance ratio 1.9

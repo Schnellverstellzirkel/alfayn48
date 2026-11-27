@@ -1,0 +1,16 @@
+inforelax 2 rows, G = 7, K = 1: 6588344 states solved in 1.2 s, start layout ..../X..., optimum 0.873003
+optimal policy on the 200 sequences: wins 0.8800 +- 0.0230, 63.5 moves per game, 65.1 moves per won game, at most 229 steps
+boards met at step t by the full search, mean of 50 sequences (largest 9766 at step 43):
+   t0:1 t1:3 t2:9 t3:23 t4:54 t5:119 t6:245 t7:456 t8:782 t9:1203 t10:1706 t11:2243 t12:2827 t15:4616 t20:6095 t25:7802 t30:7940 t35:7535 t40:8969 t45:8714 t50:8766 t55:7327 t60:3801 t65:3202 t70:1966 t75:882 t80:464 t85:168 t90:16 t95:8 t100:1
+W = 0 (no penalty)               lower 0.00000  upper 1.00000 +- 0.00000  (optimum 0.87300, gap up +0.12700, gap down -0.87300)  sd/seq 0.0000  nodes/seq 399845 (max 422997)  17.0 s
+    the same with a stop at the first winning line: upper 1.00000, nodes/seq 1852 (max 8579)  0.1 s
+W = V* exactly                   lower 0.87300  upper 0.87300 +- 0.00000  (optimum 0.87300, gap up +0.00000, gap down +0.00000)  sd/seq 0.0000  nodes/seq 399845 (max 422997)  24.5 s
+    check: smallest and largest inner value over the sequences 0.873003413673 0.873003413673
+    check: largest |inner value - optimum| over the sequences = 0.000e0
+W = V* + noise 0.01              lower 0.84533  upper 1.17105 +- 0.00185  (optimum 0.87300, gap up +0.29804, gap down -0.02768)  sd/seq 0.0262  nodes/seq 399845 (max 422997)  24.2 s
+W = V* + noise 0.03              lower 0.76488  upper 1.92123 +- 0.00635  (optimum 0.87300, gap up +1.04823, gap down -0.10812)  sd/seq 0.0899  nodes/seq 399845 (max 422997)  24.4 s
+W = V* + noise 0.1               lower 0.48294  upper 4.82491 +- 0.01900  (optimum 0.87300, gap up +3.95191, gap down -0.39006)  sd/seq 0.2687  nodes/seq 399845 (max 422997)  24.5 s
+W = V* rounded to 0.05           lower 0.82105  upper 1.12693 +- 0.00212  (optimum 0.87300, gap up +0.25392, gap down -0.05195)  sd/seq 0.0300  nodes/seq 399845 (max 422997)  24.3 s
+W = V* rounded to 0.2            lower 0.62253  upper 1.57305 +- 0.00665  (optimum 0.87300, gap up +0.70005, gap down -0.25047)  sd/seq 0.0941  nodes/seq 399845 (max 422997)  24.0 s
+W = value of greedy(V*+noise 0.1) lower 0.76731  upper 1.86021 +- 0.00623  (optimum 0.87300, gap up +0.98721, gap down -0.10570)  sd/seq 0.0881  nodes/seq 399845 (max 422997)  23.5 s
+W = value of greedy(V*+noise 0.3) lower 0.51901  upper 3.26861 +- 0.01516  (optimum 0.87300, gap up +2.39561, gap down -0.35399)  sd/seq 0.2144  nodes/seq 399845 (max 422997)  22.5 s

@@ -1,0 +1,9 @@
+2000 games at 1-ply, 8192: network alone 97.30%, with the sliding policies 96.35% (lost 54, gained 35, sign test p = 0.0558)
+2000 games at 1-ply, 16384: network alone 85.80%, with the sliding policies 84.90% (lost 187, gained 169, sign test p = 0.3676)
+2000 games at 1-ply, 32768: network alone 26.85%, with the sliding policies 26.05% (lost 263, gained 247, sign test p = 0.5066)
+level 10 (top row 1024 to 128): 0.0% of games enter; per entering game 0 policy moves, 0.0% differ from the 1-ply move, -0.00 boards where the stored move is not usable; games with a goal tile 0.0%, with a safe goal tile 0.0%, with the collapse done 0.0%
+    first entry with the second row in the order of the top row (A left of B): 0.0% of entering games; safe goal tile 0.0%, collapse done 0.0%
+    first entry with the snake order (B left of A): 0.0% of entering games; safe goal tile 0.0%, collapse done 0.0%
+level 11 (top row 2048 to 256): 95.2% of games enter; per entering game 29 policy moves, 50.6% differ from the 1-ply move, 0.01 boards where the stored move is not usable; games with a goal tile 99.1%, with a safe goal tile 99.0%, with the collapse done 99.0%
+    first entry with the second row in the order of the top row (A left of B): 5.3% of entering games; safe goal tile 100.0%, collapse done 100.0%
+    first entry with the snake order (B left of A): 94.7% of entering games; safe goal tile 98.9%, collapse done 98.9%

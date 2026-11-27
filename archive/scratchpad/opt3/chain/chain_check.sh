@@ -1,0 +1,5 @@
+#!/bin/bash
+# data agent 2026-11-27 09:55: option 1 store check before the sq8y probe: repr_chain on the 11-25 store with an empty probe, so the
+# border is valued by uni8q. V_check must equal V_A (solve A) if the store reproduces uni8q; V_chain here is the chain with uni8q's border.
+cd /home/amipo/workspace/Glass-of-water/g2048
+RAYON_NUM_THREADS=2 timeout 3600 /usr/bin/time -f "%e s %M KB" target/release/repr_chain /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/opt3/cut32512_eps9999_A.bin /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/opt3/cut32512_epsfringe_A.bin /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/opt3/chain/empty_probe.txt /mnt/steamlibrary/g2048math/pools/our32512.bin /mnt/steamlibrary/g2048math/blkz/uni8q /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/opt3/chain/chain32512_check.txt

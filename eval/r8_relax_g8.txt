@@ -1,0 +1,12 @@
+inforelax 2 rows, G = 8, K = 0: 16777216 states solved in 3.6 s, start layout ..../...., optimum 0.869756
+optimal policy on the 60 sequences: wins 0.7833 +- 0.0532, 121.1 moves per game, 124.7 moves per won game, at most 517 steps
+boards met at step t by the full search, mean of 50 sequences (largest 10502 at step 83):
+   t0:1 t1:2 t2:7 t3:15 t4:29 t5:57 t6:96 t7:160 t8:255 t9:381 t10:542 t11:741 t12:985 t15:1830 t20:3189 t25:4667 t30:5814 t35:6251 t40:7356 t45:8379 t50:8628 t55:8822 t60:7694 t65:7275 t70:8514 t75:9018 t80:10140 t85:10300 t90:8394 t95:8683 t100:9578 t105:8430 t110:8136 t115:5897 t120:4194 t125:4604 t130:3946 t135:3044 t140:2356 t145:1406 t150:991 t155:1229 t160:1036 t165:589 t170:301 t175:57 t180:19 t185:9 t190:3 t195:0
+W = 0 (no penalty)               lower 0.00000  upper 1.00000 +- 0.00000  (optimum 0.86976, gap up +0.13024, gap down -0.86976)  sd/seq 0.0000  nodes/seq 907198 (max 939035)  12.3 s
+    the same with a stop at the first winning line: upper 1.00000, nodes/seq 1140 (max 8298)  0.0 s
+W = V* exactly                   lower 0.86976  upper 0.86976 +- 0.00000  (optimum 0.86976, gap up -0.00000, gap down +0.00000)  sd/seq 0.0000  nodes/seq 907198 (max 939035)  19.1 s
+    check: smallest and largest inner value over the sequences 0.869755862388 0.869755862388
+    check: largest |inner value - optimum| over the sequences = 1.110e-16
+W = V* + noise 0.01              lower 0.81128  upper 1.69578 +- 0.00554  (optimum 0.86976, gap up +0.82603, gap down -0.05848)  sd/seq 0.0429  nodes/seq 907198 (max 939035)  19.5 s
+W = V* + noise 0.03              lower 0.67671  upper 3.59659 +- 0.01404  (optimum 0.86976, gap up +2.72684, gap down -0.19305)  sd/seq 0.1088  nodes/seq 907198 (max 939035)  19.3 s
+W = V* + noise 0.1               lower 0.32056  upper 10.70147 +- 0.04632  (optimum 0.86976, gap up +9.83172, gap down -0.54919)  sd/seq 0.3588  nodes/seq 907198 (max 939035)  19.2 s

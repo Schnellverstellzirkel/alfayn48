@@ -1,0 +1,65 @@
+3 rows, G = 7, 4 blocks, 8 free cells, 495 layouts: 2853576495 states, largest layer 41247360 states, solved in 604 s
+best start layout X.../XX../X... with one spawn: optimum 0.986022
+pass 1, optimal policy: win 0.986022 + dead 0.013978 = 1.000000000; 242488144 states visited, 66.83 moves per game, 983 s
+   concrete envelope t = 1e-7: 1001972 states, 0.1433% of the visits outside
+   concrete envelope t = 1e-8: 3223402 states, 0.0374% of the visits outside
+   concrete envelope t = 1e-9: 9159179 states, 0.0079% of the visits outside
+A1. Change of the value when one tile changes. V of the changed board against V of the board. Values are stored in steps of 1.5e-5.
+    regret = loss, on the changed board, of the move that is best on the board (0 when the best move is the same). Percentiles: 0 = below 1e-6, else +-12%.
+  weighted by the visit probability (states above 1e-10)
+  tile  change                 weight (tiles per game)   mean|dV|    median       p90       p99   best move differs      not legal there   mean regret   regret > 0.001
+     2  becomes 4                              148.510   0.022375   3.5e-4   1.1e-2   8.9e-1              47.51%               10.97%   0.037037         22.74%
+     2  to nearest empty cell                  103.588   0.002211   7.1e-5   2.8e-3   3.5e-2              48.53%                9.37%   0.011665         19.18%
+     2  to random empty cell                   103.588   0.002322   1.1e-4   2.8e-3   3.5e-2              48.79%               10.41%   0.011714         18.92%
+     4  becomes 8                              112.962   0.034388   8.9e-4   5.6e-2   8.9e-1              45.15%               10.71%   0.028963         22.76%
+     4  becomes 2                              112.962   0.024343   2.8e-4   1.1e-2   8.9e-1              54.28%                9.47%   0.031038         24.28%
+     4  to nearest empty cell                   81.044   0.010238   2.8e-4   8.9e-3   2.2e-1              54.35%                9.73%   0.042031         29.95%
+     4  to random empty cell                    81.044   0.010402   3.5e-4   8.9e-3   2.2e-1              55.27%               11.24%   0.042115         29.54%
+     8  becomes 16                              68.399   0.062326   2.8e-3   1.4e-1   1.0e0              47.28%                5.98%   0.034890         30.08%
+     8  becomes 4                               68.399   0.038841   8.9e-4   2.8e-2   1.0e0              46.71%                5.92%   0.029919         24.23%
+     8  to nearest empty cell                   48.207   0.026925   2.2e-3   5.6e-2   5.6e-1              61.46%                6.03%   0.089198         48.23%
+     8  to random empty cell                    48.207   0.027859   2.8e-3   7.1e-2   5.6e-1              61.34%                6.75%   0.089520         47.57%
+    16  becomes 32                              51.048   0.068177   3.5e-3   1.8e-1   8.9e-1              37.50%                4.90%   0.024412         19.37%
+    16  becomes 8                               51.048   0.051596   3.5e-3   1.1e-1   1.0e0              50.91%                4.60%   0.036889         35.26%
+    16  to nearest empty cell                   34.136   0.059231   1.4e-2   1.1e-1   8.9e-1              66.50%                9.75%   0.134660         54.36%
+    16  to random empty cell                    34.136   0.059921   1.4e-2   1.1e-1   8.9e-1              66.32%               10.09%   0.133618         53.42%
+    32  becomes 64                              31.920   0.073928   4.5e-3   1.8e-1   1.0e0              42.14%                2.77%   0.035898         14.99%
+    32  becomes 16                              31.920   0.103636   7.1e-3   2.8e-1   1.0e0              42.45%                2.40%   0.050649         32.57%
+    32  to nearest empty cell                   21.144   0.119517   3.5e-2   3.5e-1   8.9e-1              64.59%                9.93%   0.150354         51.26%
+    32  to random empty cell                    21.144   0.120369   4.5e-2   3.5e-1   8.9e-1              64.50%               10.27%   0.146188         50.81%
+  unweighted, states with a visit probability above 1e-9
+  tile  change                                 samples   mean|dV|    median       p90       p99   best move differs      not legal there   mean regret   regret > 0.001
+     2  becomes 4                             19413454   0.090575   2.8e-2   2.2e-1   8.9e-1              43.57%                9.54%   0.044161         27.86%
+     2  to nearest empty cell                 11737742   0.083733   1.8e-2   2.8e-1   7.1e-1              53.94%               11.63%   0.064760         39.56%
+     2  to random empty cell                  11737742   0.084791   1.8e-2   2.8e-1   7.1e-1              54.58%               12.57%   0.064683         39.38%
+     4  becomes 8                             16798926   0.121056   4.5e-2   3.5e-1   8.9e-1              40.75%                9.36%   0.036485         25.42%
+     4  becomes 2                             16798926   0.087924   2.2e-2   2.2e-1   8.9e-1              47.53%                9.32%   0.039002         31.41%
+     4  to nearest empty cell                 10481860   0.096973   2.8e-2   2.8e-1   7.1e-1              55.07%                9.97%   0.078197         42.41%
+     4  to random empty cell                  10481860   0.098286   2.8e-2   2.8e-1   7.1e-1              55.63%               10.80%   0.077991         42.21%
+     8  becomes 16                            10782903   0.151537   7.1e-2   4.5e-1   8.9e-1              38.60%                7.00%   0.034835         25.56%
+     8  becomes 4                             10782903   0.106287   3.5e-2   2.8e-1   8.9e-1              42.91%                6.66%   0.040643         30.76%
+     8  to nearest empty cell                  6779633   0.138217   5.6e-2   3.5e-1   8.9e-1              59.62%                9.55%   0.098940         47.73%
+     8  to random empty cell                   6779633   0.139707   5.6e-2   4.5e-1   8.9e-1              60.00%               10.26%   0.098533         47.41%
+    16  becomes 32                             7248914   0.178670   8.9e-2   5.6e-1   8.9e-1              34.20%                4.58%   0.030832         23.00%
+    16  becomes 8                              7248914   0.131530   4.5e-2   3.5e-1   1.0e0              38.63%                4.33%   0.038240         29.61%
+    16  to nearest empty cell                  4485073   0.182603   8.9e-2   4.5e-1   8.9e-1              61.99%                8.07%   0.116226         51.42%
+    16  to random empty cell                   4485073   0.183899   1.1e-1   4.5e-1   8.9e-1              62.19%                8.54%   0.115548         51.15%
+    32  becomes 64                             5086367   0.222766   1.1e-1   7.1e-1   1.0e0              32.09%                2.82%   0.025421         16.67%
+    32  becomes 16                             5086367   0.177837   7.1e-2   5.6e-1   1.0e0              33.36%                2.55%   0.034232         26.56%
+    32  to nearest empty cell                  3071185   0.240621   1.4e-1   5.6e-1   1.0e0              63.16%                7.14%   0.131353         52.70%
+    32  to random empty cell                   3071185   0.241146   1.4e-1   5.6e-1   1.0e0              63.31%                7.49%   0.130909         52.52%
+A1 done, 983 s
+A2. Abstractions on the envelope: 9159179 states with a visit probability above 1e-9, 66.830 visits per game. aN: kind a, tiles up to 2^N are small.
+    spread = |V - mean of the class| weighted by the visit probability. Loss estimate = sum over the visits of (best value - value of the class move), first order.
+  abs    classes  compression  mean spread  max spread  max range   classes with 2+ best moves   their mass   mass not on the majority move   loss est. majority   loss est. best mean value
+  a1    6312841         1.45     0.000839      0.9895     1.0000                       17.81%       51.13%                          17.72%             0.338246                    0.012867
+  a2    2869058         3.19     0.002108      1.0000     1.0000                       42.69%       89.51%                          28.43%             0.660149                    0.114444
+  a3    1544593         5.93     0.002722      1.0000     1.0000                       54.49%       96.43%                          33.98%             0.927291                    0.194764
+  a4     898607        10.19     0.003285      1.0000     1.0000                       63.06%       97.98%                          36.81%             1.162521                    0.274904
+  b1    6312841         1.45     0.000839      0.9895     1.0000                       17.81%       51.13%                          17.72%             0.338246                    0.012867
+  b2    1230950         7.44     0.002450      1.0000     1.0000                       58.83%       93.34%                          37.36%             1.107588                    0.203250
+  b3     278075        32.94     0.003142      1.0000     1.0000                       71.90%       97.27%                          45.84%             1.405828                    0.459529
+  b4      72557       126.23     0.004056      1.0000     1.0000                       77.77%       98.35%                          51.90%             2.385033                    0.695450
+  c2    2359658         3.88     0.002044      1.0000     1.0000                       39.48%       85.32%                          24.84%             0.766868                    0.121620
+  c3     651338        14.06     0.002849      1.0000     1.0000                       51.78%       93.32%                          35.50%             1.171080                    0.340233
+  c4     210906        43.43     0.003790      1.0000     1.0000                       56.70%       95.03%                          42.99%             2.129693                    0.561117

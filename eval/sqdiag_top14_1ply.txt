@@ -1,0 +1,13 @@
+2000 games at 1-ply
+network alone: enters the table region 40.9% (819 of 2000), reaches 32768 from there 64.2% (526 of 819)
+with the table: enters 40.9% (819 of 2000), reaches 32768 from there 80.2% (657 of 819)
+games with a goal exit (512 made, lock in place): 0.0% (0 of 819) of entering games, win rate 0.0% (0 of 0)
+games with no break exit: 7.3% (60 of 819) of entering games, win rate 0.0% (0 of 60)
+games with 1 or 2 break exits: 92.6% (758 of 819) of entering games, win rate 86.5% (656 of 758)
+games with 3 or more break exits: 0.1% (1 of 819) of entering games, win rate 100.0% (1 of 1)
+break exits per entering game: 1.00; forced (no move stays inside): 25.7% of them; table moves per entering game: 219
+lost entering games: 162
+   died on a board inside the table: 40.1% (65 of 162)
+   died outside, last exit was a goal exit: 0.0% (0 of 162); moves from that exit to the death: median 0, 10th to 90th percentile 0 to 0
+   died outside, last exit was a break exit: 59.9% (97 of 162); moves from that exit to the death: median 3, 10th to 90th percentile 1 to 134
+sum of the free tiles at the first break exit: median 524, 10th to 90th percentile 278 to 550

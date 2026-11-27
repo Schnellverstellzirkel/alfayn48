@@ -1,0 +1,44 @@
+== /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/r6_scale/out_b44_g6k10_m3s_1.txt
+4 rows, G = 6, 10 blocks: 373621248 states. Best start layout ..XX/X.XX/X.XX/X..X with one spawn: optimum 0.489119
+M3a. exact value of the greedy policy of the noisy guide from that start: sigma 0.01 -> 0.482833 | sigma 0.03 -> 0.461597 | sigma 0.1 -> 0.336864
+M3S sigma 0.03 delta 0.05: the split player of the guide wins 0.433614; states with mass above 0: 5197922, 11 s
+M3B t  1.00e-6 states       82210 share   0.022004% value 0.484028 loss 0.005091, 14 s
+M3C t  1.00e-6 states       97837 share   0.026186% value 0.483400 loss 0.005718 | split player wins 0.447216, 26 s
+M3B t  1.00e-7 states      198087 share   0.053018% value 0.487179 loss 0.001940, 29 s
+M3C t  1.00e-7 states      245349 share   0.065668% value 0.488221 loss 0.000898 | split player wins 0.448263, 42 s
+m3s 1e-6,1e-7 wall 41.72 s rss 1608460 kB
+== /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/r6_scale/out_b44_g6k10_m3s_2.txt
+4 rows, G = 6, 10 blocks: 373621248 states. Best start layout ..XX/X.XX/X.XX/X..X with one spawn: optimum 0.489119
+M3a. exact value of the greedy policy of the noisy guide from that start: sigma 0.01 -> 0.482833 | sigma 0.03 -> 0.461597 | sigma 0.1 -> 0.336864
+M3S sigma 0.03 delta 0.05: the split player of the guide wins 0.433614; states with mass above 0: 5197922, 11 s
+M3B t  1.00e-8 states      388776 share   0.104056% value 0.488258 loss 0.000861, 13 s
+M3C t  1.00e-8 states      481552 share   0.128888% value 0.488735 loss 0.000384 | split player wins 0.449276, 26 s
+M3B t  1.00e-9 states      654734 share   0.175240% value 0.488700 loss 0.000418, 29 s
+M3C t  1.00e-9 states      818588 share   0.219096% value 0.488995 loss 0.000124 | split player wins 0.449329, 41 s
+m3s 1e-8,1e-9 wall 41.60 s rss 1608476 kB
+== /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/r6_scale/out_b44_g6k10_m5_1e-7.txt
+4 rows, G = 6, 10 blocks: 373621248 states. Best start layout ..XX/X.XX/X.XX/X..X with one spawn: optimum 0.489119
+M3a. exact value of the greedy policy of the noisy guide from that start: sigma 0.01 -> 0.482833 | sigma 0.03 -> 0.461597 | sigma 0.1 -> 0.336864
+M5 (known set grows) frozen player, blocks stay in the start layout: value 0.000000, 2 s
+M5 forward under the frozen player: win 0.000000, 12 s
+M5 round 0: known set          92 states ( 0.00002%)  value at the start 0.000000  loss 0.489119, 14 s
+M5    envelope of round 1: 964626 states with mass above t (0.25818%), 964534 of them outside the known set; the split player wins 0.000000
+M5 round 1: known set      964626 states ( 0.25818%)  value at the start 0.000000  loss 0.489119, 30 s
+M5    envelope of round 2: 964626 states with mass above t (0.25818%), 0 of them outside the known set; the split player wins 0.000000
+M5 round 2: known set      964626 states ( 0.25818%)  value at the start 0.000000  loss 0.489119, 47 s
+M5    envelope of round 3: 964626 states with mass above t (0.25818%), 0 of them outside the known set; the split player wins 0.000000
+M5 round 3: known set      964626 states ( 0.25818%)  value at the start 0.000000  loss 0.489119, 62 s
+m5 1e-7 wall 62.42 s rss 1333976 kB
+== /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/r6_scale/out_b44_g6k10_m5_1e-8.txt
+4 rows, G = 6, 10 blocks: 373621248 states. Best start layout ..XX/X.XX/X.XX/X..X with one spawn: optimum 0.489119
+M3a. exact value of the greedy policy of the noisy guide from that start: sigma 0.01 -> 0.482833 | sigma 0.03 -> 0.461597 | sigma 0.1 -> 0.336864
+M5 (known set grows) frozen player, blocks stay in the start layout: value 0.000000, 2 s
+M5 forward under the frozen player: win 0.000000, 12 s
+M5 round 0: known set          92 states ( 0.00002%)  value at the start 0.000000  loss 0.489119, 14 s
+M5    envelope of round 1: 1917772 states with mass above t (0.51329%), 1917680 of them outside the known set; the split player wins 0.000000
+M5 round 1: known set     1917772 states ( 0.51329%)  value at the start 0.000000  loss 0.489119, 31 s
+M5    envelope of round 2: 1917772 states with mass above t (0.51329%), 0 of them outside the known set; the split player wins 0.000000
+M5 round 2: known set     1917772 states ( 0.51329%)  value at the start 0.000000  loss 0.489119, 48 s
+M5    envelope of round 3: 1917772 states with mass above t (0.51329%), 0 of them outside the known set; the split player wins 0.000000
+M5 round 3: known set     1917772 states ( 0.51329%)  value at the start 0.000000  loss 0.489119, 64 s
+m5 1e-8 wall 63.78 s rss 1334704 kB

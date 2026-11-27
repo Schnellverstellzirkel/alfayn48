@@ -1,0 +1,21 @@
+f94_32192_6_8 | net | f94 | goal merge made by 98.01% +- 0.23 of 3559 games (plain count)
+f94_32192_6_8 | mix | f94 | goal merge made by 98.88% +- 0.18 of 3559 games (plain count)
+f94_32448_6_8 | net | f94 | goal merge made by 98.86% +- 0.18 of 3432 games (plain count)
+f94_32448_6_8 | mix | f94 | goal merge made by 99.24% +- 0.15 of 3432 games (plain count)
+f94_32576_6_8 | net | f94 | goal merge made by 97.66% +- 0.26 of 3286 games (plain count)
+f94_32576_6_8 | mix | f94 | goal merge made by 98.14% +- 0.24 of 3286 games (plain count)
+f94_32640_6_8 | net | f94 | goal merge made by 97.74% +- 0.26 of 3275 games (plain count)
+f94_32640_6_8 | mix | f94 | goal merge made by 98.72% +- 0.20 of 3275 games (plain count)
+f94_32128_7_7 | net | f94 | goal merge made by 97.62% +- 0.26 of 3565 games (plain count) | clean goal merge 96.21% +- 0.32
+f94_32384_7_7 | net | f94 | goal merge made by 97.39% +- 0.27 of 3444 games (plain count) | clean goal merge 96.37% +- 0.32
+f94_32512_7_7 | net | f94 | goal merge made by 97.90% +- 0.24 of 3430 games (plain count) | clean goal merge 97.20% +- 0.28
+f94_chain7 | net | f94 | goal merge made by 86.78% +- 0.60 of 3192 games (plain count) | clean goal merge 37.66% +- 0.86
+f94_chain7 | mix | f94 | goal merge made by 87.37% +- 0.59 of 3192 games (plain count) | clean goal merge 36.87% +- 0.85
+f94_32192_6_8 | net | f94c | goal merge made by 98.01% +- 0.23 of 3559 games (plain count) | clean goal merge 96.18% +- 0.32
+f94_32448_6_8 | net | f94c | goal merge made by 98.86% +- 0.18 of 3432 games (plain count) | clean goal merge 97.61% +- 0.26
+f94_32576_6_8 | net | f94c | goal merge made by 97.66% +- 0.26 of 3286 games (plain count) | clean goal merge 95.01% +- 0.38
+f94_32640_6_8 | net | f94c | goal merge made by 97.74% +- 0.26 of 3275 games (plain count) | clean goal merge 95.30% +- 0.37
+f94_32192_6_8 | frames | f94tb | goal merge made by 98.20% +- 0.22 of 3559 games (plain count) | clean goal merge 96.07% +- 0.33
+f94_32448_6_8 | frames | f94tb | goal merge made by 98.86% +- 0.18 of 3432 games (plain count) | clean goal merge 97.52% +- 0.27
+f94_32576_6_8 | frames | f94tb | goal merge made by 98.20% +- 0.23 of 3286 games (plain count) | clean goal merge 95.25% +- 0.37
+f94_32640_6_8 | frames | f94tb | goal merge made by 98.53% +- 0.21 of 3275 games (plain count) | clean goal merge 95.63% +- 0.36

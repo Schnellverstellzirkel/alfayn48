@@ -1,0 +1,49 @@
+111 arrangements seen on 100473 boards, 58 listed (seen at least 3 times), they hold 99.931% of the boards
+      81207 boards  14 13 12 11 / 10  9  8  . /  .  .  .  . /  .  .  .  .
+      10902 boards  11 12 13 14 /  8  9 10  . /  .  .  .  . /  .  .  .  .
+       1778 boards  11 12 13 14 / 10  9  8  . /  .  .  .  . /  .  .  .  .
+       1775 boards   . 12 13 14 / 11  8  9 10 /  .  .  .  . /  .  .  .  .
+       1425 boards   9 12 13 14 /  8 11 10  . /  .  .  .  . /  .  .  .  .
+        906 boards   . 13 12 11 / 14  9  8  . / 10  .  .  . /  .  .  .  .
+        349 boards   . 12 13 14 / 11  9 10  . /  8  .  .  . /  .  .  .  .
+        316 boards   . 13 12  . / 14  9  8 11 / 10  .  .  . /  .  .  .  .
+        204 boards   . 13 12 11 / 14 10  9  8 /  .  .  .  . /  .  .  .  .
+        191 boards   . 12 13 14 /  9 11 10  . /  8  .  .  . /  .  .  .  .
+        181 boards   . 13 12  . / 14  9  8 11 /  . 10  .  . /  .  .  .  .
+        133 boards   . 13 12 11 / 14  9  8  . /  . 10  .  . /  .  .  .  .
+expand step 1: 58 arrangements -> 2104
+G = 8, 7 chain tiles, 9 free cells, 2104 arrangements, 282394099712 states, largest layer 8.01 GB of values
+probe: 100462 of 100473 boards are in the table
+  half-sum 280, 2.4% of the states, 61 s
+  half-sum 260, 4.3% of the states, 122 s
+  half-sum 245, 6.3% of the states, 186 s
+  half-sum 236, 8.1% of the states, 249 s
+  half-sum 229, 9.6% of the states, 310 s
+  half-sum 221, 11.4% of the states, 376 s
+  half-sum 215, 13.1% of the states, 442 s
+  half-sum 210, 14.8% of the states, 511 s
+  half-sum 205, 16.3% of the states, 572 s
+  half-sum 201, 17.8% of the states, 633 s
+  half-sum 197, 19.3% of the states, 693 s
+  half-sum 193, 20.7% of the states, 754 s
+  half-sum 189, 22.2% of the states, 818 s
+  half-sum 186, 23.7% of the states, 880 s
+  half-sum 182, 25.5% of the states, 957 s
+  half-sum 179, 27.0% of the states, 1017 s
+  half-sum 176, 28.5% of the states, 1077 s
+  half-sum 173, 30.0% of the states, 1138 s
+  half-sum 170, 31.7% of the states, 1212 s
+  half-sum 167, 33.2% of the states, 1278 s
+  half-sum 164, 34.8% of the states, 1352 s
+  half-sum 161, 36.3% of the states, 1414 s
+  half-sum 158, 38.0% of the states, 1484 s
+  half-sum 155, 39.8% of the states, 1562 s
+  half-sum 152, 41.7% of the states, 1647 s
+  half-sum 149, 43.5% of the states, 1729 s
+  half-sum 146, 45.3% of the states, 1812 s
+  half-sum 143, 47.0% of the states, 1887 s
+  half-sum 140, 49.0% of the states, 1979 s
+  half-sum 137, 50.8% of the states, 2063 s
+  half-sum 134, 52.6% of the states, 2148 s
+  half-sum 131, 54.3% of the states, 2227 s
+  half-sum 128, 56.1% of the states, 2312 s

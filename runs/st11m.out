@@ -1,0 +1,124 @@
+952 arrangements seen on 2394832 boards of tile sum 28928 and more, 488 listed (seen at least 10 times), they hold 99.947% of the boards
+G = 6 from 0, 488 arrangements in 91 families, tile sums 28928 to 31232, 39257579369 states (16 bits)
+   family 14 13 12 10 9 8 7 6 6 6 (G 6) : 10 chain tiles, chain sum 30784, 2 arrangements, first 10 12 13 14 /  9  8  7  6 /  6  6  .  . /  .  .  .  .
+   family 14 13 12 9 8 7 6 6 6 (G 6) : 9 chain tiles, chain sum 29760, 1 arrangements, first  9 12 13 14 /  6  7  8  6 /  6  .  .  . /  .  .  .  .
+   family 14 13 12 10 8 7 6 6 6 (G 6) : 9 chain tiles, chain sum 30272, 1 arrangements, first 10 12 13 14 /  6  7  8  6 /  6  .  .  . /  .  .  .  .
+   family 14 13 12 8 7 6 6 6 (G 6) : 8 chain tiles, chain sum 29248, 1 arrangements, first  8 12 13 14 /  6  7  6  . /  6  .  .  . /  .  .  .  .
+   family 14 13 12 9 7 6 6 6 (G 6) : 8 chain tiles, chain sum 29504, 1 arrangements, first  9 12 13 14 /  6  7  6  . /  6  .  .  . /  .  .  .  .
+   family 14 13 12 10 7 6 6 6 (G 6) : 8 chain tiles, chain sum 30016, 2 arrangements, first 10 12 13 14 /  6  7  6  6 /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 9 8 6 6 6 (G 6) : 9 chain tiles, chain sum 30656, 1 arrangements, first 10 12 13 14 /  6  8  9  6 /  6  .  .  . /  .  .  .  .
+   family 14 13 12 9 8 6 6 6 (G 6) : 8 chain tiles, chain sum 29632, 1 arrangements, first  9 12 13 14 /  .  6  8  6 /  .  6  .  . /  .  .  .  .
+   family 14 13 12 10 8 6 6 6 (G 6) : 8 chain tiles, chain sum 30144, 2 arrangements, first 14 13 12 10 /  6  8  6  . /  .  6  .  . /  .  .  .  .
+   family 14 13 12 8 7 7 6 6 (G 6) : 8 chain tiles, chain sum 29312, 1 arrangements, first 12  7 14 13 /  6  8  7  6 /  .  .  .  . /  .  .  .  .
+   family 14 13 12 7 7 6 6 (G 6) : 7 chain tiles, chain sum 29056, 2 arrangements, first  7 12 13 14 /  6  7  6  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 9 8 7 6 6 (G 6) : 9 chain tiles, chain sum 30720, 13 arrangements, first 10 12 13 14 /  9  8  7  6 /  6  .  .  . /  .  .  .  .
+   family 14 13 12 9 8 7 6 6 (G 6) : 8 chain tiles, chain sum 29696, 8 arrangements, first  9 12 13 14 /  8  7  6  6 /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 8 7 6 6 (G 6) : 8 chain tiles, chain sum 30208, 10 arrangements, first 10 12 13 14 /  8  7  6  6 /  .  .  .  . /  .  .  .  .
+   family 14 13 12 8 7 6 6 (G 6) : 7 chain tiles, chain sum 29184, 9 arrangements, first  8 12 13 14 /  7  6  6  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 9 7 6 6 (G 6) : 8 chain tiles, chain sum 30464, 10 arrangements, first 14 13 12 10 /  9  7  6  6 /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 7 6 6 (G 6) : 7 chain tiles, chain sum 29440, 7 arrangements, first  9 12 13 14 /  7  6  6  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 7 6 6 (G 6) : 7 chain tiles, chain sum 29952, 7 arrangements, first 10 12 13 14 /  7  6  6  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 7 6 6 (G 6) : 6 chain tiles, chain sum 28928, 4 arrangements, first  7 12 13 14 /  6  6  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 9 8 6 6 (G 6) : 8 chain tiles, chain sum 30592, 11 arrangements, first 14 13 12 10 /  6  9  8  6 /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 8 6 6 (G 6) : 7 chain tiles, chain sum 29568, 6 arrangements, first  9 12 13 14 /  8  6  6  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 8 6 6 (G 6) : 7 chain tiles, chain sum 30080, 6 arrangements, first 14 13 12 10 /  8  6  6  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 8 6 6 (G 6) : 6 chain tiles, chain sum 29056, 4 arrangements, first  8 12 13 14 /  6  6  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 9 6 6 (G 6) : 7 chain tiles, chain sum 30336, 8 arrangements, first 14 13 12 10 /  9  6  6  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 6 6 (G 6) : 6 chain tiles, chain sum 29312, 4 arrangements, first 14 13 12  9 /  6  6  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 6 6 (G 6) : 6 chain tiles, chain sum 29824, 4 arrangements, first 10 12 13 14 /  6  6  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 8 7 7 6 (G 6) : 8 chain tiles, chain sum 29760, 2 arrangements, first 14 13 12  9 /  7  8  7  6 /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 8 7 7 6 (G 6) : 8 chain tiles, chain sum 30272, 3 arrangements, first 14 13 12 10 /  7  8  7  6 /  .  .  .  . /  .  .  .  .
+   family 14 13 12 8 7 7 6 (G 6) : 7 chain tiles, chain sum 29248, 3 arrangements, first  8 12 13 14 /  7  7  6  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 9 7 7 6 (G 6) : 8 chain tiles, chain sum 30528, 2 arrangements, first 14 13 12 10 /  7  9  7  6 /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 7 7 6 (G 6) : 7 chain tiles, chain sum 29504, 2 arrangements, first  9 12 13 14 /  7  7  6  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 7 7 6 (G 6) : 7 chain tiles, chain sum 30016, 3 arrangements, first 14 13 12 10 /  7  7  6  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 7 7 6 (G 6) : 6 chain tiles, chain sum 28992, 4 arrangements, first 13 12 14  7 /  7  6  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 8 8 7 6 (G 6) : 7 chain tiles, chain sum 29376, 1 arrangements, first  8 12 13 14 /  6  7  8  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 9 8 7 6 (G 6) : 8 chain tiles, chain sum 30144, 1 arrangements, first 14 13 12  9 /  9  8  7  6 /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 9 8 7 6 (G 6) : 8 chain tiles, chain sum 30656, 26 arrangements, first 14 13 12 10 /  9  8  7  6 /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 8 7 6 (G 6) : 7 chain tiles, chain sum 29632, 8 arrangements, first  9 12 13 14 /  8  7  6  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 8 7 6 (G 6) : 7 chain tiles, chain sum 30144, 12 arrangements, first 14 13 12 10 /  8  7  6  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 8 7 6 (G 6) : 6 chain tiles, chain sum 29120, 8 arrangements, first  8 12 13 14 /  7  6  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 9 7 6 (G 6) : 7 chain tiles, chain sum 29888, 1 arrangements, first 14 13 12  9 /  9  7  6  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 9 7 6 (G 6) : 7 chain tiles, chain sum 30400, 12 arrangements, first 14 13 12 10 /  9  7  6  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 7 6 (G 6) : 6 chain tiles, chain sum 29376, 7 arrangements, first  9 12 13 14 /  7  6  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 7 6 (G 6) : 6 chain tiles, chain sum 29888, 9 arrangements, first 10 12 13 14 /  7  6  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 7 6 (G 6) : 5 chain tiles, chain sum 28864, 5 arrangements, first  7 12 13 14 /  6  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 8 8 6 (G 6) : 7 chain tiles, chain sum 29760, 1 arrangements, first  9 12 13 14 /  8  8  6  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 8 8 6 (G 6) : 7 chain tiles, chain sum 30272, 1 arrangements, first 10 12 13 14 /  8  8  6  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 8 8 6 (G 6) : 6 chain tiles, chain sum 29248, 2 arrangements, first 14 13 12  8 /  8  6  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 9 8 6 (G 6) : 7 chain tiles, chain sum 30016, 1 arrangements, first 14 13 12  9 /  9  8  6  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 9 8 6 (G 6) : 7 chain tiles, chain sum 30528, 11 arrangements, first 14 13 12 10 /  9  8  6  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 8 6 (G 6) : 6 chain tiles, chain sum 29504, 6 arrangements, first  9 12 13 14 /  8  6  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 8 6 (G 6) : 6 chain tiles, chain sum 30016, 8 arrangements, first 14 13 12 10 /  8  6  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 8 6 (G 6) : 5 chain tiles, chain sum 28992, 4 arrangements, first  8 12 13 14 /  6  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 9 6 (G 6) : 6 chain tiles, chain sum 29760, 2 arrangements, first 14 13 12  9 /  9  6  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 9 6 (G 6) : 6 chain tiles, chain sum 30272, 16 arrangements, first 14 13 12 10 /  9  6  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 6 (G 6) : 5 chain tiles, chain sum 29248, 3 arrangements, first  9 12 13 14 /  6  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 6 (G 6) : 5 chain tiles, chain sum 29760, 9 arrangements, first 10 12 13 14 /  6  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 14 6 (G 6) : 3 chain tiles, chain sum 32832, 4 arrangements, first  . 14  6  . / 14  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 7 7 7 (G 6) : 6 chain tiles, chain sum 29056, 1 arrangements, first  7 12 13 14 /  7  7  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 8 7 7 (G 6) : 7 chain tiles, chain sum 29696, 2 arrangements, first  9 12 13 14 /  8  7  7  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 8 7 7 (G 6) : 7 chain tiles, chain sum 30208, 6 arrangements, first 10 12 13 14 /  8  7  7  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 8 7 7 (G 6) : 6 chain tiles, chain sum 29184, 2 arrangements, first  8 12 13 14 /  7  7  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 9 7 7 (G 6) : 7 chain tiles, chain sum 30464, 5 arrangements, first 14 13 12 10 /  9  7  7  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 7 7 (G 6) : 6 chain tiles, chain sum 29440, 2 arrangements, first  9 12 13 14 /  7  7  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 7 7 (G 6) : 6 chain tiles, chain sum 29952, 1 arrangements, first 10 12 13 14 /  7  7  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 7 7 (G 6) : 5 chain tiles, chain sum 28928, 4 arrangements, first 13 12 14  7 /  7  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 8 8 7 (G 6) : 6 chain tiles, chain sum 29312, 1 arrangements, first 14 13 12  8 /  .  8  7  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 9 8 7 (G 6) : 7 chain tiles, chain sum 30080, 1 arrangements, first 14 13 12  9 /  9  8  7  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 9 8 7 (G 6) : 7 chain tiles, chain sum 30592, 11 arrangements, first 14 13 12 10 /  9  8  7  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 8 7 (G 6) : 6 chain tiles, chain sum 29568, 5 arrangements, first  9 12 13 14 /  8  7  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 8 7 (G 6) : 6 chain tiles, chain sum 30080, 8 arrangements, first 14 13 12 10 /  8  7  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 8 7 (G 6) : 5 chain tiles, chain sum 29056, 4 arrangements, first  8 12 13 14 /  7  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 9 7 (G 6) : 6 chain tiles, chain sum 29824, 1 arrangements, first 14 13 12  9 /  9  7  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 9 7 (G 6) : 6 chain tiles, chain sum 30336, 11 arrangements, first 14 13 12 10 /  9  7  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 7 (G 6) : 5 chain tiles, chain sum 29312, 4 arrangements, first  9 12 13 14 /  7  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 7 (G 6) : 5 chain tiles, chain sum 29824, 5 arrangements, first 10 12 13 14 /  7  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 7 (G 6) : 4 chain tiles, chain sum 28800, 1 arrangements, first 14 13 12  7 /  .  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 8 8 (G 6) : 6 chain tiles, chain sum 29696, 1 arrangements, first  9 12 13 14 /  8  8  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 8 8 (G 6) : 6 chain tiles, chain sum 30208, 2 arrangements, first 14 13 12 10 /  8  8  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 8 8 (G 6) : 5 chain tiles, chain sum 29184, 2 arrangements, first 14 13 12  8 /  8  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 9 8 (G 6) : 6 chain tiles, chain sum 29952, 1 arrangements, first 14 13 12  9 /  9  8  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 9 8 (G 6) : 6 chain tiles, chain sum 30464, 9 arrangements, first 14 13 12 10 /  9  8  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 8 (G 6) : 5 chain tiles, chain sum 29440, 4 arrangements, first  9 12 13 14 /  8  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 8 (G 6) : 5 chain tiles, chain sum 29952, 5 arrangements, first 14 13 12 10 /  8  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 8 (G 6) : 4 chain tiles, chain sum 28928, 1 arrangements, first 14 13 12  8 /  .  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 9 (G 6) : 5 chain tiles, chain sum 29696, 2 arrangements, first 14 13 12  9 /  9  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 9 (G 6) : 5 chain tiles, chain sum 30208, 9 arrangements, first 14 13 12 10 /  9  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 9 (G 6) : 4 chain tiles, chain sum 29184, 1 arrangements, first 14 13 12  9 /  .  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 10 (G 6) : 4 chain tiles, chain sum 29696, 4 arrangements, first 14 13 12 10 /  .  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 12 12 (G 6) : 4 chain tiles, chain sum 32768, 27 arrangements, first 14 13 12 12 /  .  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 13 13 (G 6) : 3 chain tiles, chain sum 32768, 31 arrangements, first 14 13 13  . /  .  .  .  . /  .  .  .  . /  .  .  .  .
+   family 14 14 (G 6) : 2 chain tiles, chain sum 32768, 11 arrangements, first 14 14  .  . /  .  .  .  . /  .  .  .  . /  .  .  .  .
+probe: 1936 of 1945 boards are in the table
+  tile sum 30404, 4.4% of the states, 60 s
+  tile sum 30344, 7.6% of the states, 121 s
+  tile sum 30318, 10.3% of the states, 182 s
+  tile sum 30290, 12.8% of the states, 243 s
+  tile sum 30164, 15.9% of the states, 303 s
+  tile sum 30054, 20.1% of the states, 363 s
+  tile sum 29960, 24.1% of the states, 424 s
+  tile sum 29908, 27.8% of the states, 486 s
+  tile sum 29876, 31.2% of the states, 546 s
+  tile sum 29850, 35.0% of the states, 609 s
+  tile sum 29834, 39.3% of the states, 676 s
+  tile sum 29820, 43.3% of the states, 736 s
+  tile sum 29804, 47.7% of the states, 803 s
+  tile sum 29786, 51.8% of the states, 864 s
+  tile sum 29756, 55.6% of the states, 924 s
+  tile sum 29558, 59.8% of the states, 984 s
+  tile sum 29456, 63.4% of the states, 1045 s
+  tile sum 29400, 66.3% of the states, 1106 s
+  tile sum 29338, 69.7% of the states, 1167 s
+  tile sum 29302, 72.9% of the states, 1229 s
+  tile sum 29264, 75.9% of the states, 1289 s
+  tile sum 29174, 79.5% of the states, 1349 s
+  tile sum 29106, 83.7% of the states, 1410 s
+  tile sum 29064, 87.4% of the states, 1473 s
+  tile sum 29034, 90.9% of the states, 1535 s
+  tile sum 28998, 94.6% of the states, 1597 s
+  tile sum 28946, 98.5% of the states, 1657 s
+solved in 1684 s, 2.33e7 states per second
+mask table: 19363455160 states with advice (49.32% of all), eps 0.0002
+probe: mean value 0.97858 over 1936 boards (all 1945 boards, the others at 0: 0.97405) | lowest 0.7491, tenth 0.9788, median 0.9788, highest 0.9788

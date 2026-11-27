@@ -1,0 +1,12 @@
+W=1.0
+G2048_LOADFROM=32768: tables [1, 2] of 11 loaded
+G = 9, chain [14, 13, 12, 11, 10, 9], 1 placements, 10 free cells: 3486784401 states, largest layer 0.05 GB
+  value of the empty region by placement (first 8): [0.0]
+solved in 422 s | stored moves by direction [1907610413, 480830166, 1098225774, 118048] | wrote /mnt/steamlibrary/g2048math/tb/tmp_one512.pol
+probe: 3303 of 3474 boards lie in the frame | mean value 0.69021 | 5% 0.5815 25% 0.6926 median 0.7149 75% 0.7180 95% 0.7205 | below 0.5: 1.85%
+W=0.0
+G2048_LOADFROM=32768: tables [1, 2] of 11 loaded
+G = 9, chain [14, 13, 12, 11, 10, 9], 1 placements, 10 free cells: 3486784401 states, largest layer 0.05 GB
+  value of the empty region by placement (first 8): [0.0]
+solved in 517 s | stored moves by direction [1860289027, 480950992, 1144927061, 617321] | wrote /mnt/steamlibrary/g2048math/tb/tmp_one512.pol
+probe: 3303 of 3474 boards lie in the frame | mean value 0.69021 | 5% 0.5815 25% 0.6926 median 0.7149 75% 0.7180 95% 0.7205 | below 0.5: 1.85%
