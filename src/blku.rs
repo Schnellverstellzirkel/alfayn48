@@ -87,6 +87,10 @@ pub struct Uni {
     /// exits worth clamp(outv + c . lin_feats, 0, 1) (Lean agent, 2026-11-27, blkud --exitval lin:FILE): a second key beside the tile
     /// sum, fitted on the policy's own exits; None (the default) leaves every other exit rule as it was
     pub exit_lin: Option<[f32; 4]>,
+    /// terminals (the target made, or the cascade shortcut) worth clamp(c0 + c . lin_feats, 0, 1) of the terminal afterstate instead
+    /// of 1 (Lean agent, 2026-11-27, blkud --winlin c0,c1,c2,c3,c4): the real continuation of the next stage, fitted on real games;
+    /// None (the default) keeps 1 and the home rules
+    pub win_lin: Option<[f32; 5]>,
     keys: Vec<u64>, kreg: Vec<u8>, vals: Vec<(u16, u32, u8)>, hmask: usize,
 }
 impl Uni {
@@ -108,7 +112,7 @@ impl Uni {
             let t = fsym(a, s); let inv = (0..8).find(|&q| fsym(t, q) == a).unwrap();
             let mut p = ((t ^ (f.reg as u64).wrapping_mul(0xD6E8FEB86659FD93)).wrapping_mul(0x9E3779B97F4A7C15) >> 20) as usize & (cap - 1);
             loop { if keys[p] == t && kreg[p] == f.reg as u8 { break; } if keys[p] == u64::MAX { keys[p] = t; kreg[p] = f.reg as u8; vals[p] = (fi as u16, i as u32, inv as u8); break; } p = (p + 1) & (cap - 1); } } } }
-        Uni { g: gsteps[0].1, target, hcap: hcaps[0], fams, gsteps: gsteps.to_vec(), hcaps: hcaps.to_vec(), keys, kreg, vals, hmask: cap - 1, scap: (1u64 << target) + 80, dup: 0, home_w: Vec::new(), home_d: Vec::new(), away: 0.0, vmin: 0.0, outv: 0.0, exk: Vec::new(), exv: Vec::new(), exit_s1: false, exit_lin: None }
+        Uni { g: gsteps[0].1, target, hcap: hcaps[0], fams, gsteps: gsteps.to_vec(), hcaps: hcaps.to_vec(), keys, kreg, vals, hmask: cap - 1, scap: (1u64 << target) + 80, dup: 0, home_w: Vec::new(), home_d: Vec::new(), away: 0.0, vmin: 0.0, outv: 0.0, exk: Vec::new(), exv: Vec::new(), exit_s1: false, exit_lin: None, win_lin: None }
     }
     /// the regime of a total tile sum
     #[inline(always)] pub fn reg_of(&self, s: u64) -> usize { let mut r = 0; while r + 1 < self.gsteps.len() && s >= self.gsteps[r + 1].0 { r += 1; } r }
@@ -123,6 +127,7 @@ impl Uni {
     /// value of one move of a board of total sum s: -1 = the move changes nothing. a[f] = the afterstate values of family f at s
     #[inline(always)] unsafe fn move_value<T: Val>(&self, s: u64, r: usize, a: &[Vec<T>], x: &Blk, b: u64, d: usize) -> f32 {
         let (b2, _) = x.mv(b, d); if b2 == b { return -1.0; }
+        if let Some(c) = &self.win_lin { if has(b2, self.target) || (self.dup > 0 && doubled_t(b2, self.dup, self.target)) { let f = lin_feats(b2); return (c[0] + c[1] * f[0] + c[2] * f[1] + c[3] * f[2] + c[4] * f[3]).clamp(0.0, 1.0); } }
         if has(b2, self.target) { return if self.home_w.is_empty() || fits(b2, &self.home_w) { 1.0 } else { self.away }; }
         if self.dup > 0 && doubled_t(b2, self.dup, self.target) { return if self.home_d.is_empty() || fits(b2, &self.home_d) { 1.0 } else { self.away }; }
         let Some((f2, j2, t2)) = self.find(b2, r) else { return if !self.exk.is_empty() { self.exit_value(b2) } else if let Some(c) = &self.exit_lin { let f = lin_feats(b2); (self.outv + c[0] * f[0] + c[1] * f[1] + c[2] * f[2] + c[3] * f[3]).clamp(0.0, 1.0) } else if self.exit_s1 { self.outv * surv1(b2) } else { self.outv } };

@@ -10,6 +10,8 @@
 //! the 8 turns). The arrangements seen at least N times are listed. --ring M T: add the arrangements one move away
 //! from the M most seen ones in which at most T chain tiles change cell and no chain tile merges.
 //! --ringd D: grow the ring D times, each round from the arrangements the last round added (excursions of D moves).
+//! --winlin c0,c1,c2,c3,c4 (Lean agent 2026-11-27): a terminal afterstate (the target made or the --dup shortcut) is worth
+//! clamp(c0 + c1 empty + c2 corner + c3 breaks + c4 surv1, 0, 1) (blku::lin_feats) instead of 1: the next stage's real continuation.
 //! --dup V: a board with two tiles of the same value 2^V or more counts as won (two 1024s: 99.96% of real games win).
 //! --outv V: value of a move that leaves the list (default 0). With 1 the solve gives an upper bound of the game with
 //! every arrangement allowed, so the two solves bracket what any longer list can reach.
@@ -136,7 +138,7 @@ fn main() {
                 let before = arrs.len(); arrs.extend(found); arrs.sort(); arrs.dedup(); println!("--ringmore {kmin}:{depth}: {} arrangements -> {}", before, arrs.len()); } } }
     // --arrin FILE (Lean agent, 2026-11-24): the listed arrangements are read from FILE (u64 chain boards, as --arrout writes), not from POOL
     if let Some(f) = opt("--arrin") { assert!(gsteps.len() == 1); let mut v: Vec<(usize, u64)> = read(&f).into_iter().map(|x| (0usize, canon_arr(x))).collect(); v.sort(); v.dedup(); arrs = v; println!("--arrin: {} arrangements from {f}", arrs.len()); }
-    let t0 = std::time::Instant::now(); let mut t = Uni::new_multi(&gsteps, &hcaps, target, &arrs); let nf = t.fams.len(); if let Some(v) = opt("--scap") { t.scap = v.parse().unwrap(); } t.dup = dup; if let Some(v) = opt("--homew") { t.home_w = v.split(',').flat_map(|x| pattern8(u64::from_str_radix(x, 16).unwrap())).collect(); } if let Some(v) = opt("--homed") { t.home_d = v.split(',').flat_map(|x| pattern8(u64::from_str_radix(x, 16).unwrap())).collect(); } if let Some(v) = opt("--away") { t.away = v.parse().unwrap(); } if let Some(v) = opt("--vmin") { t.vmin = v.parse().unwrap(); } if let Some(v) = opt("--outv") { t.outv = v.parse().unwrap(); }
+    let t0 = std::time::Instant::now(); let mut t = Uni::new_multi(&gsteps, &hcaps, target, &arrs); let nf = t.fams.len(); if let Some(v) = opt("--scap") { t.scap = v.parse().unwrap(); } t.dup = dup; if let Some(v) = opt("--winlin") { let c: Vec<f32> = v.split(',').map(|x| x.parse().unwrap()).collect(); assert!(c.len() == 5, "--winlin c0,c1,c2,c3,c4"); t.win_lin = Some([c[0], c[1], c[2], c[3], c[4]]); eprintln!("--winlin: terminals worth clamp({} + {} empty + {} corner + {} breaks + {} surv1, 0, 1)", c[0], c[1], c[2], c[3], c[4]); } if let Some(v) = opt("--homew") { t.home_w = v.split(',').flat_map(|x| pattern8(u64::from_str_radix(x, 16).unwrap())).collect(); } if let Some(v) = opt("--homed") { t.home_d = v.split(',').flat_map(|x| pattern8(u64::from_str_radix(x, 16).unwrap())).collect(); } if let Some(v) = opt("--away") { t.away = v.parse().unwrap(); } if let Some(v) = opt("--vmin") { t.vmin = v.parse().unwrap(); } if let Some(v) = opt("--outv") { t.outv = v.parse().unwrap(); }
     let smax = t.fams.iter().map(|f| f.cs + 2 * hcaps[f.reg].min(f.x.hmax) as u64).max().unwrap().min(t.scap);
     let states: u64 = (smin..=smax).step_by(2).map(|s| (0..nf).filter_map(|f| t.layer(f, s).map(|h| (t.fams[f].x.len(h) * t.fams[f].nl) as u64)).sum::<u64>()).sum();
     let wide = !a.iter().any(|s| s == "--u16");
