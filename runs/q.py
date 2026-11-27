@@ -150,9 +150,10 @@ SYS_DISK, SYS_RESERVE = '/', float(os.environ.get('G2048_Q_SYSRESERVE', 30))    
 SCRATCH = os.environ.get('G2048_Q_SCRATCH', '/tmp/claude-1000/*/*/scratchpad')     # the scratch folders of the agents (on the system disk)
 SCRATCH_WARN, SCRATCH_EVERY = float(os.environ.get('G2048_Q_SCRATCHWARN', 40)), 300.0
 SCRATCH_OWNER = {'td': 'networks agent', 'speed': 'speed agent'}
-FLOOR = {k: int(v) for k, v in (x.split('=') for x in os.environ.get('G2048_Q_FLOOR', 'net=6,tech=1,speed=1').split(','))}   # cores a role can always take back
+FLOOR = {k: int(v) for k, v in (x.split('=') for x in os.environ.get('G2048_Q_FLOOR', 'net=1,tech=1,speed=1').split(','))}   # cores a role can always take back
 CLAIM_AFTER = float(os.environ.get('G2048_Q_CLAIM', 30))        # a job under its role's floor takes cores back after this wait (a GPU job at once)
 LOAN_AFTER = float(os.environ.get('G2048_Q_LOAN', 300))         # a job whose role holds no core borrows cores after this wait
+LOAN_SHORT, LOAN_SPAN = 300.0, 20.0   # cand73: a borrower predicted to end within LOAN_SHORT s may borrow from a job up to LOAN_SPAN of value above it
 AGE = float(os.environ.get('G2048_Q_AGE', 120))                 # a job that waited this long for cores goes first
 SHORT_LIMIT, SHORT_MAX, SHORT_CORES = float(os.environ.get('G2048_Q_SHORT', 45)), 2, 2
 PEAK_STABLE, PEAK_MARGIN, PEAK_FRAC = float(os.environ.get('G2048_Q_PEAKSTABLE', 600)), 1.0, 0.2   # guard (1): a peak unchanged this long counts, plus 1 GB or 20% of it, whichever is smaller (14:15)
@@ -1276,7 +1277,9 @@ def claim_plan(j, jobs):
     usable = [x for x in jobs if x['state'] == 'running' and x['corelist'] and not (x.get('short') or x.get('quiet') or x.get('low') or x.get('gpu') or x.get('timed') or x.get('external') or x.get('parked') or x.get('filler'))]   # fillers are paused instead
     # 18:42: never from a --fullroom job (the union) or a job of higher value (the cand plan of 18:41 took two of the union's
     # six cores for value-50 and value-57 jobs whose roles were under their floors)
-    usable = [x for x in usable if not x.get('fullroom') and eff_value(x) <= eff_value(j)]
+    # 2026-11-27 18:10 (cand73): strictly lower value for a CPU claim. Seen 18:04:02: net_1127_180310 (value 59, 22 min) took two of
+    # the four cores of the u8x solve (value 59, the job the whole evening waits for) because its role was under a floor of 6
+    usable = [x for x in usable if not x.get('fullroom') and (eff_value(x) < eff_value(j) or (j['gpu'] and eff_value(x) <= eff_value(j)))]
     room = {kind: held.get(kind, 0) - FLOOR.get(kind, 0) for kind in held}   # cores a role may still lose
     left = {x['id']: len(x['corelist']) for x in usable}                    # cores every job keeps in the plan
     order = lambda xs: sorted(xs, key=lambda x: (x['value'], -room.get(x.get('kind'), 0), -x['started']))
@@ -1465,11 +1468,16 @@ def straggle_tick(jobs):
 def shrink(x, k):
     give = sorted(x['corelist'])[k:]; x['corelist'] = sorted(x['corelist'])[:k]; x['cores'] = k; x['cpus'] = job_cpus(x)
     print(f"{time.strftime('%m-%d %H:%M:%S')} shrink: {x['name']} gives cores {give} back and keeps {x['corelist']}", flush=True); repin(x)
-def regrow(jobs):
+def regrow(jobs, first=False):
     """free cores go back to the running jobs that hold fewer than they declared (they gave cores to a claim), parked jobs
-    first. Only when no queued job waits for cores."""
-    if any(x['state'] == 'queued' and (x.get('wait') or '').startswith('cores') for x in jobs): return
+    first. Only when no queued job waits for cores.
+    first=True (cand73, called before the start loop): a CPU job that gave cores takes free cores back before the queued jobs
+    of its own value or less. A queued job of higher value that waits for cores still goes before it. Seen 18:04 to 18:10:
+    the u8x solve stayed on 2 of its 4 cores while four small jobs waited for cores, and would have until the queue was empty."""
+    wq = [x for x in jobs if x['state'] == 'queued' and (x.get('wait') or '').startswith('cores') and not x.get('filler')]
+    if not first and any(x['state'] == 'queued' and (x.get('wait') or '').startswith('cores') for x in jobs): return
     for x in sorted((x for x in jobs if x['state'] == 'running' and not (x.get('short') or x.get('quiet') or x.get('low') or x.get('external') or x.get('filler'))), key=lambda x: (not x.get('parked'), -x['value'], x['started'])):
+        if first and (x.get('idle_cpus') or x.get('gshared') or x.get('gpu') or x.get('paused') or x.get('requeue') or any(eff_value(q) > eff_value(x) for q in wq)): continue
         want = x['cores'] - len(x['corelist']) - (len(x['lent']['cores']) if x.get('lent') else 0); fc = free_cores(jobs)
         if want <= 0 or not fc: continue
         got = fc[:want]; x['corelist'] = sorted(x['corelist'] + got); x['cpus'] = job_cpus(x); x.pop('parked', None)
@@ -1488,7 +1496,9 @@ def lend(j, jobs, held):
     if need <= 0: return True
     can = lambda x: 0 if (x.get('short') or x.get('quiet') or x.get('gpu') or x.get('timed') or x.get('lent') or x.get('parked') or x.get('filler') or x.get('kind') == j.get('kind')) else (1 if len(x['corelist']) == 2 else len(x['corelist']) // 3)
     # 18:44: never a --fullroom job (the union) or a job of higher value
-    lenders = sorted((x for x in jobs if x['state'] == 'running' and can(x) > 0 and not x.get('fullroom') and eff_value(x) <= eff_value(j)), key=lambda x: (-held.get(x.get('kind'), 0), -x['started']))
+    # cand73: a lender of strictly lower value, or any lender when the borrower is predicted to end within LOAN_SHORT s (a short
+    # read of an agent does not starve behind long solves, and a long job of equal value no longer takes a solve's cores)
+    lenders = sorted((x for x in jobs if x['state'] == 'running' and can(x) > 0 and not x.get('fullroom') and (eff_value(x) < eff_value(j) or (eff_value(x) <= eff_value(j) + LOAN_SPAN and est_wall(j) is not None and est_wall(j) <= LOAN_SHORT))), key=lambda x: (-held.get(x.get('kind'), 0), -x['started']))
     plan = []
     for x in lenders:
         n = min(need, can(x)); plan.append((x, n)); need -= n
@@ -2645,6 +2655,7 @@ def daemon():
                 share_tick(jobs)   # 12:40: shares whose guest or host stopped
                 straggle_tick(jobs)   # 2026-11-25 22:25: jobs whose workers ended (log only)
                 resume_fillers(jobs, card_only=True)   # 09:52: a paused card filler takes a freed core before the queue does
+                regrow(jobs, first=True)   # cand73: a job that gave cores to a claim takes them back before queued jobs of its value or less
                 first = None   # a job that has waited AGE seconds for cores: no later job takes cores before it
                 # cand72: the first job that waits for cores, whatever its age. A job of strictly lower value does not take cores
                 # before it, unless it is predicted to end before that job can start (backfill_ok). Seen in the model of tonight:
