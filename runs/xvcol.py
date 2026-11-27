@@ -11,7 +11,10 @@
       (G2048_ARR=31744,32640: one line a game, one 16-digit hex board per tile sum of the list, zeros when the game never gets there).
       --wl: window luck files of src/bin/repr_winluck.rs (9 luck sums a game, one per carry window): they fill the next places, 9 per
       file, as long as places are left (16 in all). The other places are 0. Prints the coverage.
-      The window luck is a per-spawn luck: its mean is zero for any player, so it may be used in every read, also an absolute one.
+      --ep FILE,FILE,...: epoch luck files of src/bin/repr_epochluck.rs (10 luck sums a game by band of the tile sum; one file per
+      number of blocks K). They are summed over the files and fill the next 10 places.
+      The window luck and the epoch luck are per-spawn lucks: their mean is zero for any player, so they may be used in every read,
+      also an absolute one, and for arms that differ anywhere.
 
 Rule of use. The column is the result less the exact table value of the arrival board. Its mean is the regret of the real player
 against the table from that board on (measured -0.0027 +- 0.0015 at 32640 on 50,948 games of the old live conf), not zero. So:
@@ -57,6 +60,7 @@ arrf = sys.argv[sys.argv.index('--arr') + 1] if '--arr' in sys.argv else None
 arrsums = [int(x) for x in (sys.argv[sys.argv.index('--arrsums') + 1] if '--arrsums' in sys.argv else '31744,32640').split(',')]
 dicts = [np.load(sys.argv[i + 1]) for i, a in enumerate(sys.argv) if a == '--dict']
 wls = [np.loadtxt(sys.argv[i + 1], ndmin=2)[:, :9] for i, a in enumerate(sys.argv) if a == '--wl']
+eps = [sum(np.loadtxt(f, ndmin=2)[:, :10] for f in sys.argv[i + 1].split(',')) for i, a in enumerate(sys.argv) if a == '--ep']
 Z = np.loadtxt(outf, ndmin=2)[:, 0]
 if arrf: AR = np.array([[int(w, 16) for w in l.split()] for l in open(arrf)], dtype=np.uint64); assert len(AR) == len(Z), f"{arrf} holds {len(AR)} games, {outf} {len(Z)}"
 elif dicts:
@@ -79,5 +83,10 @@ for wl in wls:
     for j in range(9):
         if place <= 32: X[:, place] = wl[:, j]; place += 2
     msg.append(f"window luck: 9 columns, sd {wl.std(0).mean():.4f}")
+for ep in eps:
+    assert len(ep) == len(Z), f"an epoch luck file holds {len(ep)} games, {outf} {len(Z)}"
+    for j in range(10):
+        if place <= 32: X[:, place] = ep[:, j]; place += 2
+    msg.append(f"epoch luck: 10 columns, sd of the sum {ep.sum(1).std():.4f}, mean {ep.sum(1).mean():+.5f}")
 np.savetxt(outf[:-4] + '.xv', X, fmt='%.6g')
 print(f"{outf[:-4]}.xv: {len(Z)} games | " + " | ".join(msg))

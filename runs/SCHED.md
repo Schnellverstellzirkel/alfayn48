@@ -364,3 +364,15 @@ Ideas:
 3. Thread packing: two one-thread jobs or two card clients on the two threads of one core when a job waits for cores (33% of held threads idle inside jobs; a guest must not flap back to a free core while jobs wait).
 4. Heat: hw.jsonl has Tctl, MHz, busy threads every 30 s. Relate them, and compare nights if the user tries the performance profile.
 5. Memory.reclaim on paused jobs once the user adds swap.
+
+## cand75, cand76, cand77 (2026-11-27 18:31 to 18:40): value order against card clients and floors, brake by value
+
+- share_tick: a guest card client takes no free core while a queued job of higher value waits for cores (wait text "cores" or "value order").
+- Start loop: `jump` = a job of higher value already waits for cores in this plan (vfirst). Then no floor claim for a CPU job. A loan only when the borrower can start after it: every blocker (the AGE head `first`, a `vfirst` of higher value) must pass backfill_ok for it. A loan that could not start was pinned and unpinned every 5 s.
+- card_step_off for a job of fewer than CARD_STEP_CORES 4 cores (`small`): victims are clients of strictly lower value that hold cores, lowest value first. At least one client keeps its core, and the victims run on that core's threads (second thread first). The 4-core path is as before (any client, guest_thread). cand76: the small step-off runs only when the job passes the same blocker test as a loan.
+- relax_brake (cand77): needs one running relaxed job, then stops the running job of lowest value with 0.5 GB or more (not fillers, fullroom, fast lane, benchmark), newest first among equals.
+- Tests: sched2/cand75/test75.py Q.PY, with test72 and test73. Backups: q.py.1127_183128 (cand74), q.py.1127_183549 (cand75), q.py.1127_183955 (cand76).
+- Seen and not changed: clients on shared threads lower the card's use, and the 85% rule then admits one more client (2.2 GB of RAM each). The card rule looks at card time only.
+- Seen and not changed: mem_critical (under 3 GB) stops the newest heavy job. The brake at 3.5 GB comes first now.
+- Zero-loss preemption that exists: `q.py set NAME --filler 1` on a running job. The planner freezes it while another job waits for cores and resumes it by itself. Only for jobs that do not count wall-clock time. Ask the owner first (networks did it itself at 18:39).
+- How values stand tonight: u8x solve 65, the pair 66 (sched2/pairvalue.py sets it), mathematics' window jobs 64, closures 62, c14 solve 60, closure E 57.
