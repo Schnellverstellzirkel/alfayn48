@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """nwtable.py: a carry-window table from real play (the recipe of nwm_30720_g8h85, nwm_31744_g8h85, nwm_32256_g8h85).
 
-  python3 runs/nwtable.py NAME --smin S --target V --home HEX [--scap S2] [--min N] [--traces DIR...] [--away 0.85] [--ram GB] [--cores C] [--value V] [--run]
+  python3 runs/nwtable.py NAME --smin S --target V --home HEX [--g G] [--scap S2] [--min N] [--traces DIR...] [--away 0.85] [--ram GB] [--cores C] [--value V] [--run]
 
 Pool: every pre-move board with tile sum in [smin, smin + 400) from the whole-game traces (t_c*.zst, boards b x b x ... 0) of the
 control games (default out/fork/s1, 4,000 games of stack6, seed 1). blkud lists the arrangements of the tiles of 2^8 and more seen at
@@ -39,7 +39,8 @@ def main():
     p.add_argument('--min', type=int, default=2)
     p.add_argument('--traces', nargs='*', default=[os.path.join(G, 'out/fork/s1')])
     p.add_argument('--away', default='0.85')
-    p.add_argument('--hcap', type=int, default=176)
+    p.add_argument('--g', type=int, default=8)
+    p.add_argument('--hcap', type=int)
     p.add_argument('--ram', type=float, default=4)
     p.add_argument('--cores', type=int, default=2)
     p.add_argument('--value', type=int, default=68)
@@ -51,13 +52,14 @@ def main():
     b = pool(a.traces, a.smin, scap + 48)
     b.astype('<u8').tofile(pf)
     print(f'{pf}: {len(b)} boards')
-    out = os.path.join(M, 'math2', f'nwm_{a.name}_g8h85')
-    cmd = ['/usr/bin/time', '-f', '%e s %M KB', f'{M}/tgt_lean/release/blkud', '8', pf, '--smin', str(a.smin), '--min', str(a.min),
-           '--target', str(a.target), '--scap', str(scap), '--hcap', str(a.hcap), '--u16', '--outv', '0', '--homew', a.home,
+    hcap = a.hcap or (1 << (a.g - 1)) + 48
+    out = os.path.join(M, 'math2', f'nwm_{a.name}_g{a.g}h85')
+    cmd = ['/usr/bin/time', '-f', '%e s %M KB', f'{M}/tgt_lean/release/blkud', str(a.g), pf, '--smin', str(a.smin), '--min', str(a.min),
+           '--target', str(a.target), '--scap', str(scap), '--hcap', str(hcap), '--u16', '--outv', '0', '--homew', a.home,
            '--away', a.away, '--maskout', out, '--eps', '0.0002']
     if a.run:
         log = os.path.join(wd, f'nw{a.name}.log')
-        q = ['python3', os.path.join(G, 'runs/q.py'), 'add', f'math_nw{a.name}_g8', '--cores', str(a.cores), '--ram', str(a.ram),
+        q = ['python3', os.path.join(G, 'runs/q.py'), 'add', f'math_nw{a.name}_g{a.g}', '--cores', str(a.cores), '--ram', str(a.ram),
              '--value', str(a.value), '--out', log, '--err', log, '--'] + cmd
         print(subprocess.run(q, capture_output=True, text=True, cwd=G).stdout.strip())
     else:
