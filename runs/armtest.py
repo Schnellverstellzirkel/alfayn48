@@ -31,7 +31,7 @@ def main():
     entries = ''.join(f'  "{t}"\n' for t in a.tables)
     s = s[:m.end()] + entries + s[m.end():]
     # uni8q's place: the guard line and the mask-store index name it
-    g = re.search(r'UMASK\[(\d+)\]\)" = uni8q', s)
+    g = re.search(r'UMASK\[(\d+)\]\}"\)" = uni8q', s)
     old = int(g.group(1))
     new = old + len(a.tables)
     s = s.replace(f'UMASK[{old}]', f'UMASK[{new}]').replace(f'u8m_CD.cs:{old}', f'u8m_CD.cs:{new}')
