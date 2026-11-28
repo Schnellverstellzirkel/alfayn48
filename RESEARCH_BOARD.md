@@ -10,7 +10,7 @@ stack5 (runs/player.conf, key 5ba50e4da816, live since 2026-11-27 09:45): 76.15 
 
 Candidate stack6 (runs/player_stack6.conf): sqX asked before sq8y (+0.033 +- 0.020 on 50,948 entries at 32640) and without keep_env30656.pol (3,061 against 3,063 wins in 4,000 pairs, -0.05 +- 0.15 plain, 38 of 4,000 outcomes differ, which makes stack6 orientation-symmetric).
 
-Candidate stack7 (runs/player_stack7.conf): stack6 with nwm_30720_g8h85 and nwm_31744_g8h85 asked first (G=8 carry-window tables from play, runs/nwtable.py): 3,106 wins against 3,063 in 4,000 paired games of seed 1 from tile sum 29696, plain +1.07 +- 0.46, luck-adjusted +0.89 +- 0.39. Alone: +0.55 +- 0.27 (30720) and +0.50 +- 0.38 (31744). No from-empty headline for stack7 yet.
+Candidate stack7 (runs/player_stack7.conf): stack6 with nwm_30720_g8h85 and nwm_31744_g8h85 asked first (G=8 carry-window tables from play, runs/nwtable.py): 3,106 wins against 3,063 in 4,000 paired games of seed 1 from tile sum 29696, plain +1.07 +- 0.46, luck-adjusted +0.89 +- 0.39. Alone: +0.55 +- 0.27 (30720) and +0.50 +- 0.38 (31744). The tables were built from the seed-1 control games and read on the same games. On seed 2 (control 3,018 wins) the same tables give 3,008 wins, plain -0.25 +- 0.44; seeds 1 and 2 together +0.41 +- 0.32. Window tables built from seed-2 boards and read on seed 1 are running. No from-empty headline for stack7.
 
 Paired reads of two more tables against stack6 (same 4,000 games, from 31744): nwm_32256_g8h85 (target 9, home 9abcde) -1.40 +- 0.49; out/sqAB (Row A and Row B, true win from 32448, 7,462 arrangements) -1.50 +- 0.59 asked first, 780 against 780 wins on the first 1,000 games asked after uni8q (running).
 
