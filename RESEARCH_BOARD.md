@@ -10,6 +10,10 @@ stack5 (runs/player.conf, key 5ba50e4da816, live since 2026-11-27 09:45): 76.15 
 
 Candidate stack6 (runs/player_stack6.conf): sqX asked before sq8y (+0.033 +- 0.020 on 50,948 entries at 32640) and without keep_env30656.pol (3,061 against 3,063 wins in 4,000 pairs, -0.05 +- 0.15 plain, 38 of 4,000 outcomes differ, which makes stack6 orientation-symmetric).
 
+Candidate stack7 (runs/player_stack7.conf): stack6 with nwm_30720_g8h85 and nwm_31744_g8h85 asked first (G=8 carry-window tables from play, runs/nwtable.py): 3,106 wins against 3,063 in 4,000 paired games of seed 1 from tile sum 29696, plain +1.07 +- 0.46, luck-adjusted +0.89 +- 0.39. Alone: +0.55 +- 0.27 (30720) and +0.50 +- 0.38 (31744). No from-empty headline for stack7 yet.
+
+Paired reads of two more tables against stack6 (same 4,000 games, from 31744): nwm_32256_g8h85 (target 9, home 9abcde) -1.40 +- 0.49; out/sqAB (Row A and Row B, true win from 32448, 7,462 arrangements) -1.50 +- 0.59 asked first, 780 against 780 wins on the first 1,000 games asked after uni8q (running).
+
 ## Changes measured
 
 | change | measured | in the player |
@@ -48,9 +52,9 @@ Older loss map (8,192 games from empty, headline file at 75.66%): before 16384 1
 - c14 continuation: -0.16% at 10.4k games against a +0.12% stage gain.
 - cand81 (planner): lend() did not set claimed or give back on non-None r, which stripped 50% of the cores from main-line solves for 6 s to 25 s. Fixed.
 
-## Machine at 18:50
+## Machine at 20:20
 
-Running: net_d8_1305001 (macroxue d8 filler, 3 cores), plus the planner daemon. Finished since 09:12: speed_noenv, tech_fw, tech_run5, speed_s6s_noenv, math_nw31744_g8, math_nw30720_g8, math_play_nw31744, math_play_nw30720, data_t11_row (t11_vals_row.txt written 10:22). math_sqAB stopped at its 7.0 GB memory cap after 1:42 of wall time (09:47). 7 cores and the GPU have no job. 28 GB RAM declared, 23.9 GB available; disk / 212 GB free, /mnt/steamlibrary 44 GB free.
+Running: net_d8 filler (macroxue d8, 3 cores), stack6 control traces for seeds 2 and 3 (out/fork/sSEED, 4,000 games each, byte-identical to the seed-1 generator on chunk 0), sqAB after uni8q (paired arm), sqAB re-solve with value probes of 54,547 real boards (probe_sqab_vals.txt). Tables built today are in /mnt/steamlibrary/g2048math/math2/nwm_*_g8h85 and out/sqAB. Scripts: /mnt/steamlibrary/g2048math/work_1128/*_run.sh, runs/nwtable.py. d8 games take about 660 s each (22.6 moves/s); 297 local d8 games win 78.1%, deaths by tile sum: below 28672 5.7%, 28672 to 32256 1.0%, 32256 to 32768 7.7%, above 32768 7.4%.
 
 ## Ideas
 
