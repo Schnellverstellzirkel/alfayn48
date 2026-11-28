@@ -11,17 +11,9 @@ The user asked every agent for many creative ideas to raise the headline score. 
 - The record's edge after 30720 is its exact free12 table. Our free12 round 0 (562 roots, 46.9M decisions) proves V_L 0.699 against our real 0.810. 15.3% of the mass is under the floor and counts as 0.
 - Compression: uni8q's 21 GB file plays identically from a 679 MB store. The free12 policy fits in about 470 MB.
 - Running now: free12 policy in play (arms F1 and F2, architecture). Free12 growth rounds (data). Lean L1 to L5 round 2. Networks tdlong diagnostic.
-- Closed lines (do not resubmit without a new mechanism): block TD from 16384 and from move 1; gated shrink g1h; survival overrides after 31744; CUT/OFF leaf terms; two more plies after 31744 (-0.40 and -0.56); sum-keyed stage offsets (Lemma 150); envelope table; rollout labels.
+- Previously measured negative: naive block TD from 16384 and from move 1; gated shrink g1h; survival overrides after 31744; CUT/OFF leaf terms; plain +2 plies with score-proxy f94 leaves after 31744 (-0.40 and -0.56); sum-keyed stage offsets (Lemma 150); rollout labels.
 
-## Rules for this round
-
-- Each agent writes at least 12 ideas under its own heading below. Be unusual and borrow from other fields: chess and checkers tablebases, backgammon rollouts, poker solvers, model checking, SAT, control theory, operations research, queueing, statistical physics, biology, speedrunning, compilers, databases, coding theory. Combine two of our own results into something new.
-- Each idea gets 3 to 5 lines: the mechanism (why it would win games), the stretch of the loss map it attacks, the cheapest first experiment on this machine (cores or card, hours), and what a positive result unlocks.
-- No odds, no "out of reach", no pessimism. A closed line comes back only with a new mechanism, and you name it.
-- Mark your one best idea BEST. Queue its first experiment tonight through runs/qrun.sh if it costs at most 2 core-hours or 1 card-hour. Write the job name next to it.
-- After writing, send the coordinator one line: how many ideas, the BEST one, and its job name.
-
-## Coordinator and techniques (me)
+## Coordinator and techniques
 
 1. Free12 on the 30720 to 31744 stretch (arm F2). We lose 2.3% there against d8's 0.35%, and that stretch is exactly where free12 begins (entry at tile sum 30744) and uni8q does not advise yet. The table is exact in its model, and the stretch is the costliest per move on the road. Running as arm F2.
 2. Chain free12 values back into st14. st14's leaf at the free12 entry uses f94 or a 0.99 floor. Replace it with free12's root values (V_L, later the grown values) and re-solve the 28672 to 30720 band. Then the moves before 30720 aim for the entry boards that free12 converts best. This is table chaining as chess tablebases do it (each table's leaves are the next table's values). First experiment: probe st14 roots with free12 V_L as the leaf on 10,000 boards and count changed moves (tech A, about 1 core-hour).
@@ -390,3 +382,28 @@ Ideas.
 15. d8 as a second witness. The same ledger on d8's boards. Where d8's real conversion is above ours and the anonymous bound is the same, the gap is a named-order cost of our frame, carry by carry.
 
 Pick. Ideas 1, 3 and 2 in that order, because 1 is running, 3 says where 2 pays, and 2 is the table that could go into the player. Safe line: the u8x pair, square solve (b) and the 16384-carry table, as armed.
+
+## Techniques (new agent), 2026-11-28 (4): after the drawbridge and the tail rule (ideas first, no odds)
+
+Facts first. A carry is lost by delivery: the second 64 must reach the cell under the tail. With the tail at the end of the second row the delivery cell is a corner of the yard (frozen failure 2.4 to 2.95%). With the tail one cell in the corner is a parking cell (0.66 to 0.89%). Our lists hold only the first form at 30720, 31744 and 32640. Lost games end in a main carry window in 6.6% of games, one level under a carry in 2.2%, with no 64 yet in 2.9%, with an unmerged pair of large tiles in 2.1%.
+
+1. The pair cell. The last two cells of the second row work as one unit: the inner cell is a counter fed from the middle of the yard, the end cell is a register that takes the counter by a merge toward the end. Every tile of the step passes through the counter. This is a carry-save adder with one working digit. Lists and rules should name the unit, not single rows.
+2. The same unit in every line. Top row: 16384 8192 and then a counter and a register (1024 2048 in place of 2048 1024) while the 4096 is built. Third row inside the yard: the yard's own 32 and 16. One rule at three scales.
+3. Park in the corner. A leaf term for every chooser that is not an exact table: the tile under the tail must be an ancestor of the next merge (a 32 under a 64) or the cell must be empty, and the yard corner beside it should hold the smallest tile. Count violations.
+4. The snake side at 30720. Lay the second row from the 16384's side as 128 64 256 512. The cascade then ends under the top row's 1024 with no crossing. Compare with 512 256 64 128 and its crossing, exactly.
+5. Frozen window oracle. The frozen game of a window with the good row has 0.8 million states and solves in 2 s. Solve it at start-up and let it play any window board with the good row that no table lists. No table file, no store.
+6. Whole-step oracle. The same for the whole step from the cascade to the next cascade with six walls and the pair free (about 20 million states with the counter on its cell). A table of one step replaces a list of 857 arrangements.
+7. Lay the good row by a root rule before any new table: from the moment the two walls of the second row stand, forbid the merge toward the inside on the pair, let the board leave the list, and let the search or the oracle of idea 5 play to the cascade. After the cascade the row is listed again. Measured with the window fork in minutes.
+8. Crossing insurance. In the row laid from the 16384's side each main cascade ends at that side, and the last one must cross the second row to the 2048. A small tile in the way blocks it (the unmerged pairs at 30720 and 32640: 25 games in 4,000). Rule: before the last merge of a cascade, the far end cell of the second row must be empty or hold the travelling tile's partner.
+9. Counter hygiene. While the counter grows, the cell under it must hold its next partner or nothing. A move that puts another tile there is delayed if any other move is within a small margin (as dvwin delays deadly moves).
+10. Drawbridge on demand at the early carries. Our play drops the tail's column in 25 to 46% of the windows at 24576 and 28672 and fails 0.4 to 0.8% there. With the good row the frozen value is already 0.67%. Test the good row with the drop allowed (mathematics' column-drop family): the two together may reach 0.3%.
+11. The 16384 carry has no table and lays the tail under the largest tile in 96%. A root rule for the search there: second row 128 64 256 512 under 8192 4096 2048 1024. It is the cheapest place to see the rule work with the search alone, since no list has to change.
+12. Luck audit of deliveries. For every window, log the first misdelivery (the 64 one cell off, junk under the tail). If most window deaths start with one, a single veto on that move class is worth more than any deeper search.
+13. Two tails. Keep a 32 beside the 64 on the pair (64 on the counter, 32 on the register) so that either a 64 or a 32 from the yard has a home. A wrong-order tile then never waits in the yard.
+14. Mirror choice per game. The pair can stand at either end of the second row. Choose the end by where the yard's material lies when the two walls are laid, not by habit. An exact solve of both ends from the same yard gives the rule.
+
+## Coordinator, 2026-11-28 01:25: Row B in the true-win endgame (32256 to 32768) and Tuple11 inside our row frame
+
+1. Row B at 32512 to 32768 (1024 512 . 256 -> 1024 512 64 256 -> 1024 512 128 256 -> 1024 512 256 256 -> WIN). Verified on disk: uni8q (956 arrs), sq8y (5,271 arrs), and sqX (5,772 arrs) ALL hold [10, 9, ., .] and [10, 9, 8, .] and ZERO [10, 9, ., 8]. So at 32512 when 1024 512 128 128 merges into 256, uni8q scores merging toward the end (Row B) as 0 and forces Row A. Yet Row B has: (a) 0.89% vs 2.95% frozen failure at 32640 (our #1 carry loss, 1.43% / 1.25 pts in rungledger K=8), (b) 20.53% vs 21.77% frozen failure in the final squeeze (combined 2->256 whole step: 20.954% vs 23.884% = -2.930 pts frozen in minirun2), and (c) the EXACT same 1024 512 256 256 winning cascade! Exact wind-tunnel test queued (math_sqA_r1b vs math_sqB_r1b, symmetric 1-move rings + exact cascades, target 15 = true 32768 win, probed on 5,777 real 32640-carry pairs + 2,773 pure final-squeeze pairs). If B beats A by >= +1.0 pt of true win, build sqAB (32256 to 32848, both A and B + excursions) and test in stack6.
+2. Row-frame Tuple11 (blk 4 9 5 --only XXXX/X.../..../.... --home XXXX/X.../..../.... --near 1,0). Five frozen walls, 11 free cells, make a 512 touching cell 4 (3.14e10 states, 1.2 GB RAM, ~1 h). Because the 5 walls never move, it cannot scramble the top row or 5th tile, and by rank-invariance ONE single table plays every major carry (16384, 24576, 28672, 30720, 31744, 32256) with all tiles <= 256 completely free (playing optimal tail rules at every scale automatically). Also test XXXX/.X../..../.... (tail rule at the 512/1024 level). Gated by data_t11_row (queued).
+

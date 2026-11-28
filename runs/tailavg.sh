@@ -2,7 +2,7 @@
 # Average the last K saves of a running trainer (runs/collect.sh) and score the average and the newest single save on
 # the pool at 1-ply. A gain of the average says a lower rate still has something to give (MATH.md Measurement 70).
 # Usage: tailavg.sh NAME K1 [K2 ...]   (K at most the number of slots of collect.sh)
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 N=/mnt/steamlibrary/g2048math; P=$N/pools/combo_w64b_16384.bin
 NAME=$1; shift
 for K in "$@"; do

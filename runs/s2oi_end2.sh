@@ -2,7 +2,7 @@
 # End phase 2 of s2oi by hand (the steps of s2oi_auto2.sh without the start of phase 3): stop the trainer just after a
 # save, keep the end file, average the last 8 saves, queue the evaluations of the average.
 # Phase 3 starts later from weights/s2oi.bin (the average), when the GPU has room for a W64 trainer.
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 N=/mnt/steamlibrary/g2048math; P=$N/pools/combo_w64b_16384.bin; PID=$1; SW=$2; CO=$3
 until [ $(( $(date +%s) - $(stat -c %Y weights/s2oi.bin) )) -lt 30 ]; do sleep 5; done
 sleep 12

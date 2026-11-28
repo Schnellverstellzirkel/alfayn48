@@ -5,7 +5,7 @@
 # TAG_<spec>.val in /mnt/steamlibrary/g2048math/tb. A spec marked :novalues is the target of no later frame.
 # VMAX=H in the environment keeps only the layers up to half-sum H in the value files (tb solve --vmax).
 # Table rule and G2048_LOADFROM from the environment.
-cd /home/amipo/workspace/Glass-of-water/g2048 || exit 1
+cd /home/amipo/workspace/alfayn48 || exit 1
 M=/mnt/steamlibrary/g2048math/tb; W=$1; TAG=$2; shift 2; NEXT=""
 for X in "$@"; do S=${X%:novalues}; N=$(basename "$S" .txt); P=$M/${TAG}_$N.pol; V=$M/${TAG}_$N.val
   if [ ! -f "$P.done" ]; then

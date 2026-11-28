@@ -4,7 +4,7 @@
 # round-to-nearest, float32 with stochastic rounding, and 64-bit weights (the reference). For each mode it prints the
 # net change of the late table per billion positions. Deletes its own files at the end.
 # Usage: sroundtest.sh [RATE] [SECS]
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 L=/home/amipo/workspace/evolutionSimulator/target/gpu.lock; M=/mnt/steamlibrary/g2048math
 RATE=${1:-0.000015625}; SECS=${2:-40}; START=$M/nets/s2oi_p2_avg8.bin
 for mode in nearest sround w64; do

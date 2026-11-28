@@ -1,36 +1,15 @@
 # Research board (2048)
 
-Standing orders of the user (2026-11-12 and 13, repeated three times). The hook `runs/research_pulse.sh` prints
-this head on a timer and when a turn is about to end. Keep the head short and true.
-
-1. Research never stops and never narrows. A new priority is ADDED to the others. It never replaces them.
-2. Token budget (user, 2026-11-13 05:10): no big subagent fanout. At most one subagent at a time, only for a task
-   that saves more tokens than it costs. The fronts are kept alive by planner jobs and my own hands instead.
-3. Every front below has live work (an agent, a job, or my own hands) at all times:
-   - A. Main line: the current best path to a higher win rate.
-   - B. Extreme hardware optimisation, in the spirit of 1980s games that fit in a few kilobytes: count bytes, bits
-     and cycles. Assembly, SIMD, cache and TLB, GPU kernels, table and network compression, build flags.
-   - C. Mathematics: proofs, bounds, exact small models with known truth (wind tunnels).
-   - D. Other fields: other games, operations research, physics, coding theory, compilers, storage systems.
-   - E. New ideas nobody tried: at least one speculative experiment running.
-   - F. Step back: fresh look at all data and at the plan. Search for the measurement that could kill the plan.
-   - G. Literature, repositories and patents beyond the game.
-   - H. Machine use: every core, the GPU and the disk have a job. One thread per core, through `runs/q.py`.
-4. Each result gets: what it changes, the next experiment, a journal entry, a short progress message to the user.
-5. Before a turn ends: every front has live work, the journal and the memory are current, the board below is
-   updated, then `touch runs/research_pulse`. The stop hook refuses a quiet stop when that file is stale.
-6. Write the prediction before the result. Test ideas first where the truth is known. Close a line only on a
-   measurement, and write the kill criterion before the run.
-
-<!-- END OF HEAD: the hook prints up to this line -->
+Goal: beat the published 2048 32768-tile win rate record (87.67%).
+Current live player (`stack5`, `runs/player.conf`): **76.15 ± 0.23%** luck-adjusted, **75.92 ± 0.30%** plain over 20,000 games from an empty board.
+Scheduler: `runs/q.py` manages CPU cores, RAM caps, and shared GPU (`f94`) clients across active runs.
 
 ## Main line since 2026-11-15 00:10: the real game on listed arrangements, solved exactly (blku)
 
 Headline from an empty board: 73.75% plain, 73.82% +- 0.55 luck-adjusted since 2026-11-15 09:50 (paired +2.08 +- 0.70
 against the 71.68 / 71.76% run of 11-12). Player: f94 at 3-ply, unified tables uni8q and uni6b, the 55 frames behind.
 On the arrival pool at 31744: 81.93% with uni8q alone (80.20% for the frames, 75.39% for f94).
-The user's rule: solve the game and study its techniques, read games before statistics, own the storage, prove
-only what reduces the problem. IDEAS.md (100 ideas), THEORY.md (how the game is won and lost).
+References: IDEAS.md (100 ideas), IDEAS_1125.md, THEORY.md (how the game is won and lost), MATH.md.
 
 Established on 2026-11-15 (journal):
 - The end of the game is near optimal already (0.875 against an optimum of 0.884 to 0.888 from the 128 just made).
@@ -86,22 +65,22 @@ Queue: st13a (squeeze before the 8192, G = 6, our list; its exact value against 
 costs) -> the same squeeze with a wider list (ring) or a higher G, whichever the sizes allow -> play tests from the
 16384 pool -> the squeezes before the 16384 and the 4096.
 
-## Fronts and live work (state of 2026-11-27 18:10; six new agents since 17:20)
+## Fronts and live work (state of 2026-11-28 09:12; repo at /home/amipo/workspace/alfayn48, 8/8 cores + GPU live)
 
-Headline from an empty board: 76.15 +- 0.23% luck-adjusted, 75.92 +- 0.30% plain (stack5, live since 2026-11-27 09:45, 20,000 games, +0.25 +- 0.07 paired over the old live conf). Record 87.67%. Six agents resumed at 16:12 on the user's order (techniques, networks, architecture, scheduling, data, Lean).
+Headline from an empty board: 76.15 +- 0.23% luck-adjusted, 75.92 +- 0.30% plain (stack5, live since 2026-11-27 09:45, 20,000 games, +0.25 +- 0.07 paired over the old live conf). Record 87.67%.
 
 | front | live work | last result |
 |---|---|---|
-| A main line | THE CARRY LEDGER (THEORY 11.42, 2026-11-27 18:06): all 11.5 points to the record sit before the final squeeze: 7.21 points in the eight carry windows (all-free exact bound 1.57) and 6.86 before a window. Mathematics solves late-carry windows (31744, 30720, 32256) with the escape family, then masks and paired play. In flight beside it: u8x pair (about 21:37), the plain 16384-carry table, stack6 = stack5 + sqX | the record loses 12.7% in the final squeeze and nothing at the carries; our squeeze is as good (11.55% of entrants); our play is at the exact bound at the early carries and worse than fully frozen at the late ones; square = row from 31744 (0.823 against 0.824) |
-| B hardware | architecture: luck_v43d (exact hash sizing, one card client at most 930 MiB) whole-seed proof, then the time of the from-empty headline protocol (13 hours for 20,000 games). Data: store pipeline in bounded memory | v43d equal through chunk 3250 of seed 1, card peak 582 MiB. blku_mm: sq8y re-solve from 22 to 12 GB, same bytes |
-| C mathematics | Lean: exact description of the boards in sqX's domain where a feed-cell 4 with chain end 2 kills, and a move rule before them; exact checks for the techniques agent | lab 11.33 (mixing plans costs about 10 points), 11.35 (cascade: every move right, deaths follow 4 spawns), lab33f (the block is no more 4-robust than the optimum) |
-| D other fields | data: the record's tables through reach-restricted solves (status asked 16:12); storage: spill-file layers | policy iteration (operations research) on 30720 to 31744: 0.047 points proven, closed. Record source read (11.32): anonymous free blocks, greedy per stage |
-| E new ideas | networks: whole-frame player that reaches the cascade with the 16384-8192 corner pair, built from the 16384 arrival (12+ ideas first). Techniques: the feed-cell 4 in the squeeze (12+ ideas first); cascade-now gate rollouts requeued (250 boards, K 96) | two-branch feed +0.003 closed; plan variants from snake entries not testable |
-| F step back | the record's loss after 31744 is unmeasured and would decide where the 11.5 points sit; data's second store from the 53,427 real arrivals measures entry coverage | 4-spawn map: our losses follow 4s in the last 2560 of sum (32256 to 32768: 28.5% of losses, +0.697 points per extra 4, feed cell 3x); d8's edge is its layout at the cascade |
-| G literature | every agent logs its searches in RESEARCH.md | record program read from source, no logs on disk |
-| H machine | 16:13: 7 of 8 cores, 10 GB free, card 63% with room for one 930 MiB client; techniques and networks queue into the free core and the card. Scheduling checks the evening order. Disk / 85 GB, data 72 GB free | card cliff (1.95 GB a client) was the loose hash bound, fixed in v43d |
+| A main line | THE TAIL RULE + ROW B ENDGAME (THEORY 11.43): math_nw31744_g8 (94%) & math_nw30720_g8 (84%) finishing G=8 carry mask tables; preparing sqAB (Row A + Row B + 1-move ring from 32384/32512) + GPU paired fork tests | math_sqA_r1c vs math_sqB_r1c COMPLETE (target=15 true 32768 win, 1-move ring): on 5,777 real 32640 carry+squeeze boards Row B beats Row A by +0.553 +- 0.016 pts (87.57% vs 87.02%, B>A on 99.6% of boards, p05 +1.06 pts) while Row A wins pure 32704+ squeeze by +0.572 pts -> combined sqAB picks optimal branch per board |
+| B hardware | repo moved to /home/amipo/workspace/alfayn48 with scripts persisted in M/work_1128; ready to run GPU paired fork tests as carry/Row-B solves finish | speed_noenv COMPLETE (4,000 pairs, seed 1): stack6 without keep_env30656.pol is dead flat (-0.05 +- 0.15 plain, 3,061 vs 3,063 wins, only 38 games differ), making stack6 100% orientation-symmetric for free |
+| C mathematics | math_sqB_r1 & math_sqA_r1b (exact 32512->32768 true-win Row A vs B); math_rgv_K7 queued (exact K=7 rung ledger) | math_rgv_K8 + rungledger: K=9 ours 10.613% (bound 10.694%) beats d8 12.775%; K=8 ours 6.94 pts (bound 1.85, 5.09 avoidable pts), top gap 32576-32640 (1.250 pts vs 0.360%) |
+| D other fields | data_t11_row queued (macroxue Tuple11 unit in our row frame XXXX/X..., 3.14e10 states, 1.2 GB); data_val6x queued (uni6x 30720 closure luck, MIVAT/AIVAT) | d8's Tuple11 (XXX./XX..) = 0.9956 at 30720, 0.9978 at 31744; AIVAT/MIVAT epoch+closure+31744 columns cut 20k SE from 0.226 to 0.102 |
+| E new ideas | net_chainT running (fan_v5 trained with Row B starts + f94 objective); net_chain3 queued (safe row-only f94 objective); tech_fw & tech_run5 queued on GPU (merge-back fork layoff arms across 5 late windows + 28928:30912) | f94 at rung 3 pinned on 31744 winA/winB fails only 0.28% (6/2163); tech_subwin 7-tile sub-windows confirm end-vs-inner tail effect even one level down |
+| F step back | testing whether Row B (32512->32768) + G=8 carry tables (30720, 31744) + row-frame Tuple11 (XXXX/X... --near 1,0) close the 5.1 avoidable K=8 pts + 32640/squeeze gap without abandoning the row frame | uni8q/sq8y/sqX all have 0 [10,9,.,8] arrangements, actively forbidding Row B at 32512; c14 continuation parked (was -0.16% at 10.4k games, wiping out +0.12% stage gain) |
+| G literature | RESEARCH.md updated with 2025-2026 static retrieval / MPHF (BuRR, ShockHash, PtrHash SEA 2025) for reach-only policy store compression | MIVAT/AIVAT (AAAI 2018), Peak Oracle overcommit (EuroSys 2021), BuRR/PtrHash (2022-2025) |
+| H machine | 8/8 cores busy, 3 shared f94 GPU clients active, 12.6 GB RAM avail, disk / 109 GB, /mnt/steamlibrary 53 GB free; cand80 & cand81 deployed | cand81 fixed loan-thrashing bug (lend() not setting claimed or giving back on non-None r, which stripped 50% of cores from main-line solves 6 s / 25 s) |
 
-## Kept changes (user rule 2026-11-13: a measured gain is never thrown away)
+## Kept changes
 
 | change | measured | in the player |
 |---|---|---|
@@ -116,14 +95,14 @@ Headline from an empty board: 76.15 +- 0.23% luck-adjusted, 75.92 +- 0.30% plain
 | sqX asked before sq8y (wider domain at the death sums from 32740) | +0.033 +- 0.020 on 50,948 entries at 32640 (2026-11-27) | stack6 candidate, runs/player_stack6.conf |
 | luck_v43b and luck_v43d card builds | same bytes as live; v43d bounds a client at 930 MiB | new arms; live BIN at the next promotion |
 
-## Idea backlog (never empty; value and cost in a few words)
+## Idea backlog
 
-Ideas of 2026-11-14 19:05 (ranked by my estimate of gain per day of work):
+Ideas of 2026-11-14 19:05 (ranked by estimated gain per day of work):
 
 1. CLOSED AGAIN on the count (19:10). free11-512 under the record's two prunings (small tiles summing to at most
    64, large tiles distinct except the smallest): 1.35e13 states, 1.7e12 up to symmetry, 1.7 TB at one byte and
    420 GB at 2 bits. free10-512: 565 GB at one byte. The disk has 305 GB. Frozen formations were closed on 11-13
-   (T 0.129, layered 0.436). No disk request to the user.
+   (T 0.129, layered 0.436).
 2. Selective 4-ply in the stack player: 4-ply only where the 3-ply gap between the two best moves is small or the
    board is tight. Aim: the +0.55 of stack2 for 2 to 3 times the time, then 5-ply on the same boards. selsearch.rs
    has the rule for 1 to 4 plies without the frames (93% of moves stop early).

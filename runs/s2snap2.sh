@@ -1,6 +1,6 @@
 #!/bin/bash
 # paired 1-ply check of the 2 h late-network snapshot, alone and combined with the best early snapshot (seed 424242, 2000 games)
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 until [ -f weights/s2w64_t7200.bin ] && [ $(( $(date +%s) - $(stat -c %Y weights/s2w64_t7200.bin) )) -gt 20 ]; do sleep 30; done
 python3 - <<'PY'
 import numpy as np

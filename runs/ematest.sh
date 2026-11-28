@@ -1,7 +1,7 @@
 #!/bin/bash
 # Check of the trainer's moving average (train_gpu G2048_EMA) on a copy of bt_b (4 tables): two short runs, then the
 # average file is compared with the weights before and after (journal 2026-11-11). Deletes its own files at the end.
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 L=/home/amipo/workspace/evolutionSimulator/target/gpu.lock; M=/mnt/steamlibrary/g2048math; E=$M/nets/emat_ema.bin
 # Usage: ematest.sh [VAR=VALUE]      (for example G2048_LOWDIGIT=55555555: the same check through the device layout)
 EXTRA=$1

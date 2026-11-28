@@ -4,7 +4,7 @@
 # V_student(a) <- B1_teacher(a). The log's last column counts the boards where the student's 1-ply move is not the
 # teacher's 2-ply move.
 # Usage: fvi.sh NAME TEACHER RATE_PER_WEIGHT SECONDS SNAPS GAMES [VAR=VALUE ...]
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 L=/home/amipo/workspace/evolutionSimulator/target/gpu.lock
 NAME=$1; TEACHER=$2; RATE=$3; SECS=$4; SNAPS=$5; GAMES=$6; shift 6
 [ -f weights/$NAME.bin ] || cp $TEACHER weights/$NAME.bin

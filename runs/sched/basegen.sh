@@ -5,7 +5,7 @@
 #   runs/qrun.sh speed 1 8 --gpu 600 --gshared f94:5800 --shared f94:6 --filler --yield --value 20 -- bash runs/sched/basegen.sh 256
 # The planner stops it (and requeues it) when a normal card job wants the card; a stop loses one chunk at most.
 # First run: a byte check that two chunks with --first equal one run (out and trace), on 10 games from empty, seed 9901.
-cd /home/amipo/workspace/Glass-of-water/g2048; CH=${1:-256}; export PLAYER_BIN=${PLAYER_BIN:-/mnt/steamlibrary/g2048math/bin/luck_v26}; unset PLAYER_DROP
+cd /home/amipo/workspace/alfayn48; CH=${1:-256}; export PLAYER_BIN=${PLAYER_BIN:-/mnt/steamlibrary/g2048math/bin/luck_v26}; unset PLAYER_DROP
 # 2026-11-24 09:25 (the coordinator: the filler as the fourth card client at FLIGHT 512, about 4.0 GB in place of 5.0): with
 # PLAYER_CONF=runs/sched/player_fN.conf (set at submit, so the planner reads the flight in its shape) the copy is rebuilt here
 # from runs/player.conf with FLIGHT=N. FLIGHT never changes a move (ct6a), and the base key strips the FLIGHT= line; the key

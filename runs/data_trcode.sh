@@ -4,7 +4,7 @@
 # grew). Files changed in the last MINUTES (default 10) are skipped: a filler may still write them. Each copy is written
 # only if it reads back as the raw words (repr_trace enc), and the md5 of the decoded stream equals the md5 of the raw
 # file (repr_trace dec to a pipe). Originals are never touched. Data agent, 2026-11-21.
-M=/mnt/steamlibrary/g2048math; B=/home/amipo/workspace/Glass-of-water/g2048/target_data/release/repr_trace; MIN=${1:-10}
+M=/mnt/steamlibrary/g2048math; B=/home/amipo/workspace/alfayn48/target_data/release/repr_trace; MIN=${1:-10}
 for f in $M/macroxue/run/mx_d*.bin $M/traces/blk*.bin $M/traces/r[34]_*.bin $M/traces/whole*.bin; do
   [ -f "$f" ] || continue; z=${f%.bin}.rt2
   [ -n "$(find "$f" -mmin -$MIN)" ] && { echo "skip (changed in the last $MIN min): $(basename $f)"; continue; }

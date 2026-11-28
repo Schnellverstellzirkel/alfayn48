@@ -1,7 +1,7 @@
 #!/bin/bash
 # After fvi_chain.sh: fvi5 = the student plays, the move it takes and the teacher's 2-ply move get the update.
 # fvi6 = the same two updates, but the games follow the teacher's 2-ply move (the live rate is then the teacher's).
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 N=/mnt/steamlibrary/g2048math; P=$N/pools/combo_w64b_16384.bin
 while ps -eo args | grep -q "^[t]arget/release/train_gpu fvi"; do sleep 5; done
 runs/fvi_guard.sh fvi5 0.000015625 1500 600,1490 G2048_FVITOP=0

@@ -55,6 +55,7 @@ fn main() {
     let nbytes: usize = w.iter().map(|x| x.len() * 4).sum::<usize>() + fb.len() * 4;
     println!("pdist | {} states ({} train, {} test), {} families, tuples {} ({} of them, {} coded), weights {:.1} MB", st.len(), tr.len(), te.len(), nf, kind, ts.len(), cs.len(), nbytes as f64 / 1e6);
     let lr0: f32 = std::env::var("PD_LR").map_or(0.05, |v| v.parse().unwrap());
+    let nlk = (nt + cs.len() + 1) as f32;
     let logits = |w: &Vec<Vec<f32>>, fb: &Vec<f32>, s: &S, ix: &mut Vec<usize>| -> [f32; 4] { let mut l = [0f32; 4];
         for d in 0..4 { l[d] = fb[s.fam as usize * 4 + d]; }
         ix.clear(); for (ti, t) in ts.iter().enumerate() { let i = idx(s.b, t); ix.push(i); let ww = &w[ti][i * 4..i * 4 + 4]; for d in 0..4 { l[d] += ww[d]; } }
@@ -67,7 +68,7 @@ fn main() {
     let mut ix = Vec::new();
     for e in 0..ep {
         for i in (1..order.len()).rev() { rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17; let j = (rng % (i as u64 + 1)) as usize; order.swap(i, j); }
-        let lr = lr0 / (1.0 + e as f32); let mut loss = 0f64;
+        let lr = lr0 / (1.0 + e as f32) / nlk; let mut loss = 0f64;
         for &k in &order { let s = tr[k]; let l = logits(&w, &fb, s, &mut ix);
             let mx = (0..4).filter(|&d| s.legal >> d & 1 == 1).map(|d| l[d]).fold(f32::MIN, f32::max);
             let mut p = [0f32; 4]; let mut z = 0f32; for d in 0..4 { if s.legal >> d & 1 == 1 { p[d] = (l[d] - mx).exp(); z += p[d]; } }

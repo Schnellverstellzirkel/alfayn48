@@ -6,7 +6,7 @@
 # Each arm is first checked: its first CHK games played in full must equal the first CHK lines of its --follow run.
 # Output: traces/reread/POOLNAME_SEED/{base,ARM}.out; read with luckfit.py base.out --pair ARM.out over the seeds.
 P=$1; S=$2; shift 2; CHK=${CHK:-16}
-cd /home/amipo/workspace/Glass-of-water/g2048; export PLAYER_BIN=${PLAYER_BIN:-/mnt/steamlibrary/g2048math/bin/luck_trim2}; unset PLAYER_DROP
+cd /home/amipo/workspace/alfayn48; export PLAYER_BIN=${PLAYER_BIN:-/mnt/steamlibrary/g2048math/bin/luck_trim2}; unset PLAYER_DROP
 PN=$(basename $P .bin); D=/mnt/steamlibrary/g2048math/traces/reread/${PN}_$S; mkdir -p $D
 G=$(( $(stat -c %s $P) / 8 )); G=${GAMES:-$G}
 exec 9> $D/.lock; flock -n 9 || { echo "reread: another slot holds $D"; exit 0; }

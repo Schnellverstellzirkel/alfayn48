@@ -2,7 +2,7 @@
 # runs/tbsolvep.sh WEIGHTS TAG W SPEC...: as runs/tbsolve.sh in probability mode (tb solve --prob W): no reward and no
 # network, a goal merge is worth 1 when the new tile touches its twin or the smallest chain tile and W otherwise,
 # every other exit 0. Policies TAG_<spec name>.pol.
-cd /home/amipo/workspace/Glass-of-water/g2048 || exit 1
+cd /home/amipo/workspace/alfayn48 || exit 1
 W=$1; TAG=$2; PW=$3; shift 3
 for S in "$@"; do N=$(basename "$S" .txt); P=/mnt/steamlibrary/g2048math/tb/${TAG}_$N.pol
   [ -f "$P.done" ] && { echo "$N: already solved"; continue; }

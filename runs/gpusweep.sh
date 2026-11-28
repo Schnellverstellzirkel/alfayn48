@@ -10,7 +10,7 @@
 # with -DIDXMASK, where every game hits the same rows and real updates run away to NaN). LOWDIGIT = device layout of
 # the tables (train_gpu G2048_LOWDIGIT), - for the file layout. A tenth field 1 = no learning (G2048_NOLEARN: the
 # kernel then reads the four afterstates only, no value of the previous afterstate and no update).
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 L=/home/amipo/workspace/evolutionSimulator/target/gpu.lock
 S=24576,28672,30720,31744,32256,32512,32768; T=5,5,5,6,7,8,9,10,2,3,4,6,7,8,9,10
 for cfg in "$@"; do

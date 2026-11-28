@@ -2,7 +2,7 @@
 # fvi1 broke 30 s after learning began. Keep its 600 s snapshot for a look at the values, stop it, and run the same
 # distillation with a 100 times lower rate and 4 times fewer parallel games (fvi2).
 # Usage: fvi_next.sh PID_OF_THE_FVI1_TRAINER
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 N=/mnt/steamlibrary/g2048math; PID=$1
 until [ -f weights/fvi1_t600.bin ]; do sleep 10; done
 sleep 5

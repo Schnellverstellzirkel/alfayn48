@@ -6,7 +6,7 @@
 # the pool, so runs/liverate.py gives the live conversion of the 1-ply player.
 # Usage: rank.sh NAME START RATE_PER_WEIGHT SECONDS SNAPS GAMES UP,DOWN,T [VAR=VALUE ...]
 #   G2048_RANKONLY=1: no TD update. Weights are f32 unless G2048_W64=1 is passed.
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 L=/home/amipo/workspace/evolutionSimulator/target/gpu.lock
 NAME=$1; START=$2; RATE=$3; SECS=$4; SNAPS=$5; GAMES=$6; RK=$7; shift 7
 [ -f weights/$NAME.bin ] || cp $START weights/$NAME.bin

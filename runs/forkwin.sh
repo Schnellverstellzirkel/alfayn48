@@ -30,7 +30,7 @@
 # played stay in memory whole (about 0.24 MB a game: 1 GB for 4,000 games). Wrap in runs/qrun.sh as a card job:
 #   runs/qrun.sh ROLE 1 7 --gpu 600 --gshared f94:5800 --shared f94:6 --value V -- env G2048_GPUCHUNK=65536 bash runs/forkwin.sh ...
 conf=$1 seed=$2 lo=$3 hi=$4 out=$5 games=${6:-4000} first=${7:-0}; shift 5; shift $(( $# < 2 ? $# : 2 ))
-G=/home/amipo/workspace/Glass-of-water/g2048; M=/mnt/steamlibrary/g2048math
+G=/home/amipo/workspace/alfayn48; M=/mnt/steamlibrary/g2048math
 rule=${FORK_RULE:-0}; D=$G/out/fork; [ "$rule" != 0 ] && D=$G/out/forks$rule
 T=${FORK_TRACES:-$D/s$seed}; C=${FORK_CONTROL:-$D/stack6_empty_4000_$seed.out}; BIN=${FORK_BIN:-$M/bin/luck_v43f}
 [ -n "$out" ] || { echo "forkwin: CONF SEED LO HI OUT [GAMES [FIRST [LUCK ARGS...]]]"; exit 2; }

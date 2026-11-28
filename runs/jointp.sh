@@ -4,7 +4,7 @@
 # scored at 1-ply from the pool (runs/emawatch.sh, one line in eval/joint.txt). The weights are saved every 30 minutes.
 # It first waits until the GPU has NEED MiB free for one minute (the GPU is shared with other tools of the user).
 # Usage: jointp.sh NAME RATE FOLD_SECONDS WINDOW_FOLDS [NEED_MIB]
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 NAME=$1; RATE=$2; EV=$3; WIN=$4; NEED=${5:-5500}; M=/mnt/steamlibrary/g2048math
 S=24576,28672,30720,31744,32256,32512,32768; T=5,5,5,6,7,8,9,10,2,3,4,6,7,8,9,10
 [ -f weights/$NAME.bin ] || { echo "weights/$NAME.bin is missing"; exit 1; }

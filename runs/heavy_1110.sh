@@ -1,6 +1,6 @@
 #!/bin/bash
 # heavy jobs, one at a time (30 GB machine): 5-ply with table leaves, then the G = 9 safe solve, then the rung 6 score table
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 M=/mnt/steamlibrary/g2048math
 flock -s /home/amipo/workspace/evolutionSimulator/target/gpu.lock nice -n 5 target/release/sqsearch $M/combo_w64b.bin 8x6 $M/sq_top14.bin 14 500 2000000 5 ac --gpu > eval/sqsearch_top14_5ply.txt 2> eval/sqsearch_top14_5ply.err
 echo "5ply done $(date)" >> eval/heavy_1110.log

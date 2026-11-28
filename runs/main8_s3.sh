@@ -1,7 +1,7 @@
 #!/bin/bash
 # 2026-11-08 19:00: 2-stage main8 with frozen early stage flat for 3 h (23.15 -> 21.9, 21.4, 22.5%; paired z -0.5).
 # Next: 3 stages (TDL2048): none / 16384 / 16384 + 8192. Stages 0 and 1 frozen, stage 2 starts as a copy of stage 1 and trains.
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 W=weights/main8.bin; L=/home/amipo/workspace/evolutionSimulator/target/gpu.lock
 m0=$(stat -c %Y $W)
 while [ "$(stat -c %Y $W)" = "$m0" ]; do sleep 5; done

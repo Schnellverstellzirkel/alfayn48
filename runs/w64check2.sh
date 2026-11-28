@@ -1,6 +1,6 @@
 #!/bin/bash
 # paired 1-ply checks of later w64e75 snapshots, same 2000 games as w64check.sh
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 for w in w64e75_t7200 w64e75_t10800; do
   nice -n 15 target/release/eval weights/$w.bin 8x6 2000 424242 1 --out eval/w64_$w.csv > eval/w64_$w.txt 2>/dev/null
 done

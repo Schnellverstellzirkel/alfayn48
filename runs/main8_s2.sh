@@ -2,7 +2,7 @@
 # 2026-11-08: main8 flat at 19.2-20.5% (32768, greedy) for 3 h at 1.5625e-4 after the e75M restart.
 # Next: 2 stage networks split at the first 16384 (Yeh et al. 2016; Guei et al. 3-stage reaches 72.8% at 5-ply).
 # Both stages start from the current main8 weights. Same rate, no restarts.
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 W=weights/main8.bin; L=/home/amipo/workspace/evolutionSimulator/target/gpu.lock
 m0=$(stat -c %Y $W)
 while [ "$(stat -c %Y $W)" = "$m0" ]; do sleep 5; done

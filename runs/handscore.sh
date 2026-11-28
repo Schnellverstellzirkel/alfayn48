@@ -3,7 +3,7 @@
 # After each save of the moving average (nets/NAME_ema.bin, fold count in .n) it plays the 3,686 arrival boards at
 # 31744 at 3-ply on 3 niced threads and appends one line to eval/rung.txt (tag NAME_f<folds>_31744_p3).
 # It waits for 7 GB of available memory, works on a copy and deletes the copy. Stops when the trainer is gone.
-cd /home/amipo/workspace/Glass-of-water/g2048 || exit 1
+cd /home/amipo/workspace/alfayn48 || exit 1
 M=/mnt/steamlibrary/g2048math; N=$1; MAXF=${2:-100000}; last=0
 export G2048_SUMSPLIT=24576,28672,30720,31744,32256,32512,32768 G2048_TIGHT=3 G2048_TMAP=5,5,5,6,7,8,9,10,2,3,4,6,7,8,9,10
 while :; do

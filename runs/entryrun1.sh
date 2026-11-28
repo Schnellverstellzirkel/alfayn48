@@ -1,7 +1,7 @@
 #!/bin/bash
 # runs/entryrun1.sh WEIGHTS TAG REPS PLY X Y [extra luck args]: one cell of runs/entryrun.sh (boards of the crossing X
 # played as the crossing Y), one line in eval/entry.txt. Table rule from the environment. TBTAGS adds solved frames.
-cd /home/amipo/workspace/Glass-of-water/g2048 || exit 1
+cd /home/amipo/workspace/alfayn48 || exit 1
 M=/mnt/steamlibrary/g2048math; W=$1; TAG=$2; REPS=$3; PLY=$4; X=$5; Y=$6; shift 6
 T=$(mktemp -d /tmp/entryrun.XXXXXX)
 # TBFIRST="--tb SPEC:POLICY ..." in the environment: frames asked before those of TBTAGS.

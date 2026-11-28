@@ -2,7 +2,7 @@
 # Speed of the GPU player (src/bin/gpu_eval.rs) at a given ply with bt_b from the pool: moves per second over the
 # first SECS seconds of a cohort of GAMES games, per compile and block setting (journal 2026-11-11).
 # Usage: gpueval_speed.sh PLY GAMES SECS "CDEF BLOCK SHARED" ...      (CDEF - for none)
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 L=/home/amipo/workspace/evolutionSimulator/target/gpu.lock; M=/mnt/steamlibrary/g2048math
 PLY=$1; N=$2; SECS=$3; shift 3
 for cfg in "$@"; do

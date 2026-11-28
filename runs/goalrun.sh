@@ -2,7 +2,7 @@
 # runs/goalrun.sh WEIGHTS PLY TAG G K TABLE POOL...: from each pool of entry boards of the blocks game (G, K), the share
 # of games that make the goal merge, for the network alone and with the exact table mixed in (--relax, lambda 200000).
 # One line per pool and arm in eval/goal.txt. Table rule from the environment.
-cd /home/amipo/workspace/Glass-of-water/g2048 || exit 1
+cd /home/amipo/workspace/alfayn48 || exit 1
 W=$1; PLY=$2; TAG=$3; G=$4; K=$5; T=$6; shift 6
 for POOL in "$@"; do N=$(( $(stat -c %s "$POOL") / 8 )); B=$(basename "$POOL" .bin)
   ARMS="net mix"; [ "$T" = none ] && ARMS=net

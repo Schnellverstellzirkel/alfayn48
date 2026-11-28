@@ -3,7 +3,7 @@
 # /mnt/steamlibrary/g2048math/tb/TAG_<spec name>.pol. Table rule and G2048_LOADFROM from the environment.
 # TBMODE=--eager values every move that leaves a frame with the network; the default values such a move only when it
 # makes a tile 2^G or when no other move exists.
-cd /home/amipo/workspace/Glass-of-water/g2048 || exit 1
+cd /home/amipo/workspace/alfayn48 || exit 1
 W=$1; TAG=$2; shift 2
 for S in "$@"; do N=$(basename "$S" .txt); P=/mnt/steamlibrary/g2048math/tb/${TAG}_$N.pol
   [ -f "$P.done" ] && { echo "$N: already solved"; continue; }

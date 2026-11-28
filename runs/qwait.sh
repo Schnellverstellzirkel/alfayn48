@@ -13,7 +13,7 @@
 # be read), 1 when a job failed or was cancelled, 2 for a bad target, 124 on timeout.
 # Examples: runs/qwait.sh 1926054          runs/qwait.sh net_1121_120346_1926054 && echo ok
 #           runs/qwait.sh --any --timeout 3600 job:2345 job:2346
-cd /home/amipo/workspace/Glass-of-water/g2048 || exit 2
+cd /home/amipo/workspace/alfayn48 || exit 2
 EVERY=5; TMO=0; ANY=0; T=()
 while [ $# -gt 0 ]; do case "$1" in
   --every) EVERY=$2; shift 2;; --timeout) TMO=$2; shift 2;; --any) ANY=1; shift;;

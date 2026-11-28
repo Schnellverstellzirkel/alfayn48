@@ -10,7 +10,7 @@
 # Traces: out/fork/sSEED/t_cF.zst (F = 0, 250, ..., 3750; whole games, zstd), streamed through a FIFO, nothing written to disk.
 # FORK_TRACES overrides the trace folder, FORK_BIN the binary (default luck_v43d, the arm build). Wrap in runs/qrun.sh as a card job.
 conf=$1 seed=$2 lo=$3 out=$4 games=${5:-4000} first=${6:-0}; shift 4; shift $(( $# < 2 ? $# : 2 ))
-G=/home/amipo/workspace/Glass-of-water/g2048; M=/mnt/steamlibrary/g2048math
+G=/home/amipo/workspace/alfayn48; M=/mnt/steamlibrary/g2048math
 T=${FORK_TRACES:-$G/out/fork/s$seed}; C=$M/traces/base/c_5ba50e4da816_empty_4000_$seed.out; BIN=${FORK_BIN:-$M/bin/luck_v43d}
 [ -s "$C" ] || { echo "forkarm: no control $C"; exit 2; }
 [ $((lo % 1024)) = 0 ] && [ "$lo" -le 32768 ] || { echo "forkarm: LO must be a multiple of 1024, at most 32768"; exit 2; }

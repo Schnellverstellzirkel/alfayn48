@@ -4,7 +4,7 @@
 # sat on the noise floor of its rate, and a rate 10 times lower raised it from 12.5% to 28.6% in 2 minutes.
 # Saturation: at least MIN seconds of phase 1, and the live rate of the last 30 minutes is less than 0.10 point above
 # the rate of the 30 minutes before. Usage: s3oi_auto.sh TRAINER_PID COLLECT_PID MIN_SECONDS RATE2
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 N=/mnt/steamlibrary/g2048math; P=$N/pools/combo_w64b_stage3.bin; PID=$1; CO=$2; MIN=$3; RATE2=$4
 while :; do
   kill -0 $PID 2>/dev/null || { echo "the trainer is gone"; exit 1; }

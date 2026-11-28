@@ -3,7 +3,7 @@
 # Environment: PLAYER_CONF (another configuration file), PLAYER_PLY (overrides the depth), PLAYER_DROP="name ..." (leave
 # out layers for an ablation: tbx, env, frames, the base name of a table such as st13c, or rel_NAME for a relabelled table), PLAYER_NET (another network file), PLAYER_BIN (another build of luck, so that a paired test keeps one binary while the source changes), PLAYER_CARDGATE=0 (no card gate, see runs/cardgate.sh), PLAYER_CARDROOM and PLAYER_CARDWAIT (its room in MiB and its wait in s).
 # Prints the layers, fails if a file is missing, keeps the full log next to OUT, prints who decided the moves.
-cd /home/amipo/workspace/Glass-of-water/g2048 || exit 1
+cd /home/amipo/workspace/alfayn48 || exit 1
 . "${PLAYER_CONF:-runs/player.conf}"
 GAMES=$1; SEED=$2; OUT=$3; POOL=$4; shift 4 2>/dev/null
 drop() { case " $PLAYER_DROP " in *" $1 "*) return 0;; esac; return 1; }

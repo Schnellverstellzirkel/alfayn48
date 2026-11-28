@@ -5,7 +5,7 @@
 #    Exit 2 (a plan failed) or 3 (does not compile) never deploys.
 # 2. Backs up the live file to runs/q/qpy_backups/q.py.TIME, copies the candidate over it (mode kept), reloads the daemon.
 # 3. Watches daemon.log for 60 s: any "a plan failed" rolls back to the backup and reloads again.
-cd /home/amipo/workspace/Glass-of-water/g2048 || exit 9
+cd /home/amipo/workspace/alfayn48 || exit 9
 C=$1; ACC=$2; [ -f "$C" ] || { echo "qdeploy: no candidate $C"; exit 9; }
 python3 runs/sched/qdry.py "$C"; r=$?
 case $r in 0) ;; 1) [ "$ACC" = --accept ] || { echo "qdeploy: the plans differ; read the diff and rerun with --accept"; exit 1; } ;; *) echo "qdeploy: refused (dry exit $r)"; exit $r ;; esac

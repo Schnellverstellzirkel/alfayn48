@@ -1,6 +1,6 @@
 #!/bin/bash
 # wait for train_gpu's next 10-minute save of n4x7, stop it, then fine-tune a copy at alpha/10
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 t0=$(stat -c %Y weights/n4x7.bin)
 while [ $(stat -c %Y weights/n4x7.bin) -eq $t0 ]; do sleep 5; done
 while [ $(( $(date +%s) - $(stat -c %Y weights/n4x7.bin) )) -lt 30 ]; do sleep 5; done   # the 4 GB write is done once the file stops changing for 30 s

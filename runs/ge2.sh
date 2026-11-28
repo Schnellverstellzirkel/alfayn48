@@ -1,7 +1,7 @@
 #!/bin/bash
 # One GPU evaluation like ge.sh, but it waits for 1400 MiB of free GPU memory and retries a failed run.
 # Usage: ge2.sh TAG WEIGHTS PLY GAMES [--pool FILE] [--stopwin] [--deathv X] [--wink K] [--seed S]
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 L=/home/amipo/workspace/evolutionSimulator/target/gpu.lock
 TAG=$1; W=$2; PLY=$3; N=$4; shift 4
 for try in $(seq 1 240); do

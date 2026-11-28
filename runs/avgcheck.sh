@@ -1,6 +1,6 @@
 #!/bin/bash
 # Polyak averaging check: mean of 4 w64e75 snapshots against each snapshot, 1-ply, same 2000 games (seed 424242)
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 M=/mnt/steamlibrary/g2048math
 for w in w64e75_now2030 w64e75_avg4; do
   nice -n 15 target/release/eval $M/$w.bin 8x6 2000 424242 1 --out eval/w64_$w.csv > eval/w64_$w.txt 2>/dev/null

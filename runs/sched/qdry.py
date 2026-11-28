@@ -15,7 +15,7 @@ Exit 0 when the plans match, 1 when they differ (read the diff: it may be the in
 (a traceback in the plan), 3 when the candidate does not compile.
 """
 import json, os, re, shutil, subprocess, sys, tempfile, time, types, py_compile
-ROOT = '/home/amipo/workspace/Glass-of-water/g2048'; QLIVE = ROOT + '/runs/q'
+ROOT = '/home/amipo/workspace/alfayn48'; QLIVE = ROOT + '/runs/q'
 COPY = ['jobs.json', 'gsrv.json', 'frozen.json', 'ledger.jsonl', 'util.jsonl', 'quiet_last', 'd8seed', 'daemon.caps']
 
 class _Stop(BaseException): pass

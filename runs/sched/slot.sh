@@ -4,7 +4,7 @@
 # with UNTIL = its own start + SECONDS, so the slot keeps its full length however long it waits. Value 55 by default:
 # after the networks GPU jobs (56), before other jobs. The log is SCRIPT's name with .log, in the same folder: the first line is
 # "slot start HH:MM:SS", the last one "slot exit CODE at HH:MM:SS". Runs detached: start it with setsid ... &.
-cd /home/amipo/workspace/Glass-of-water/g2048 || exit 2
+cd /home/amipo/workspace/alfayn48 || exit 2
 R=$1; SEC=$2; SCR=$3; V=${4:-55}; shift 4 2>/dev/null || shift $#
 [ -n "$R" ] && [ -n "$SEC" ] && [ -x "$SCR" -o -f "$SCR" ] || { sed -n '2,6p' "$0"; exit 2; }
 LOG=${SCR%.sh}.log

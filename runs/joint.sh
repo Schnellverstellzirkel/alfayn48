@@ -6,7 +6,7 @@
 # The tables whose bit is set in MASK learn at RATE, the others at 1e-12.
 # Usage: joint.sh NAME STAGES SUMS TIGHT TMAP MASK RATE SECONDS POOLFILE [VAR=VALUE ...]
 # ATOMIC=1 among the VAR=VALUE turns on atomic updates (26.3 against 23.2 M positions per second, journal 2026-11-11).
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 L=/home/amipo/workspace/evolutionSimulator/target/gpu.lock
 NAME=$1; STAGES=$2; SUMS=$3; TIGHT=$4; TMAP=$5; MASK=$6; RATE=$7; SECS=$8; POOL=$9; shift 9
 AT=0; for v in "$@"; do [ "$v" = ATOMIC=1 ] && AT=1; done

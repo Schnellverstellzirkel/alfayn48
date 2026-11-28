@@ -5,7 +5,7 @@
 # weights are saved every 30 minutes. It first waits until the GPU has NEED MiB free for one minute (the GPU is shared
 # with other tools of the user).
 # Usage: joint_ema.sh [NEED_MIB]
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 NEED=${1:-5500}; M=/mnt/steamlibrary/g2048math
 S=24576,28672,30720,31744,32256,32512,32768; T=5,5,5,6,7,8,9,10,2,3,4,6,7,8,9,10
 ok=0

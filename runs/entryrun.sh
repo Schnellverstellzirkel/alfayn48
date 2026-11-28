@@ -3,7 +3,7 @@
 # (pools/entry_<X>.bin and pools/entry_<X>_to<Y>.bin), REPS games per board with a PLY-ply search, stopped at the first
 # board with a tile sum of Y + 256 or more (Y = the crossing the board stands before). One line per pool in
 # eval/entry.txt: the share of the games that die before Y and before Y + 256. Table rule from the environment.
-cd /home/amipo/workspace/Glass-of-water/g2048 || exit 1
+cd /home/amipo/workspace/alfayn48 || exit 1
 M=/mnt/steamlibrary/g2048math; W=$1; TAG=$2; REPS=$3; PLY=$4; shift 4
 T=$(mktemp -d /tmp/entryrun.XXXXXX)
 for X in 24576 28672 30720 31744; do for Y in 24576 28672 30720 31744; do

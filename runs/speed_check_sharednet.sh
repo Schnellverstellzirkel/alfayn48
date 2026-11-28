@@ -8,7 +8,7 @@
 # weights/x19x.bin), so its private run holds 12 GB (the 2026-11-19 run declared 8 and the machine ran out of memory):
 # The full player runs with PLAYER_FLIGHT=0 (the CPU path, same bytes as the flight), since this check declares no GPU.
 #   runs/qrun.sh net 1 13 --membound --yield -- runs/speed_check_sharednet.sh target/release/luck_before target/release/luck
-cd /home/amipo/workspace/Glass-of-water/g2048 || exit 1
+cd /home/amipo/workspace/alfayn48 || exit 1
 OLD=$1; NEW=$2; G=${3:-48}; GPU=$4; M=/mnt/steamlibrary/g2048math; T=$(mktemp -d); bad=0
 export G2048_HUGE=0 G2048_SUMSPLIT=24576,28672,30720,31744,32256,32512,32768 G2048_TIGHT=3 G2048_TMAP=5,5,5,6,7,8,9,10,2,3,4,6,7,8,9,10 RAYON_NUM_THREADS=1
 one() { bin=$1; out=$2; shift 2; /usr/bin/time -f "%U" -o $T/time $bin $M/nets/j11_ema_f94.bin 8x6 $G 3 3 --pool $M/pools/leaf_f94_16384.bin --out $out "$@" > $T/log 2>&1 || { echo "FAILED: $bin $*"; tail -3 $T/log; bad=1; }; tail -1 $T/time; }

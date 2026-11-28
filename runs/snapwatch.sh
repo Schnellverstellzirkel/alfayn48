@@ -1,7 +1,7 @@
 #!/bin/bash
 # Score the snapshots of a running trainer as they appear: 1-ply over 2000 games.
 # Usage: snapwatch.sh NAME OUTPREFIX T1 T2 ...   (waits for weights/NAME_tT.bin, writes eval/OUTPREFIX_tT.txt)
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 NAME=$1; OUT=$2; shift 2
 for T in "$@"; do
   until [ -f weights/${NAME}_t$T.bin ]; do sleep 30; done

@@ -1,7 +1,7 @@
 #!/bin/bash
 # double learning fine-tune of main8_e75M, 64-bit weights, final rate, same game count as w64e75's first hour;
 # then the paired 1-ply check on the same 2000 games as w64check.sh
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 cp weights/main8_e75M.bin weights/dblft.bin
 G2048_NET=8x6 G2048_W64=1 G2048_DOUBLE=1 G2048_MAXGAMES=3088168 flock -s /home/amipo/workspace/evolutionSimulator/target/gpu.lock target/release/train_gpu dblft 20000 65536 0.000015625 > runs/dblft.log 2>&1
 nice -n 15 target/release/eval weights/dblft.bin 8x6 2000 424242 1 --out eval/w64_dblft.csv > eval/w64_dblft.txt 2>/dev/null

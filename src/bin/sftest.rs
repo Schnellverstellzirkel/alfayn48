@@ -14,8 +14,7 @@ use sf::{ExcBuilder, ExcSf, Sf, SfBuilder, SfConfig};
 use std::path::PathBuf;
 use std::time::Instant;
 
-const DEFAULT_DIR: &str =
-    "/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/r3_sf";
+const DEFAULT_DIR: &str = "/tmp/g2048_sftest";
 
 fn dir() -> PathBuf {
     PathBuf::from(std::env::var("SF_DIR").unwrap_or_else(|_| DEFAULT_DIR.to_string()))

@@ -13,7 +13,7 @@
 # tile sum, on the GPU, about 8 s for 4,400 continuations). It needs luck with --tracex (runs/speed_apply_tracex.py)
 # and target/release/luckcol (or LUCKCOL_BIN). The fit then takes it with --bsuffix _b_v2.fcol.
 # Files: PREFIX_a.out, PREFIX_a.pool(.idx), PREFIX_b.pool, PREFIX_b.out (PREFIX_b.trace, PREFIX_b_v2.col, .fcol).
-cd /home/amipo/workspace/Glass-of-water/g2048 || exit 1
+cd /home/amipo/workspace/alfayn48 || exit 1
 N=$1; SEED=$2; P=$3; SUM=$4; M=$5; POOL=$6; shift 6
 bash runs/player.sh $N $SEED ${P}_a.out $POOL --dump $SUM ${P}_a.pool "$@" | tail -1 || exit 3
 [ -s ${P}_a.pool ] || { echo "split: no arrival board"; exit 3; }

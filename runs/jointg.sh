@@ -5,7 +5,7 @@
 # GPU has NEED MiB free for one minute (the GPU is shared with other tools of the user).
 # Usage: jointg.sh NAME STAGES SUMS TMAP MASK RATE FOLD_SECONDS WINDOW_FOLDS NEED_MIB [VAR=VALUE ...]
 #   (for example G2048_SROUND=1; the VAR=VALUE go to the trainer)
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 NAME=$1; ST=$2; S=$3; T=$4; MASK=$5; RATE=$6; EV=$7; WIN=$8; NEED=$9; shift 9
 M=/mnt/steamlibrary/g2048math
 [ -f weights/$NAME.bin ] || { echo "weights/$NAME.bin is missing"; exit 1; }

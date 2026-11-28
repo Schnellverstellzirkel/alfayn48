@@ -24,7 +24,7 @@ POOL "-" is an empty board. The catalog is /mnt/steamlibrary/g2048math/traces/ca
 Run make through runs/qrun.sh (it plays the full player).
 """
 import fcntl, hashlib, json, os, subprocess, sys, time
-ROOT = '/home/amipo/workspace/Glass-of-water/g2048'
+ROOT = '/home/amipo/workspace/alfayn48'
 T = '/mnt/steamlibrary/g2048math/traces'; CAT = T + '/catalog.jsonl'; DIR = T + '/base'
 BIN_DEFAULT = '/mnt/steamlibrary/g2048math/bin/luck_trim2'   # 08:22 (was luck_fol2, same bytes; 0.77 GB less per client following at 16384)
 # binaries checked to write the same bytes as another: the key uses the first one's md5 (2026-11-24 00:11: luck_fol2, the

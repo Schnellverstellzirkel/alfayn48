@@ -4,7 +4,7 @@
 # at the start. Stage 1 and the open late table are frozen (base rate 1e-12); G2048_ALPHA2 is the rate of the tight table.
 # 90% of games restart from pooled boards at the first 16384.
 # Usage: tight.sh NAME START2 K RATE_PER_WEIGHT SECONDS SNAPS [VAR=VALUE ...]
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 L=/home/amipo/workspace/evolutionSimulator/target/gpu.lock
 NAME=$1; START=$2; K=$3; RATE=$4; SECS=$5; SNAPS=$6; shift 6
 if [ ! -f weights/$NAME.bin ]; then

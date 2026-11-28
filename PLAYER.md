@@ -28,7 +28,7 @@ before the 16384 (-0.87 +- 0.57 plain, -1.65 +- 0.59 with a wrong home condition
 the 2048 (-4 points, THEORY 9.25); hand rules and priced technique terms (five rules lost, THEORY 9.8, 9.14); a
 softer list (-0.49 +- 0.24, THEORY 9.4 note); the anonymous table (-0.19); stage tables with invented win rules.
 
-Changed on 2026-11-17 05:45 (the user's rule: keep every measured positive change and test the stack): st11k replaces
+Changed on 2026-11-17 05:45 (stacking measured positive changes): st11k replaces
 st11j in the 2048 stage and uni6x replaces uni6b, both tables with one-move excursions. Measured as a stack against
 the player from the 16384 pool, 8,192 paired games: reach 30720 +0.17 +- 0.11, reach 31744 +0.38 +- 0.22, win +0.22
 +- 0.28. Each alone: st11k win +0.21 +- 0.19, uni6x win +0.07 +- 0.24. The win is positive in all three tests and

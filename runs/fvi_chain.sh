@@ -1,7 +1,7 @@
 #!/bin/bash
 # Distillation limited to the student's best moves (G2048_FVITOP). First the control: only the move it takes (the
 # prediction is no change). Then the move it takes and its runner-up, stopped early if the player collapses.
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 N=/mnt/steamlibrary/g2048math
 runs/fvi.sh fvi3 $N/combo_w64b.bin 0.000015625 480 470 4096 G2048_FVITOP=1
 python3 runs/liverate.py runs/fvi3.log 30 | tail -n 17 > eval/fvi3_live.txt

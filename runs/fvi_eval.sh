@@ -1,7 +1,7 @@
 #!/bin/bash
 # Wait for the snapshots of a run and score them on the pool at 1-ply, the last one also at 2-ply.
 # Usage: fvi_eval.sh NAME T1 [T2 ...]
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 N=/mnt/steamlibrary/g2048math; P=$N/pools/combo_w64b_16384.bin
 NAME=$1; shift
 for t in "$@"; do

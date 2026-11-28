@@ -11,7 +11,7 @@
 # RW_NOWAIT=1 in the environment: the trainer has no scoring of its own, do not wait for its line.
 # The table rule comes from the environment (G2048_SUMSPLIT, G2048_TIGHT, G2048_TMAP).
 # Usage: rungwatch.sh FILE TAG JOB
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 F=$1; TAG=$2; JOB=$3; P=/mnt/steamlibrary/g2048math/pools/f94_3ply_31744.bin
 avail() { awk '/MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo; }
 last=${4:-0}

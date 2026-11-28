@@ -86,7 +86,7 @@
 # 7. Never write a script in place while it may be running (this file, runs/*.sh): write a new file and `mv` it
 #    over the old one. A running bash reads its script as it goes (the incident of 2026-11-17 21:12 in SPEED.md).
 # Planner changes: `python3 runs/q.py reload` after an edit of runs/q.py (same process, running jobs keep their state).
-cd /home/amipo/workspace/Glass-of-water/g2048 || exit 1
+cd /home/amipo/workspace/alfayn48 || exit 1
 ROLE=$1; CORES=$2; RAM=$3; shift 3; EXTRA=""
 # the caller's G2048_* and PLAYER_* variables go to the job (2026-11-20, speed agent): the planner starts jobs from its own
 # daemon, so before this a bench run as `G2048_X=1 runs/qrun.sh ...` silently ran without G2048_X. Other variables still

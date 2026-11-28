@@ -4,7 +4,7 @@
 # for three checks in a row (one minute), then start the run and its moving average. If the trainer ends within ten minutes
 # (no room after all), go back to waiting.
 # Usage: joint_wait.sh [NEED_MIB] [VAR=VALUE ...]      (the VAR=VALUE go to joint.sh, for example ATOMIC=1)
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 NEED=${1:-5500}; shift
 S=24576,28672,30720,31744,32256,32512,32768; T=5,5,5,6,7,8,9,10,2,3,4,6,7,8,9,10
 while true; do

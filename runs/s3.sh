@@ -6,7 +6,7 @@
 #   START2 = a 2-stage file, kept as stages 1 and 2. INIT = copy (the third stage starts as a copy of the second)
 #   or a number (every weight of the third stage starts there; 5000 = the optimistic start of the published recipe).
 #   Weights are f32 unless G2048_W64=1 is passed. The file weights/NAME.bin holds 3 stages (1.6 GB).
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 L=/home/amipo/workspace/evolutionSimulator/target/gpu.lock
 NAME=$1; START=$2; INIT=$3; RATE=$4; SECS=$5; SNAPS=$6; shift 6
 if [ ! -f weights/$NAME.bin ]; then

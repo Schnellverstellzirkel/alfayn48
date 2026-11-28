@@ -6,7 +6,7 @@
 # times of one pair are taken one after the other, so they are comparable within a pair only when the machine is calm.
 # About 6 GB of RAM (the network), 2 cores, 15 minutes:
 #   runs/qrun.sh net 2 7 --membound -- runs/speed_check_prunedtables.sh target/release/luck_before target/release/luck
-cd /home/amipo/workspace/Glass-of-water/g2048 || exit 1
+cd /home/amipo/workspace/alfayn48 || exit 1
 OLD=$1; NEW=$2; G=${3:-16}; M=/mnt/steamlibrary/g2048math; T=$(mktemp -d); bad=0
 export G2048_HUGE=0 G2048_SUMSPLIT=24576,28672,30720,31744,32256,32512,32768 G2048_TIGHT=3 G2048_TMAP=5,5,5,6,7,8,9,10,2,3,4,6,7,8,9,10
 one() { bin=$1; out=$2; th=$3; shift 3

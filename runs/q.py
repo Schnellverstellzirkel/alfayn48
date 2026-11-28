@@ -126,10 +126,6 @@ Utilisation log (2026-11-21): every UTIL_EVERY seconds the daemon appends one li
 threads of the machine and of each role, the cores each role holds, the GPU's use and memory, the memory and disk, what
 waits. `q.py util [HOURS]` prints the idle fractions; `q.py history [HOURS]` rebuilds them from the jobs before the log.
 
-Idle-agent alarm (2026-11-21, after both research agents stopped on an expired login from 10:40 to 11:55 and nothing
-noticed): runs/q/roles.json names each role's agent transcript. A role whose agent has written nothing for ALARM_AFTER
-seconds and that has no running job (fillers do not count) puts "ALARM role idle N min" at the start of the status line.
-
 Cores: a job gets whole cores, and both threads of each (since 2026-11-18 12:40; --smt is still accepted and means the
 same). A job that is bound by memory latency (the search of the big network: it gains nothing from the second thread,
 journal 2026-11-11) says --membound and runs one thread per core (CPU 2k of core k). The second threads of its cores
@@ -142,14 +138,14 @@ running jobs (BUDGET 28) is shown in the status line only. The cap counts the jo
 """
 import sys, os, json, time, fcntl, subprocess, signal, shlex, select
 
-ROOT = '/home/amipo/workspace/Glass-of-water/g2048'
+ROOT = '/home/amipo/workspace/alfayn48'
 Q = os.environ.get('G2048_Q', ROOT + '/runs/q')   # G2048_Q: another state directory, for tests of the planner itself
 NCORES, BUDGET, RESERVE, GPU_MARGIN, TICK = 8, 28.0, 4.0, 300, 5   # 28 since 2026-11-13; RESERVE 4 since 2026-11-21 14:00 (was 3), with the measured budget
 DISK, DISK_RESERVE = '/mnt/steamlibrary', 10.0
 SYS_DISK, SYS_RESERVE = '/', float(os.environ.get('G2048_Q_SYSRESERVE', 30))      # no job starts with less free space on the system disk
-SCRATCH = os.environ.get('G2048_Q_SCRATCH', '/tmp/claude-1000/*/*/scratchpad')     # the scratch folders of the agents (on the system disk)
+SCRATCH = os.environ.get('G2048_Q_SCRATCH', '/tmp/g2048*')                         # scratch folders on the system disk
 SCRATCH_WARN, SCRATCH_EVERY = float(os.environ.get('G2048_Q_SCRATCHWARN', 40)), 300.0
-SCRATCH_OWNER = {'td': 'networks agent', 'speed': 'speed agent'}
+SCRATCH_OWNER = {}
 FLOOR = {k: int(v) for k, v in (x.split('=') for x in os.environ.get('G2048_Q_FLOOR', 'net=1,tech=1,speed=1').split(','))}   # cores a role can always take back
 CLAIM_AFTER = float(os.environ.get('G2048_Q_CLAIM', 30))        # a job under its role's floor takes cores back after this wait (a GPU job at once)
 LOAN_AFTER = float(os.environ.get('G2048_Q_LOAN', 300))         # a job whose role holds no core borrows cores after this wait
@@ -164,7 +160,6 @@ HEAVY = 4.0                                               # guard (3): jobs abov
 HEAVY_PER_KIND = int(os.environ.get('G2048_Q_HEAVYN', 2))  # 2026-11-22 20:30, the user lifted the count rule: two heavy CPU jobs and two heavy card jobs
 HEAVY_MARGIN = float(os.environ.get('G2048_Q_HEAVYMARGIN', 3.0))   # beside another heavy job, declared memory must fit the real free RAM with this margin
 UTIL_EVERY = float(os.environ.get('G2048_Q_UTIL', 60))
-ALARM_AFTER = float(os.environ.get('G2048_Q_ALARM', 1800))
 QUIET_LIMIT, QUIET_EVERY =float(os.environ.get('G2048_Q_QUIET', 120)), float(os.environ.get('G2048_Q_EVERY', 1200))
 os.makedirs(Q + '/done', exist_ok=True)
 # 2026-11-27 01:10 (the coordinator, cand68): each job leaves its exit status in runs/q/codes/ID, written by the bash that runs
@@ -787,7 +782,13 @@ def growth_room(x):
         if 'wmax0' in x and rec < LOAD_FRAC * pk and cardmib(x) >= CARD_MIN_GPU:
             return max(0.0, min(x['ram'], pk, rec + max(YOUNG_MIN, YOUNG_FRAC * rec)) - cur)
         return max(0.0, min(x['ram'], pk) - cur)
-    return max(0.0, min(x['ram'] - cur, max(YOUNG_MIN, YOUNG_FRAC * cur)))
+    r = max(0.0, min(x['ram'] - cur, max(YOUNG_MIN, YOUNG_FRAC * cur)))
+    if warm_job(x): r = max(r, min(x['ram'] - cur, WARM_FRAC * x['ram'] - cur))   # cand78
+    return r
+WARM_S, WARM_FRAC = 600.0, 0.7
+def warm_job(x):
+    """cand78: a plain job above HEAVY GB declared in its first WARM_S seconds: its room is at least WARM_FRAC of its declaration less its memory now"""
+    return bool(x['ram'] > HEAVY and not x.get('gshared') and not x.get('shared') and not x.get('filler') and now() - x.get('started', now()) < WARM_S)
 # 2026-11-23 23:15 (the coordinator: card clients declare 8 GB, run at 2.5 to 3.7 GB real, and the growth reserve of 7.4 GB kept
 # the card half idle). A settled shared client (share proven, up DECL_YOUNG s) runs at a steady size and spikes at the load of
 # each segment (5.2 to 5.4 GB real, back to 2 to 3 within the minute). Spikes of the clients of one KEY are counted ONE at a
@@ -867,10 +868,10 @@ def room_total(jobs, fn, extra=()):
     for six jobs, of which only the u8x solve's 2.6 GB is a known swing, held five 1 GB jobs of value 64 with 10.1 GB
     available. The strict test (strict_fails) keeps the plain sum, so a start that needs the pooling is tagged relaxed and
     the brake stops it first."""
-    tot, spike, parts = 0.0, {}, []
+    tot, spike, parts, warm = 0.0, {}, [], []
     for x in jobs:
         if x['state'] != 'running' or x.get('requeue') or x.get('filler'): continue
-        parts.append(tot)
+        parts.append(tot); warm.append(warm_job(x))
         if settled_client(x):
             # 08:45: up to its own real peak, not only its steady size: re-read clients grow during a run (1.76 GB at 31 s,
             # 2.60 GB at 342 s, 4.4 to 4.6 GB after 1 to 2 h; sched/mem/A_base.trace)
@@ -892,13 +893,15 @@ def room_total(jobs, fn, extra=()):
         g = e.get('gshared'); pr = client_prof(jobs, g[0]) if g else None
         if pr: spike[g[0]] = max(spike.get(g[0], 0.0), pr[1])
     if fn is growth_room and not _STRICT[0] and POOL < 1.0:
-        parts.append(tot); each = [b - a for a, b in zip(parts, parts[1:])] + list(spike.values())
-        if each: m = max(each); return m + POOL * (sum(each) - m)
+        parts.append(tot); each = [b - a for a, b in zip(parts, parts[1:])]
+        full = sum(e for e, w in zip(each, warm) if w)   # cand78: warm-up rooms in full, outside the pooling
+        rest = [e for e, w in zip(each, warm) if not w] + list(spike.values())
+        m = max(rest) if rest else 0.0
+        return full + m + POOL * (sum(rest) - m)
     return tot + sum(spike.values())
 # 2026-11-24 08:45 (the coordinator's 08:42 question): a new client of a settled group was counted at the GROUP's steady size
 # only. asp0 (tech_1124_071256, techA/surv/asp.sh, --ram 12) started at 08:24:45 and again at 08:32:53 counted at about 5 GB,
-# took 11.1 GB real within 5 min, and MemAvailable fell to 1.7 GB (08:29:49, the critical stop) and 2 GB (08:41, Claude Code's
-# reaper stopped other agents' shells). A client now counts at least its own size: the largest real peak its command (mem_key)
+# took 11.1 GB real within 5 min, and MemAvailable fell to 1.7 GB (08:29:49, the critical stop) and 2 GB (08:41). A client now counts at least its own size: the largest real peak its command (mem_key)
 # had in the ledger or in an earlier attempt of the same job, else its declaration when that is above CLIENT_STD GB (the usual
 # client declaration; a larger one says the job knows it is larger).
 CLIENT_STD = 8.0
@@ -1131,6 +1134,24 @@ def guest_host(jobs):
 # thread (about 25% of it), so for a job of CARD_STEP_CORES or more that has waited AGE s, card clients step off their cores
 # onto a guest thread when that lets the job start now; they do not move back onto a free core while it waits (RESERVED)
 CARD_STEP_CORES = 4
+PACK_ON = os.environ.get('G2048_Q_PACK', '1') == '1'
+PACK_AFTER, PACK_UP, PACK_UTIL = 60.0, 120.0, 0.55
+def plain_cpu(x):
+    return not (x.get('gpu') or x.get('gshared') or x.get('short') or x.get('quiet') or x.get('low') or x.get('filler') or x.get('fullroom') or x.get('timed') or x.get('external') or x.get('nopause') or not x.get('smt', True))
+def pack_thread(j, jobs):
+    """cand79: (cpu, host) for the one-core job j: the second thread of the core of a running one-core job that uses one thread"""
+    if not PACK_ON or j['cores'] != 1 or not plain_cpu(j): return None
+    taken = {c for x in jobs if x['state'] == 'running' and x is not j and not x.get('corelist') for c in x.get('cpus', [])}   # guests, low jobs
+    best = None
+    for h in jobs:
+        if h['state'] != 'running' or not plain_cpu(h) or len(h.get('corelist') or []) != 1 or h['cores'] != 1: continue
+        if h.get('paused') or h.get('requeue') or h.get('idle_cpus') or h.get('parked') or h.get('lent') or h.get('shared_by') or eff_value(h) > eff_value(j): continue
+        age = now() - h.get('started', now())
+        if age < PACK_UP or h.get('cpu', 0.0) / age / 2.0 > PACK_UTIL or h.get('util', 1.0) > PACK_UTIL + 0.05: continue
+        c = 2 * h['corelist'][0] + 1
+        if c in taken: continue
+        if best is None or eff_value(h) < eff_value(best[1]): best = (c, h)
+    return best
 RESERVED = {'name': None}
 def guest_thread(x, jobs):
     """a thread for card client x off its core: an idle second thread, a spare or guest thread, or the least used job's"""
@@ -1194,8 +1215,12 @@ def share_tick(jobs):
         if g['state'] == 'running' and g.get('idle_cpus') and free_cores(jobs):
             if card_client(g) and core_reserved(jobs): continue   # 2026-11-26 02:30: the free cores are kept for the waiting head
             # cand75: nor while a queued job of higher value waits for cores (18:23: tech_1127_180605, value 57, took core 3 before four jobs of value 64)
+            own = g['idle_cpus'][0] // 2
+            if g.get('pack') and own in free_cores(jobs):   # cand79: its host has ended, the core passes to it
+                g['corelist'] = [own]; g['cpus'] = cpus_of([own], True); g.pop('idle_cpus', None); g.pop('pack', None); repin(g, log=False)
+                print(f"{time.strftime('%m-%d %H:%M:%S')} pack: {g['name']} keeps core {own}, its host has ended", flush=True); continue
             if any(q['state'] == 'queued' and not q.get('filler') and (q.get('wait') or '').startswith(('cores', 'value order')) and eff_value(q) > eff_value(g) for q in jobs): continue
-            core = free_cores(jobs)[0]; g['corelist'] = [core]; g['cpus'] = cpus_of([core], True); g.pop('idle_cpus', None); repin(g, log=False)
+            core = free_cores(jobs)[0]; g['corelist'] = [core]; g['cpus'] = cpus_of([core], True); g.pop('idle_cpus', None); g.pop('pack', None); repin(g, log=False)
             print(f"{time.strftime('%m-%d %H:%M:%S')} share: {g['name']} moves from idle second threads to core {core}", flush=True)
     for g in jobs:
         if g['state'] != 'running' or not g.get('host'): continue
@@ -1296,7 +1321,7 @@ def claim(j, jobs):
     if need <= 0 and not usable: return True
     if need > 0: return False
     k = j.get('kind')
-    why = 'the GPU is free for it' if j['gpu'] else f"its role {k} is under its floor of {FLOOR.get(k, 0)} cores"
+    why = 'the GPU is free for it' if j['gpu'] else f"its role {k} is under its floor of {FLOOR.get(k, 0)} cores" if FLOOR.get(k, 0) > held_cores(jobs).get(k, 0) else f"value {j['value']:g}, the first job that waits for cores"
     changed = [x for x in usable if left[x['id']] < len(x['corelist'])]
     return claim_apply(j, jobs, usable, left, changed, why)
 def claim_plan(j, jobs):
@@ -1707,7 +1732,7 @@ def heavy_make_room(j, jobs):
 
 DECL_YOUNG = 600.0   # a running job younger than this counts its full cap in decl_left (the coordinator, 2026-11-22 23:05)
 DECL_OLD, DECL_OLDM, DECL_OLDF = 1800.0, 0.5, 0.1   # 2026-11-23 15:35 (the coordinator): up 30 min or more, a job counts at its real peak plus max(0.5 GB, 10% of it)
-MEM_CRIT = float(os.environ.get('G2048_Q_MEMCRIT', 3.0))   # 3 since 2026-11-24 08:45 (was 2): Claude Code's memory reaper stopped agents' shells at about 2 GB available (08:41)   # real available memory under this: the newest non-filler heavy job is stopped and requeued
+MEM_CRIT = float(os.environ.get('G2048_Q_MEMCRIT', 3.0))   # real available memory under this: the newest non-filler heavy job is stopped and requeued
 # 2026-11-23 23:25, learned declarations (after Tsafrir, Etsion and Feitelson 2007: schedulers do better on predicted than
 # on user-given needs). A job whose script, role and cap have run LEARN_N times or more, all ending with code 0 and with real
 # peaks measured, counts in the start tests at LEARN_F x the largest of those peaks + LEARN_M GB, never above its cap.
@@ -2150,25 +2175,6 @@ def cpu_make_room(j, jobs):
 def eff_value(x): return -1e9 if x.get('filler') else x['value']
 
 
-TRANSCRIPTS = os.environ.get('G2048_Q_TRANSCRIPTS', '/home/amipo/.claude/projects/-home-amipo-workspace-Glass-of-water/*/subagents/agent-{id}.jsonl')
-def role_alarms(jobs):
-    """[(role, idle seconds, queued jobs)] for the roles of runs/q/roles.json whose agent wrote nothing to its transcript
-    for ALARM_AFTER seconds, that started or ended no job in that time and that have no running job but fillers"""
-    import glob
-    try: roles = json.load(open(Q + '/roles.json'))
-    except (OSError, ValueError): return []
-    out = []
-    for role, r in roles.items():
-        if r.get('off'): continue
-        if any(x['state'] == 'running' and x.get('kind') == role and not x.get('filler') for x in jobs): continue
-        t = 0.0
-        for f in glob.glob(TRANSCRIPTS.format(id=r.get('agent', '-'))):
-            try: t = max(t, os.path.getmtime(f))
-            except OSError: pass
-        for x in jobs:
-            if x.get('kind') == role and not x.get('filler'): t = max(t, x.get('ended', 0), x.get('started', 0), x.get('added', 0))
-        if t and now() - t > ALARM_AFTER: out.append((role, now() - t, sum(1 for x in jobs if x['state'] == 'queued' and x.get('kind') == role)))
-    return out
 CYCLE_AFTER = float(os.environ.get('G2048_Q_CYCLE', 300))      # a wait cycle with no start for this long is an alarm (2026-11-22 20:25)
 CARD_IDLE_AFTER = float(os.environ.get('G2048_Q_CARDIDLE', 600))  # the card without a job this long while a card job is queued (the coordinator, 20:25)
 def wait_cycle(jobs):
@@ -2195,7 +2201,6 @@ def card_idle(jobs):
     g = min(q, key=lambda x: x['added'])
     return now() - max(last, g['added']), min(q, key=lambda x: (-x['value'], x['added']))
 def alarm_text(jobs):
-    a = role_alarms(jobs)
     f = [x for x in jobs if x.get('fail_alarm') and not x.get('acked')]
     parts = []
     c = wait_cycle(jobs)
@@ -2208,7 +2213,6 @@ def alarm_text(jobs):
     if f:
         parts.append('FAILED ' + ', '.join(f"{x['name']} ({x['fail_alarm']} at {time.strftime('%H:%M', time.localtime(x.get('ended', 0)))})" for x in f[-4:])
                      + (f" and {len(f) - 4} more" if len(f) > 4 else '') + ' (q.py ack NAME)')
-    if a: parts.append(', '.join(f"{r} idle {s / 60:.0f} min" + (f" ({q} queued)" if q else '') for r, s, q in a) + ' (no job, agent silent)')
     return ('ALARM ' + '; '.join(parts) + ' | ') if parts else ''
 
 
@@ -2236,7 +2240,7 @@ def util_sample(jobs, prev):
         if x['state'] == 'queued': q.setdefault(x.get('kind') or '?', []).append((x.get('wait') or '')[:40])
     rec = dict(t=round(now()), busy=busy, ncpu=ncpu, free_cores=len(free_cores(jobs)), roles=roles, gpu_util=g[0], gpu_mem=g[1] if len(g) > 1 else None, gpu_w=g[2] if len(g) > 2 else None,
                avail=round(mem_avail_gb(), 1), budget=round(budget_used(jobs), 1), disk_sys=round(sys_free_gb()), disk_data=round(disk_free_gb()),
-               queued=q, alarms=[[r, round(s)] for r, s, _ in role_alarms(jobs)],
+               queued=q, alarms=[],
                frozen=round(sum(x.get('mem', 0) for x in jobs if x['state'] == 'running' and x.get('paused')), 1))   # GB held by paused fillers (23:35)
     try:
         with open(Q + '/util.jsonl', 'a') as f: f.write(json.dumps(rec) + '\n')
@@ -2760,10 +2764,18 @@ def daemon():
                         # 18:20: the reserved head claims too (its role may have no floor: math), from the roles above their floor
                         # (the union needs 7 cores and tech_1123_215103, value 52, holds 2 of the other 8 for good)
                         vj = next((x for x in jobs if x['name'] == vfirst), None) if vfirst else None
-                        jump = vj is not None and eff_value(vj) > eff_value(j) and not j['gpu']   # cand75: a job of higher value waits for cores: no floor claim and no loan past it
-                        if not jump and (j['gpu'] or (need <= FLOOR.get(k, 0) - held.get(k, 0) and now() - j['added'] > CLAIM_AFTER) or (j.get('reserve') and reserved_head(jobs) is j and now() - j['added'] > CLAIM_AFTER)) and claim(j, jobs): held = held_cores(jobs); r = why_not(j, jobs); claimed = r is None
+                        top = vfirst is None and now() - j['added'] > AGE   # cand80: the first job that waits for cores in this plan
+                        if (j['gpu'] or (need <= FLOOR.get(k, 0) - held.get(k, 0) and now() - j['added'] > CLAIM_AFTER) or (j.get('reserve') and reserved_head(jobs) is j and now() - j['added'] > CLAIM_AFTER) or top) and claim(j, jobs): held = held_cores(jobs); r = why_not(j, jobs); claimed = r is None
                     # a role without any core that has waited long enough borrows cores (see the top of the file)
-                    if r and r.startswith('cores') and not j.get('short') and not j.get('quiet') and not j.get('filler') and held.get(j.get('kind'), 0) == 0 and now() - j['added'] > LOAN_AFTER and all(backfill_ok(j, w, jobs) for w in (first, vfirst) if w and w != j['name'] and (w == first or eff_value(next((x for x in jobs if x['name'] == w), j)) > eff_value(j))) and lend(j, jobs, held): held = held_cores(jobs); r = why_not(j, jobs)
+                    if r and r.startswith('cores') and not j.get('short') and not j.get('quiet') and not j.get('filler') and held.get(j.get('kind'), 0) == 0 and now() - j['added'] > LOAN_AFTER and all(backfill_ok(j, w, jobs) for w in (first, vfirst) if w and w != j['name'] and (w == first or eff_value(next((x for x in jobs if x['name'] == w), j)) > eff_value(j))) and lend(j, jobs, held):
+                        held = held_cores(jobs); r = why_not(j, jobs); claimed = r is None
+                        if r is not None: give_back(j, jobs); held = held_cores(jobs)
+                    # cand79: two one-thread jobs on one core
+                    if r and r.startswith('cores') and now() - j['added'] > PACK_AFTER:
+                        pk = pack_thread(j, jobs)
+                        if pk is not None:
+                            j['idle_cpus'] = [pk[0]]; j['pack'] = pk[1]['id']; r = None; claimed = True
+                            print(f"{time.strftime('%m-%d %H:%M:%S')} pack: {j['name']} (value {j['value']:g}) runs on cpu {pk[0]}, the second thread of core {pk[0] // 2} of {pk[1]['name']} (value {pk[1]['value']:g}, {pk[1].get('cpu', 0.0) / max(now() - pk[1].get('started', now()), 1e-9) / 2:.0%} of its two threads in use over {hms(now() - pk[1].get('started', now()))})", flush=True)
                     # GPU first beats the starvation rule (2026-11-20 03:25): seen at 03:22, a GPU job of 2 cores waited behind a CPU job
                     # of 3 cores that had waited 120 s, with 2 cores free and the GPU idle. A GPU job that fits starts now.
                     if r is None and first and not claimed and not j.get('short') and not j.get('quiet') and not j['gpu'] and not j.get('filler') and backfill_ok(j, first, jobs):

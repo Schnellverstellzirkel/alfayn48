@@ -3,7 +3,7 @@
 # training from 16384 boards; MATH.md Lemma 20). Stage 1 = w64e75_t10800, frozen. Stage 2 = 5000 per weight (V_init 320k).
 # 64-bit, 90% of games restart from pooled 16384 boards. Usage: s2oi.sh PHASE RATE_PER_WEIGHT [tc]
 #   phase 1: 0.0015625 (total 0.1)   phase 2: 0.00015625   phase 3: 0.000015625   phase 4: 0.0015625 tc
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 L=/home/amipo/workspace/evolutionSimulator/target/gpu.lock
 PH=$1; RATE=$2; TC=$3
 if [ "$PH" = 1 ] && [ ! -f weights/s2oi.bin ]; then

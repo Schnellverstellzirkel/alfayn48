@@ -1,7 +1,7 @@
 #!/bin/bash
 # After ge_batch1 (PID $1): averages of the high-rate snapshots at 1-ply, the value of a dead board inside the 2-ply
 # search (MATH.md Lemma 65), then the 3-ply evaluator.
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 N=/mnt/steamlibrary/g2048math; P=$N/pools/combo_w64b_16384.bin; W=$N/combo_w64b.bin
 tail --pid=$1 -f /dev/null
 for t in s2oi_p1_avg4 s2oi_p1_avg2; do runs/ge.sh pool1_$t $N/nets/$t.bin 1 13969 --pool $P --stopwin; done

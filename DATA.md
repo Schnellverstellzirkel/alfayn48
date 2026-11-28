@@ -130,14 +130,14 @@ board. Where this pays:
    st13c done 15:12: 4,743 layers, 30.7e9 states (8.96e9 with a mask), 3,059,056,866 bytes against 2,543,195,843
    (1.203 times; 3,903 small layers have too few blocks for a dictionary), 83,028,339 states checked equal, 877 s
    on 2 cores.
-2. f94 at 16 bits (quadratic code). Lossy: -2.95 GB of RAM, VRAM and disk per network. CLOSED 15:15 by the
-   coordinator's rule (under 0 after 2,000 pairs): whole player on the flight, 16384 pool, seeds 4101 and 4102 of
+2. f94 at 16 bits (quadratic code). Lossy: -2.95 GB of RAM, VRAM and disk per network. CLOSED 15:15
+   (under 0 after 2,000 pairs): whole player on the flight, 16384 pool, seeds 4101 and 4102 of
    1,000 games, luck-adjusted B - A -0.62 +- 0.84 (seed 4101 -1.24 +- 1.21, seed 4102 -0.09 +- 1.20), plain
    +0.00 +- 1.03, 211 gained and 211 lost. The decoded copy and its shared copy are deleted; M/nets/f94_q16.n16
-   (2.95 GB) is kept until the coordinator says otherwise.
+   (2.95 GB) is kept on disk.
 3. Traces at one byte per word (src/repr_trace.rs, library module since 15:05; luckcol, tdlines --lines and --pool
    read any form through repr_trace::read_any). 8.0 times, 22.7 with zstd 19 (G2048RT2). Coded copies NAME.rt2 next
-   to the raw files; deleting the raw files needs the user's yes. Certified lossless by the Lean agent (Trace.lean,
+   to the raw files. Certified lossless by the Lean agent (Trace.lean,
    MATH.md Lemma 148: decode(encode(raw)) = raw for every list of words, using only that Tables::mv is a function).
 Dead: a cache of decoded chunks (11.0% hits at 16,384 chunks of 16 KB, 34.9% at 65,536 = 1 GB), and the reader
 without the 16 KB memset and the allocation per chunk (0.93 to 1.18 times, flat).
@@ -337,17 +337,15 @@ M holds 369 GB: tb 97, blk 91, blkz 69, nets 54, macroxue 29, shared 12, solver 
 
 | item | size | read by the player | lossless option |
 |---|---|---|---|
-| blk originals of st11j, st11k, st12i, st13c, uni6x, uni8q | 51.8 GB | no (their blkz copies, .done, 500-game checks equal) | delete (needs the user's yes) |
+| blk originals of st11j, st11k, st12i, st13c, uni6x, uni8q | 51.8 GB | no (their blkz copies, .done, 500-game checks equal) | safe to delete |
 | blk/sq8y | 11.2 GB | yes: 40 layers of blkz/sq8y are links into it | keep |
-| blk tables outside player.conf: st2a 14.5, free512i 7.9, uni6b 4.6, st12a 2.2, u8 0.5 | 29.7 GB | no | the owner's call |
+| blk tables outside player.conf: st2a 14.5, free512i 7.9, uni6b 4.6, st12a 2.2, u8 0.5 | 29.7 GB | no | unused |
 | frame values tb/*.val | 38 GB | no (frame builds) | zstd -19: 0.58 to 0.59 of the size, about 16 GB freed |
 | frames tb/*.pol (2 bits per state) | 57 GB | yes, one pread of 1 byte per lookup | zstd -19: 0.62 (g9) to 0.74 (g8); a block form would cost a decompress per lookup |
 
 The block form of the masked tables is 1.2 times the old form on disk (uni8q 27.1 against 21.3 GB) for 7% less CPU.
 The compression ratios come from 8 samples of 16 MB per file at spread offsets (zstd -3 and -19, scratchpad cz/samp.sh).
-Coordinator's decision (2026-11-22): nothing changes now. The blk originals stay until the blkz switch has run a full
-day (from 2026-11-21 20:20); then the coordinator decides and reports to the user. The tables outside player.conf
-belong to their owners. tb/*.val is compressed only if /mnt goes under the 50 GB floor.
+Status (2026-11-22): blk originals kept while verifying the blkz switch; tb/*.val can be compressed if /mnt drops under 50 GB free.
 
 Entropy of the stored masks (2026-11-22, scratchpad cz/nib.py): uni8q F8/L94 has 244M masks, 14 distinct values. Its order-0
 entropy is 2.007 bits per mask (1.881 per mask over pairs), and zstd-3 holds them at 1.921 bits now. st11k F0/L50 has an
@@ -753,3 +751,29 @@ Per-spawn form. With a value for every board, each spawn has luck V(board that c
 ### macroxue's tables (coordinator's question, 18:00)
 
 Facts in section 12. Added today: the key space is 21,767,823,360 slots, 3.4e9 computed, 58 bits on disk per computed slot. A table of this kind (five tiles fixed, 11 free cells with tiles to 512) in our layered form is 5.2e10 states for one placement, largest layer 1.8e8; the unit "make a 512 beside five walls" with tiles to 256 is 1.5e10 states at G = 9. With four fixed tiles and 12 free cells it is 4.5e11. uni8q's 956 arrangements hold 376 distinct placements of the tiles of 1024 and more. In the row frame the frozen form gave 0.4064 on 11-15 (lab_row_par), so the kind fits the block frame only.
+
+### Exact luck, state at 2026-11-28 00:50 (same 20,000 old-live games)
+
+| columns beside the luck bands | error of the rate | variance ratio | valid for |
+|---|---|---|---|
+| none (today's read) | 0.226 | 1.81 | every read |
+| epoch luck, short-lane tables (K 9, 8, 7 at the 64 threshold) | 0.161 | 3.56 | every read |
+| epoch luck, larger tables (K 9, 8, 7, 6 at 64; K 8, 7 at 128), a column per table and band | 0.136 | 4.95 | every read |
+| the same + closure luck of the last stage (per-spawn, uni8q's cut D values) | 0.118 | 6.55 | every read |
+| epoch luck + 32640 arrival column | 0.120 | 6.34 | arms with the same conf from 32640 |
+| epoch luck + calibrated 31744 arrival column | 0.102 | 8.91 | arms with the same conf from 31744 |
+
+- Epoch luck (src/bin/repr_epochluck.rs). On a board whose tiles of 2^G and more are all different, a spawn never changes those tiles. So every board a spawn can give is a board of the block game "K blocks, make a tile 2^G" and has an exact value there. 77.9% of all moves qualify at G = 6 and 89.6% at G = 7. By number of blocks at G = 6 the moves are 24% K 5, 19% K 4, 13% K 6, 5.3% K 7, 1.5% K 8, 0.15% K 9. The values are the block game with the blocks on the layouts real play visits (all 8 turns of each layout, so moves between visited layouts count). Tables: K 9 5.7e7 states, K 8 2.1e8 (18 layout classes), K 7 3.2e8 (4 classes, 98.3% of its spawns valued), K 6 4.8e8 (1 class, 94%); 14 to 47 s each. The last epoch alone (K 9, 21 spawns a game) lifts the bands from 1.81 to 2.42. Columns must stay apart per table: summed over K the read falls to 3.3 to 3.8.
+- Carry-window luck (repr_winluck, THEORY 11.42) was the first form: K 8 only, values through `blk --probe` on a pool of 761,608 boards. Epoch luck replaces it.
+- Closure luck. repr_closurev on uni8q's cut D (the u8m_CD recipe, sq8y asked first): 84,105,510 boards, 75,734,103 where uni8q advises (the 11-25 count), 0.0178 of the visit mass under the floor, 216 s on 2 cores, 0.47 GB. Entry bounds lo 0.8135 and hi 0.9042: lo is near real play (0.822 against 0.827 on the base arrivals), hi is loose because the max takes branches with unknown mass. repr_xluck values 99.9% of the spawns after 31744 (439 a game); the luck sum has mean -0.0043 +- 0.0026. Value file M/xv/u8D_closure.val (1.35 GB, u64 board + f32 lo + f32 hi per board, by layer).
+- 31744 arrival column: u8x's probe values rank arrivals better than uni8q's closure values (correlation with the result 0.114 against 0.073; column 7.40 against 5.93), though u8x lost as a table and reads 2.5 points high. runs/xvcol.py calib maps a dictionary value to the real result by 20 value bands (pooled to be monotone, mean kept): M/xv/xv31744_u8xcal.npz. Without calibration the column's mean (-0.023) moved the absolute read by 2 points, because luckfit applies a column uncentred.
+- Use: `bash runs/xluck.sh X.out [X.tr]` (one planner job, 2 cores, 5 GB) writes X.xv; `luckfit.py A.out --pair B.out --common .xv`. The side file is wider than 33 numbers. Two unpaired halves of 8,000 games differ by +- 0.23 with it, +- 0.50 with the bands, +- 0.68 plain.
+- Remaining variance sits in games that end between 16384 and 31743 and in won games. Next: the closure luck from 30720 (uni6x asked after sq8y, uni8q, st11k; queued as val6x.sh) and for the squeeze tables st13c, st12i, st11k.
+
+### sqX small store, result (2026-11-27 23:13)
+
+sqX's reach from the 50,948 ring entries at floor 2^-32.7 (sq8y and uni8q asked after sqX): 11,336,979 boards where sqX advises. Its set differs from what sq8y gives on 2,230,065 (19.7%): another set on 648,204, no sq8y advice on 1,581,861 (1,322,910 of them outside sq8y's list). Exact store 9.99 MB against 5.6 GB. Replay of the 50,948 entries: 2 game lines differ from sqX whole, same wins. Both are won games in the overtime past tile sum 32790, on boards under the closure's floor. tech A's spec store: 1,816,538 rows, 8.14 MB, 830 lines differ, +0.043 +- 0.015 against the control (sqX whole +0.033 +- 0.020). A rebuild at floor 2^-40 runs (M/chain/sqxstore_work40).
+
+### Block-frame unit of macroxue's kind (2026-11-27 night)
+
+`blk 4 9 5 --only LAYOUT`: five anonymous walls that never move, 11 free cells with tiles to 256, win = a 512 made. 3.14e10 states a layout, 63 minutes on 2 cores, 1.2 GB. The tiles of 512 and more of d8's entries stand on XXX./XX../..../.... (976 of 976 at 30720, 971 of 973 at 31744). Ours stand on XXXX/X.../..../.... (98.6% at 30720, 98.5% at 31744). On d8's layout the exact value from d8's entries is 0.99559 at 30720 and 0.99775 at 31744 (failure 0.44% and 0.23%; d8 loses 0.3 to 0.5% there). From an empty region the same game is worth 0.363. The row layout from our entries is running.

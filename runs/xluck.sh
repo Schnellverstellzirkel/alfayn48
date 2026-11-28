@@ -11,16 +11,22 @@
 #      boards, src/bin/repr_closurev.rs and repr_xluck.rs). Also a per-spawn luck, valid in every read. XV_VAL=none leaves it out.
 # Measured on the 20,000 old-live games from empty (error of the rate): luck bands 0.226; bands + epoch luck 0.136; + closure luck
 # 0.118 (all valid in every read); bands + epoch luck + arrival columns 0.102. Unpaired halves of 8,000 games: difference +- 0.50 with the bands, +- 0.23 with X.xv.
-# X.tr = the whole-game tracex trace of the run (a .zst trace is unpacked into the work folder first).
+# X.tr = the whole-game tracex trace of the run (a .zst trace is unpacked into the work folder first; without a trace X.demo is used).
 # Env: XV_DICTS, XV_VAL, XV_ROLE (planner role, default data), XV_VALUE (default 58), XV_WORK (work folder, default xluck_work beside X.out).
 # One planner job of 2 cores and 5 GB, about 2 minutes for 4,000 games. XV_JOB=1 marks the call inside that job.
 set -u
-G=/home/amipo/workspace/Glass-of-water/g2048; M=/mnt/steamlibrary/g2048math
+G=/home/amipo/workspace/alfayn48; M=/mnt/steamlibrary/g2048math
 OUT=$1; TR=${2:-${OUT%.out}.tr}; W=${XV_WORK:-$(dirname $OUT)/xluck_work}; mkdir -p $W; cd $G
-if [ "${XV_JOB:-0}" != 1 ]; then exec bash runs/qrun.sh ${XV_ROLE:-data} 2 5 --est 300 --value ${XV_VALUE:-58} -- env XV_JOB=1 XV_WORK=$W XV_DICTS="${XV_DICTS:-}" XV_VAL="${XV_VAL:-}" bash runs/xluck.sh $OUT $TR; fi
+if [ "${XV_JOB:-0}" != 1 ]; then exec bash runs/qrun.sh ${XV_ROLE:-data} 2 5 --est 300 --value ${XV_VALUE:-58} -- env XV_JOB=1 XV_WORK=$W XV_DICTS="${XV_DICTS:-}" XV_VAL="${XV_VAL:-}" XV_FIX="${XV_FIX:-0}" bash runs/xluck.sh $OUT $TR; fi
 B=$G/target/release/repr_epochluck
 D=${XV_DICTS:-$M/xv/xv31744_u8xcal.npz $M/xv/xv32640_sq8y.npz}; [ "$D" = none ] && D=""
-case $TR in *.zst) R=$W/$(basename ${TR%.zst}).raw; [ -s $R ] || zstd -dc $TR -o $R || exit 1; TR=$R;; esac
+# the trace: X.tr as it is; a .zst trace unpacked; or, when there is no trace, architecture's X.demo (G2048_DEMO=1, 2 bits a move) turned
+# back into the tracex words by M/bin/demo2trace. XV_FIX=1 sends the words through M/bin/tracefix (traces of spawn rule 3, where the
+# next board equals the afterstate plus one tile only up to a turn).
+FIX=cat; [ "${XV_FIX:-0}" = 1 ] && FIX=$M/bin/tracefix
+if [ ! -s "$TR" ] && [ -s ${OUT%.out}.demo ]; then R=$W/$(basename ${OUT%.out}).raw; [ -s $R ] || $M/bin/demo2trace ${OUT%.out}.demo | $FIX > $R || exit 1; TR=$R
+else case $TR in *.zst) R=$W/$(basename ${TR%.zst}).raw; [ -s $R ] || zstd -dc $TR | $FIX > $R || exit 1; TR=$R;;
+  *) if [ "$FIX" != cat ]; then R=$W/$(basename $TR).raw; [ -s $R ] || $FIX < $TR > $R || exit 1; TR=$R; fi;; esac; fi
 N=$(basename $TR); E=""
 for g in 6 7; do [ -s $W/$N.count$g ] || $B count $W/$N.count$g $g $TR > $W/count$g.log 2>&1 || { tail -2 $W/count$g.log; exit 2; }; done
 for gk in 6:9:3.5e8 6:8:3.5e8 6:7:3.5e8 6:6:5e8 7:8:3.5e8 7:7:3.5e8; do g=${gk%%:*}; r=${gk#*:}; k=${r%%:*}; bud=${r#*:}

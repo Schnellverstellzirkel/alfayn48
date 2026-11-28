@@ -4,7 +4,7 @@
 # eval/joint3.txt per new average, and the agreement of the direct values with the search (src/bin/resid.rs) on two
 # bands of the middle game. Stops when the trainer's launcher PID is gone. Table rule from the environment.
 # Usage: emawatch3.sh FILE PID POOL GAMES LABEL
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 F=$1; PID=$2; POOL=$3; GAMES=$4; LABEL=$5
 last=$(stat -c %Y "$F" 2>/dev/null || echo 0)
 while kill -0 "$PID" 2>/dev/null; do

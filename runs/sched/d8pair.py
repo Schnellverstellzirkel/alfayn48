@@ -7,7 +7,7 @@ core in the planner's books, so that core idles and the revert is exact.
 Then both go back to their own cpus. Rates are trace bytes per second / 16.2 bytes per move (the traces of 2026-11-21).
 """
 import sys, os, json, time, subprocess, importlib.machinery
-ROOT = '/home/amipo/workspace/Glass-of-water/g2048'
+ROOT = '/home/amipo/workspace/alfayn48'
 q = importlib.machinery.SourceFileLoader('q', ROOT + '/runs/q.py').load_module()
 RUN = '/mnt/steamlibrary/g2048math/macroxue/run'
 A, B = sys.argv[1], sys.argv[2]

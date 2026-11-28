@@ -7,7 +7,7 @@
 # has no tables for the road before the window. Score it with runs/rungwatch.sh (set RW_NOWAIT=1 for it).
 # It first waits until the GPU has NEED MiB free for one minute.
 # Usage: jointl.sh NAME STAGES SUMS TMAP MASK RATE FOLD_SECONDS WINDOW_FOLDS NEED_MIB POOLFILE [VAR=VALUE ...]
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 NAME=$1; ST=$2; S=$3; T=$4; MASK=$5; RATE=$6; EV=$7; WIN=$8; NEED=$9; POOL=${10}; shift 10
 M=/mnt/steamlibrary/g2048math
 [ -f weights/$NAME.bin ] || { echo "weights/$NAME.bin is missing"; exit 1; }

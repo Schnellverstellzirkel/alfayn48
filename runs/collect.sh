@@ -1,7 +1,7 @@
 #!/bin/bash
 # Copy weights/NAME.bin to the big disk after each save of a running trainer, in K slots used in turn.
 # Usage: collect.sh NAME K TRAINER_PID
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 N=/mnt/steamlibrary/g2048math; NAME=$1; K=$2; PID=$3
 last=$(stat -c %Y weights/$NAME.bin); i=0
 while kill -0 $PID 2>/dev/null; do

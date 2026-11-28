@@ -1,6 +1,6 @@
 #!/bin/bash
 # Every hour: freeze each training run's weights and play 2000 greedy games on fixed seeds (paired across time).
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 while true; do
   for spec in "f47oi 4x7" "main8 8x6"; do
     set -- $spec

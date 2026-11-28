@@ -1,6 +1,6 @@
 #!/bin/bash
 # after the first hourly snapshot of w64e75: paired 1-ply check vs main8_e75M on the same 2000 games
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 until [ -f weights/w64e75_t3600.bin ]; do sleep 60; done
 sleep 20
 for w in main8_e75M w64e75_t3600; do

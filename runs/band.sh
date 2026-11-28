@@ -4,7 +4,7 @@
 # plays exactly like the 2-stage file. Stages 1 and 2 are frozen (base rate 1e-12, G2048_ALPHA2 is the rate of the
 # last stage). 90% of the games restart from pooled boards taken when the tile sum first reaches S (G2048_POOLSUM).
 # Usage: band.sh NAME START2 S RATE_PER_WEIGHT SECONDS SNAPS [VAR=VALUE ...]
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 L=/home/amipo/workspace/evolutionSimulator/target/gpu.lock
 NAME=$1; START=$2; S=$3; RATE=$4; SECS=$5; SNAPS=$6; shift 6
 if [ ! -f weights/$NAME.bin ]; then

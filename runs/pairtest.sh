@@ -17,7 +17,7 @@
 #   --ram GB, --gpu MIB, --value V, --kind ROLE   the planner declaration when it submits itself (defaults 6, 600, 60, speed)
 # Called outside a planner job, it submits itself through runs/qrun.sh as a card client of the shared f94 weights and waits.
 # Result: one line a look, then "pairtest NAME: ..." with the read; files: t_cK.out (chunks), treat.out, looks.txt, result.txt.
-cd /home/amipo/workspace/Glass-of-water/g2048 || exit 9
+cd /home/amipo/workspace/alfayn48 || exit 9
 [ $# -ge 3 ] || { sed -n '2,21p' "$0"; exit 2; }
 export G2048_ALLOCWAIT=${G2048_ALLOCWAIT:-900}   # 2026-11-27 (coordinator): a card alloc waits up to 15 min for room (src/cuda.rs alloc), not 120 s; stack5 chunks reach 1 GiB peaks
 ARM=$1; GAMES=$2; SEED=$3; shift 3

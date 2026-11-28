@@ -4,7 +4,7 @@
 # Usage: tailavg3.sh NAME LABEL GAMES AFTER K
 #   waits until collect.sh has logged AFTER saves. Output: nets/NAME_LABEL_avgK.bin and nets/NAME_LABEL_one.bin,
 #   tags LABEL_avgK and LABEL_one in eval/gpu_eval.txt.
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 N=/mnt/steamlibrary/g2048math
 NAME=$1; LABEL=$2; G=$3; AFTER=$4; K=$5
 until [ "$(wc -l < runs/collect_$NAME.log 2>/dev/null || echo 0)" -ge $AFTER ]; do sleep 30; done

@@ -4,7 +4,7 @@
 # for 11 minutes while it retried a run that could not fit). It gives up after 24 hours or if the file is missing.
 # With --pool the evaluator loads only the two late tables when every pool board holds a 16384 (all pools in use do),
 # so 1250 MiB are enough.
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 NEED=1750; case " $* " in *" --pool "*) NEED=1250;; esac
 for try in $(seq 1 2880); do
   if [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -n 1)" -ge $NEED ]; then

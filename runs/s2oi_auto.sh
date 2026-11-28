@@ -2,7 +2,7 @@
 # Follow phase 2 of s2oi to saturation, then run phase 3 (rate 1.5625e-5 per weight).
 # Saturation: at least MIN seconds of phase 2, and the live rate of the last 30 minutes is less than 0.10 point above
 # the rate of the 30 minutes before. Usage: s2oi_auto.sh TRAINER_PID SNAPWATCH_PID MIN_SECONDS
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 N=/mnt/steamlibrary/g2048math; P=$N/pools/combo_w64b_16384.bin; PID=$1; SW=$2; MIN=$3
 while :; do
   sleep 300

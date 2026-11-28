@@ -2,7 +2,7 @@
 # A run of the 11-table layout with a given restart pool and scores at 1-ply (eval/joint.txt) and at 3-ply
 # (eval/joint3.txt, runs/emawatch3.sh). weights/NAME.bin must exist. As runs/jointp.sh otherwise.
 # Usage: jointx.sh NAME RATE FOLD_SECONDS WINDOW_FOLDS NEED_MIB POOLFILE [VAR=VALUE ...]
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 NAME=$1; RATE=$2; EV=$3; WIN=$4; NEED=$5; POOL=$6; shift 6; M=/mnt/steamlibrary/g2048math
 S=24576,28672,30720,31744,32256,32512,32768; T=5,5,5,6,7,8,9,10,2,3,4,6,7,8,9,10
 [ -f weights/$NAME.bin ] || { echo "weights/$NAME.bin is missing"; exit 1; }

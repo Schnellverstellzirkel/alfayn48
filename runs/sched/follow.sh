@@ -9,7 +9,7 @@
 # Read: python3 runs/luckfit.py BASE.out --pair OUT (the base path is printed; with a longer base, read its first GAMES lines).
 # POOL "-" = from an empty board.
 LO=$1; G=$2; S=$3; P=$4; OUT=$5; shift 5
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 export PLAYER_BIN=${PLAYER_BIN:-/mnt/steamlibrary/g2048math/bin/luck_trim2}
 read -r BO BT < <(python3 runs/sched/bases.py make "$P" $S $G) || true
 [ -s "$BO" ] || { echo "follow: the base run failed"; exit 3; }

@@ -4,7 +4,7 @@
 # of games that reach the last stage. No restarts: the games start from an empty board.
 # Usage: early.sh NAME START RATE_PER_WEIGHT SECONDS SNAPS [VAR=VALUE ...]
 #   START = a 2-stage file, copied to weights/NAME.bin. Weights are f32 unless G2048_W64=1 is passed.
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 L=/home/amipo/workspace/evolutionSimulator/target/gpu.lock
 NAME=$1; START=$2; RATE=$3; SECS=$4; SNAPS=$5; shift 5
 [ -f weights/$NAME.bin ] || cp $START weights/$NAME.bin

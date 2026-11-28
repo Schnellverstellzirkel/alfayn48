@@ -1,7 +1,7 @@
 #!/bin/bash
 # 2026-11-07: f47oi flat at 16.6-18.9% (32768, greedy) for 4 h at rate 0.0003125.
 # main8 went 4.6% -> 16.4% within 1 h of its 10x rate drop (TDL2048 schedule), so f47oi gets the same 10x step.
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 W=weights/f47oi.bin; L=/home/amipo/workspace/evolutionSimulator/target/gpu.lock
 m0=$(stat -c %Y $W)
 while [ "$(stat -c %Y $W)" = "$m0" ]; do sleep 5; done

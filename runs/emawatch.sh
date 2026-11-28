@@ -5,7 +5,7 @@
 # launcher PID is gone.
 # The table rule comes from the environment (G2048_SUMSPLIT, G2048_TIGHT, G2048_TMAP).
 # Usage: emawatch.sh FILE PID POOL GAMES LABEL
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 F=$1; PID=$2; POOL=$3; GAMES=$4; LABEL=$5
 last=$(stat -c %Y "$F" 2>/dev/null || echo 0)
 while kill -0 "$PID" 2>/dev/null; do

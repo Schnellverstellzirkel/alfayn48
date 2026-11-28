@@ -4,7 +4,7 @@
 # more at level 7 whose largest tile is 8192 (runs/tbspec.py, prefix f94e_g7). 3) solve them (runs/tbsolve.sh, every
 # exit valued). 4) GAMES games at 3-ply from an empty board with every solved frame (all the .pol.done of tb/), into
 # eval/luck_f94_scratch3_tball.txt. Table rule from the environment.
-cd /home/amipo/workspace/Glass-of-water/g2048 || exit 1
+cd /home/amipo/workspace/alfayn48 || exit 1
 M=/mnt/steamlibrary/g2048math; W=$1; GAMES=$2; SEED=$3
 T=$M/pools/trace_f94_3ply_empty.bin
 [ -s $T ] || target/release/luck "$W" 8x6 1024 99 3 --trace $T --out eval/luck_f94_empty_trace.txt | tail -1 | cut -c1-200

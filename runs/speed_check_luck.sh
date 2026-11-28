@@ -10,7 +10,7 @@
 # Every run sets PLAYER_FLIGHT=0 (since 2026-11-20 00:55 player.conf plays on the GPU flight by default): the CPU
 # reference stays on the CPU and a variant uses the flight only through its own --gpuflight K.
 # (speed agent, 2026-11-17, SPEED.md "Ready to merge" items 5 and 6)
-cd /home/amipo/workspace/Glass-of-water/g2048 || exit 1
+cd /home/amipo/workspace/alfayn48 || exit 1
 REF=$1; NEW=$2; G=${3:-256}; K=${4:-256}; shift 4 2>/dev/null; V="${*:-gpuflight}"; M=/mnt/steamlibrary/g2048math; T=$(mktemp -d)
 OPT="--luck2 weights/x19x.bin --plyempty 0:4,1:4"; bad=0
 run() { tag=$1; bin=$2; shift 2

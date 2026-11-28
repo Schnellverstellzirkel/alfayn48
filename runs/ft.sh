@@ -1,7 +1,7 @@
 #!/bin/bash
 # fine-tune the late stage of combo_w64b under extra trainer options, score each snapshot at 1-ply over 2000 games
 # Usage: ft.sh NAME RATE_PER_WEIGHT SECONDS SNAPS [VAR=VALUE ...]
-cd /home/amipo/workspace/Glass-of-water/g2048
+cd /home/amipo/workspace/alfayn48
 L=/home/amipo/workspace/evolutionSimulator/target/gpu.lock
 NAME=$1; RATE=$2; SECS=$3; SNAPS=$4; shift 4
 [ -f weights/$NAME.bin ] || cp /mnt/steamlibrary/g2048math/combo_w64b.bin weights/$NAME.bin
