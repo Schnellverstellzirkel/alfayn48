@@ -48,7 +48,7 @@ Ablations: `PLAYER_DROP="tbx env"`, `PLAYER_DROP="st13c"`, `PLAYER_DROP="rel_st1
 
 History: from 2026-11-15 to 2026-11-16 10:30 the measured runs used f94 alone with the tables and the frames. The
 hybrid network, --tbx and the envelope table, kept since 2026-11-14, were not in those runs. player.sh puts every
-kept layer in one place so that this cannot happen again.
+kept layer in one place.
 
 Search depth and line proposers (networks agent, 2026-11-17 evening; not in player.conf, the test in the whole player
 is running). Measured on the network alone from the 31744 arrival boards, three seeds, 11,058 pairs, base 74.59%:
@@ -73,8 +73,8 @@ Update 02:22: the sweep is flat beyond `--plyempty 0:5,1:5,2:5 --cprob 0.2` (+1.
 two or fewer +1.56 +- 0.11 at 4.7 times, 5-ply on every board at 0.2 +1.52 +- 0.11 at 5.2 times. Cheaper points:
 `--plyempty 0:6,1:6 --cprob 0.2` +1.30 at 3.0 times, `--plyempty 0:5,1:5 --cprob 0.2` +1.14 at 2.5 times. A pruned search is
 not reproducible byte for byte across thread counts and does not run through --gpuflight yet. In the whole player the
-4-ply rule stands at -0.61 +- 0.41 after two seeds (21 and 22); nothing goes into player.conf.
-Decision 04:06 (2026-11-18): the depth rule `--plyempty 0:4,1:4` is NOT in the player. Whole player from the 16384 boards, four
+4-ply rule stands at -0.61 +- 0.41 after two seeds (21 and 22).
+Result 04:06 (2026-11-18): the depth rule `--plyempty 0:4,1:4` is not in the player. Whole player from the 16384 boards, four
 seeds, 14,400 pairs, both luck columns: 77.12% +- 0.23 unchanged against 76.84% +- 0.22 with the rule, paired -0.27 +- 0.29.
 The pruned rules (candidates above) were measured on the network alone only; the pruning was made reproducible by the speed
 agent at 03:30 (runs/speed_apply_cprobkey.py) and their gains are being measured again with it.

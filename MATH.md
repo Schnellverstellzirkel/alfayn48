@@ -35,7 +35,7 @@ With probability 10/11 the game lands exactly on h = 2^m - 1 before the first 2^
 
 Away from the exact point, the squeeze lasts a long time. Over the last 1,024 ages before 65536 can exist (about 930 moves), the board holds at least 10 tiles on average. Over the last 64 ages it holds at least 12 on average.
 
-Use: the hard positions are exactly predictable from S alone. They are the boards with h just below a power of two. A training bank or an exact endgame search should target them. On a nearly full board the branching is small (at most 2 empty cells, so at most 4 spawn outcomes per turn), so deep exact search is cheap there.
+Use: the hard positions are exactly predictable from S alone. They are the boards with h just below a power of two. On a nearly full board the branching is small (at most 2 empty cells, so at most 4 spawn outcomes per turn), so deep exact search is cheap there.
 
 ## Lemma 4 (score is a function of the final board)
 
@@ -55,7 +55,7 @@ Lock the bottom row: 4 tiles with no two neighbours equal, and allow only left, 
 
 That restricted game has 12 cells, the same size as the 4x3 game Kaneko and Yamashita solved in a few days, and fewer moves. With tiles capped below the target it is smaller still. Chaining "build the next tile in the free region, then merge it into the row" gives a provable lower bound on P(65536). The same tables give an exact endgame oracle for search. macroxue's program does this with 8-cell (2x4) tables and reaches 65536 in 3.5% of games, the best measured. 12-cell tables would be a strict superset of what fits in 2x4.
 
-Storage is the limit. The 4x3 solve has 7.4e11 afterstates, and this disk has 15 GB free. A capped, 3-move version has to be counted before it is attempted.
+Storage is the limit. The 4x3 solve has 7.4e11 afterstates, and this disk has 15 GB free.
 
 ## Exact solver and measured compressions (2026-11-08)
 
@@ -122,7 +122,7 @@ Our networks learn expected score, but we measure P(reach 32768). Program: solve
 
 (2x2: no loss at all. The 3x3 score policy reproduces the published 5468.49.)
 
-Reading for 4x4: our targets 32768 and 65536 are the tiles 2^(c-1) and 2^c. There, maximizing score loses at most 0.06% of the success rate, on every board solved. The score move is wrong for the target in 2 to 3% of decisions, but those decisions barely matter. So the score objective is not why we trail the published 30%, and changing the reward to a survival target would not help. The objective only matters for the very last tile, 2^(c+1) (131072 on 4x4), where it costs up to 24%.
+Reading for 4x4: our targets 32768 and 65536 are the tiles 2^(c-1) and 2^c. There, maximizing score loses at most 0.06% of the success rate, on every board solved. The score move is wrong for the target in 2 to 3% of decisions, but those decisions barely matter. So the score objective is not why we trail the published 30%, and changing the reward to a survival target could recover at most that 0.06%. The objective only matters for the very last tile, 2^(c+1) (131072 on 4x4), where it costs up to 24%.
 
 ## Where our games die (2026-11-08)
 
@@ -175,7 +175,7 @@ A move never lowers the number of empty cells. In a row, the move drops the empt
 
 For x < 2^m, pc(2^m - 1 - x) + pc(x) = m (Window.lean, `pc_compl`, by induction on m). So in the last 2^j ages before the exact point h = 2^m - 1, pc(h) >= m - j (`window_pc`), and by lemma 1 the board holds at least m - j tiles, leaving at most 16 - m + j empty cells.
 
-For the 32768 bottleneck (m = 14): the last 2 ages leave at most 3 empty cells, the last 8 leave at most 5, and the last 64 leave at most 8. For 65536 (m = 15): at most 2, 4 and 7. A chance node with e empty cells has at most 2e spawn outcomes and at most 8e children, so search on these boards is provably narrow. Depth that would be unaffordable on an open board is cheap there, so the search should pick its depth from the empty count. The measured cost by empty count is below.
+For the 32768 bottleneck (m = 14): the last 2 ages leave at most 3 empty cells, the last 8 leave at most 5, and the last 64 leave at most 8. For 65536 (m = 15): at most 2, 4 and 7. A chance node with e empty cells has at most 2e spawn outcomes and at most 8e children, so search on these boards is provably narrow. Depth that would be unaffordable on an open board is cheap there. The measured cost by empty count is below.
 
 Measured (combo net, 6,826 boards sampled every 25 moves of greedy play after the first 16384, median CPU leaf evaluations per move with the leaf cache):
 
@@ -763,7 +763,7 @@ In one frame, let V_G(s) be the best probability to make a 2^G tile in the free 
 
 ### Lemma 41: the death horizon (`death_horizon`, `death_needs`)
 A move never lowers the count of empty cells and a spawn lowers it by one. A board that is full after n turns had at most n empty cells.
-**Use.** A search of d moves from a board with more than d empty cells sees no end of game. All its leaves are network values. Depth pays only when it exceeds the count of empty cells. So the depth of the search should follow the count of empty cells and not be fixed.
+**Use.** A search of d moves from a board with more than d empty cells sees no end of game. All its leaves are network values. Depth pays only when it exceeds the count of empty cells.
 
 ### Lemma 42: the length of a build (`rung_len`, `rung_exact`)
 After n turns the sum of the tiles has grown by between 2n and 4n. It has grown by exactly 2n + 2f, where f is the number of 4 spawns.
@@ -1552,7 +1552,7 @@ Network `s2oi_p2_avg8.bin`, 64 games from the pool of boards at tile sum 31744, 
 - Measured gain over the 1-ply player: 4.59 +- 0.82 points per game.
 - Cost: 3318 M rollout moves for 64 games, 318 s on 16 cores. A 3-ply search gains 13.5 points on a pool of the same kind (Measurement 103) for 1.4 s per game per core.
 
-The rollout player is closed as a player. Lemma 107 holds, but one step of improvement bought with played games costs more than a search that reads the network. The measurement keeps one use: fresh rollouts are an unbiased judge of a single move (Measurement 113 uses the same idea).
+Lemma 107 holds, but one step of improvement bought with played games costs more than a search that reads the network. The measurement keeps one use: fresh rollouts are an unbiased judge of a single move (Measurement 113 uses the same idea).
 
 ### Measurement 109: tile downgrading at the root does not transfer to this network (src/bin/bandsearch.rs `--down`, eval/bandsearch.txt)
 
@@ -1567,7 +1567,7 @@ Tile downgrading (Guei et al., arXiv 2111.11090) halves the tiles of a board bef
 | tile sum 30720, 512 games | all, 1-ply | 14.26% +- 1.55 |
 | tile sum 30720, 512 games | all, 3-ply | 19.73% +- 1.76 |
 
-Our network has a late table trained on the real late boards. The downgraded board is read by tables that never saw the same arrangement with a 16384 in it, and the value of the missing top tile is lost. In the paper the method serves boards beyond the training range (a 32768 on the board), which is not our case before the 32768. Closed.
+Our network has a late table trained on the real late boards. The downgraded board is read by tables that never saw the same arrangement with a 16384 in it, and the value of the missing top tile is lost. In the paper the method serves boards beyond the training range (a 32768 on the board), which is not our case before the 32768.
 
 ### Measurement 110: deaths by rung on the last part of the road, and the overtime (src/bin/rungdeath.rs, eval/rungdeath.txt)
 
@@ -1719,7 +1719,7 @@ Three uses.
 2. A comparison of two ways to play the last part of the road needs no new game on the first part, and its error has no term from the first part.
 3. The win rate of a depth schedule "d1 below S, d2 from S" is P(the d1 player arrives at S) times the mean win rate of the d2 player from the pool of the d1 player. The two factors are measured apart.
 
-One caution. The pool belongs to player 1. A second player that also plays the first part would arrive on other boards, so a rate from the pool of the 3-ply player is the rate of the schedule "3-ply, then player 2" and of no other.
+The pool belongs to player 1. A second player that also plays the first part would arrive on other boards, so a rate from the pool of the 3-ply player is the rate of the schedule "3-ply, then player 2" and of no other.
 
 ### Lemma 119: how to share the games between two levels (Cut.lean `alloc_two`, `alloc_bound`, `alloc_opt`)
 
@@ -1898,11 +1898,11 @@ Hazard law (conjecture, exact at two points). Under best play that keeps the cha
 - f = 2 (14 tiles, the last squeeze): 9%. Exact: the best entry boards of the last 32 moves have a ceiling of 0.918 to 0.906, the rigid snake 0.91 (Measurement 116).
 - f = 3 (13 tiles): 0.9%. Exact: the blocks game (6, 8) with a clean goal gives 0.99066 from an empty region for the best layout, and 0.9912 on the good real entry boards.
 - Composition: the blocks game (6, 9) from an empty region passes four carries with 13 tiles (tile sums 32736, 32752, 32760, 32764) and the last squeeze. The law gives 1 - 0.991^4 x 0.91 = 12.2%. The exact value is 1 - 0.87729 = 12.3%.
-- f = 4 (12 tiles, law 0.09%): the blocks game (6, 7) with a clean goal (14,763,824,640 states, 603 s) gives 0.99977 from an empty region for its best layouts, a loss of 0.023%. So at 4 free cells the hazard is at most the law, and four times lower for the best layout. The layout of real play (four blocks on an edge line and three in the next) scores 0.90487 under this clean goal, which is a defect of the clean criterion for seven blocks (it asks the new tile to touch an end of the group of three), not a property of the game. f = 5: solve queued, (6, 6).
+- f = 4 (12 tiles, law 0.09%): the blocks game (6, 7) with a clean goal (14,763,824,640 states, 603 s) gives 0.99977 from an empty region for its best layouts, a loss of 0.023%. So at 4 free cells the hazard is at most the law, and four times lower for the best layout. The layout of real play (four blocks on an edge line and three in the next) scores 0.90487 under this clean goal, which is a defect of the clean criterion for seven blocks (it asks the new tile to touch an end of the group of three), not a property of the game. f = 5: (6, 6), not solved.
 
 If the law holds, best play from the first 16384 loses about 0.9% at each of the 8 carries with 13 tiles, 0.09% at each of the 28 with 12, and 12.3% on the last 64 of tile sum: survival 0.991^8 x 0.9991^28 x 0.877 = 0.80. The best published player (macroxue, depth 8) reaches the 32768 in 81.6% of the games that reach the 16384. So the ceiling of the game is near 80%, and that player is at it.
 
-Correction of 2026-11-13: this conjecture is refuted. The record program (87.67% from an empty board) loses 1.27% of its games before tile sum 32150, not 0.9% at each of eight carries, and the exact table of its author gives 0.8763 for the whole last stage from four large tiles (journal 2026-11-13 00:53). The ceiling of the game is near 87.6%, not 80%. The hazard counted here is the hazard of OUR player with frozen large tiles. Read every later use of this law (the 83% ceiling of the pool below, the estimates in the journal of 2026-11-11 and 12) as a property of that player.
+Correction of 2026-11-13: this conjecture is refuted. The record program (87.67% from an empty board) loses 1.27% of its games before tile sum 32150, not 0.9% at each of eight carries, and the exact table of its author gives 0.8763 for the whole last stage from four large tiles (journal 2026-11-13 00:53). The ceiling of the game is near 87.6%, not 80%. The hazard counted here is the hazard of OUR player with frozen large tiles.
 
 Our excess over the law, with the frames: 13 tiles, 1.47% per point against 0.9% (about 5 points of the games in all). 12 tiles, 0.21% against 0.09% (about 3 points). 11 tiles and fewer, about 1.5 points. The last squeeze is at the law.
 
@@ -2077,8 +2077,6 @@ Setting: the finite acyclic game of `Cert.lean`. A base player pi (the network) 
 
 5. Stacking (`agree_closed`, `stack_later`, `stack_base`). Two players that agree on a set closed under every legal move have the same values there. So if a later stage F (for example the boards with a tile sum above a threshold, which play cannot leave) holds all of a change E2, and an earlier change E1 does not meet F, then the advantage of E2 judged against the base is also its advantage on top of E1, and the stack wins at least as often as E1 alone. In the other direction the theorem gives nothing: the earlier change was judged against the base's late values, and a later change alters those values. With both changes judged against the base on disjoint sets, the stack wins at least as often as the base. Neither theorem gives the sum or the max of the gains in general.
 
-Decisions. Test a new table by its entry value against the real win rate of the current player, minus the overstatement of the network at the exits. Measure early changes again on top of the late ones, and late changes may be stacked on early ones without retest of their sign. Do not carry a pool gain to the empty board when the change acts before the pool.
-
 ### Lemma 137: the luck-adjusted estimate is unbiased over whole games (LuckGame.lean `adj_eq_ev`, `luckrs_fair`, `luckrs_fair_abs`, `adjusted_unbiased`, `paired_unbiased`; src/bin/luck.rs, runs/luckfit.py; 2026-11-21)
 
 What it certifies. Lemma 117 gives the luck of one spawn mean zero and the identity along one path. The headline (76.22% luck-adjusted) needs the statement over the whole random game. LuckGame.lean proves it on any finite game tree. A leaf is the end of the game (death, the 32768, or the arrival board of a dump) with its outcome. A spawn node lists its outcomes with their probabilities. The player's moves are folded into the tree, so the player can be anything: network, tables, frames, a search with pruning. Every number at a node can depend on the whole path before it.
@@ -2179,7 +2177,7 @@ Axioms: propext, Classical.choice, Quot.sound (Stepout.lean audited).
 
 Statement. Take any board of 16 cells whose cell 0 holds a tile. A move empties cell 0 exactly when the move is right and the top row is not free, or the move is down and the corner column is not free (free as in Lemma 144). Left and up never empty cell 0. No condition on the tile sum.
 
-What it certifies. Suppose the down move took the 16384 out of the corner and a spawn then filled the corner. From then on, the corner tile leaves only by one of these two exits. With a free chain row, the down exit is the only one, and it needs a gap or a pair in the corner column. An empty corner then starts the spawn lottery of Lemma 142 again. The networks agent measured at 14:04 that the 187 boards do not follow the lottery: 130 boards with m = e still win 22.3%. So those wins come from games that never bring the 16384 back. Lemmas 142 to 145 show exactly what the corner can and cannot do. They do not price the loss, and the coordinator puts a cap of about 0.5 points on this line.
+What it certifies. Suppose the down move took the 16384 out of the corner and a spawn then filled the corner. From then on, the corner tile leaves only by one of these two exits. With a free chain row, the down exit is the only one, and it needs a gap or a pair in the corner column. An empty corner then starts the spawn lottery of Lemma 142 again. The networks agent measured at 14:04 that the 187 boards do not follow the lottery: 130 boards with m = e still win 22.3%. So those wins come from games that never bring the 16384 back. Lemmas 142 to 145 show exactly what the corner can and cannot do. They do not price the loss.
 
 Axioms: propext, Classical.choice, Quot.sound (61 theorems of Stepout.lean audited).
 

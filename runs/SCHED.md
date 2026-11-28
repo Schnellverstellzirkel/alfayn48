@@ -10,13 +10,10 @@ This file is the scheduling agent's memory. It covers the system that hands out 
 - `runs/q/util.jsonl` gets one line a minute: busy threads, cores held per role (fillers apart), GPU use, memory and power, budget, disk, queue reasons and alarms.
 - `runs/sched/` holds my launchers, for example `slot_r4.sh` for the architecture agent's card slot.
 
-## Rules I keep
+## Facts about running scripts
 
-- Change a shell script that may be running (qrun.sh, slot.sh, pair.sh, d8two.sh) only by writing a new file and `mv` over the old one. Bash reads a script by offset, so an in-place rewrite runs half a line in every qrun still waiting (10:07 on 2026-11-23, after my in-place edit at 08:14). `sed -i` renames and is safe; Python `open(p, 'w')` is not.
-- Test every planner change on dummy `sleep` jobs or via `runs/sched/qdeploy.sh`. Use a test daemon: `G2048_Q=<dir> python3 runs/q.py.new daemon`. Then deploy and reload.
-- Write a new file and `mv` it over a running script. Never edit a running script in place.
-- Kill only my own processes, by PID. Pausing a filler with freeze loses nothing. Stopping a filler happens only for fillers added with `--yield`.
-- No sudo. Settings that need root go in the section at the end.
+- Bash reads a script by offset, so an in-place rewrite of a script that may be running (qrun.sh, slot.sh, pair.sh, d8two.sh) runs half a line in every qrun still waiting (10:07 on 2026-11-23, after my in-place edit at 08:14). `mv` of a new file over the old one is safe. `sed -i` renames and is safe; Python `open(p, 'w')` is not.
+- Pausing a filler with freeze loses nothing. Stopping a filler happens only for fillers added with `--yield`.
 
 ## Measurements
 
@@ -61,7 +58,7 @@ Next reads: memory.pressure (PSI) as a start signal; systemd-oomd; NVIDIA time s
 
 ## Open problems and next steps
 
-1. (Done at 13:36:54, with the coordinator's guards.) The memory budget was the bottleneck. At 13:31, 28 of 28 GB were declared while about 14 GB was in use and 16.4 GB was available. One GPU job and seven small jobs waited on it. Proposal for the coordinator: after 10 minutes, count every job at its measured peak plus a margin (2 GB, or 20%), keep its cap at the declaration, and keep the real-memory check (available >= need + 3 GB). The risk is a job that grows late, for example a trainer's side evaluation. That job dies alone at its cap, but the sum of the caps can exceed the RAM. This changes how the "one job above 4 GB" rule is enforced, so it needs the coordinator's yes.
+1. (Done at 13:36:54, with the coordinator's guards.) The memory budget was the bottleneck. At 13:31, 28 of 28 GB were declared while about 14 GB was in use and 16.4 GB was available. One GPU job and seven small jobs waited on it. Proposal for the coordinator: after 10 minutes, count every job at its measured peak plus a margin (2 GB, or 20%), keep its cap at the declaration, and keep the real-memory check (available >= need + 3 GB). The risk is a job that grows late, for example a trainer's side evaluation. That job dies alone at its cap, but the sum of the caps can exceed the RAM.
 2. d8 pair result, 14:08: alone 27.7 and 28.5 moves/s, paired on one core 18.2 and 20.1 moves/s. That is 0.68 of the alone speed per game and 1.36 times the games per core: 6.76 games per hour per core alone against 9.24 paired. One pair over 30 min, so it is noisy. The coordinator approved pairs for new d8 jobs only, at 14:09. The tool is runs/sched/d8two.sh.
 3. The d8 fillers are never `--yield`. Since 17:39 the planner stops them for heavy GPU jobs (each game is written when it ends) and requeues them with fresh seeds. The d8 games use one thread per core. The pair test is runs/sched/d8pair.py, logged to runs/sched/d8pair.log. Two games per filler job (two `play.sh` in one job, one per thread) would double the games per core held. The SMT slowdown per game is not measured yet.
 3. The GPU flight could serve the CPU rollouts of the agents. Each agent has to choose that, so I can only point out the GPU's idle minutes.
@@ -88,9 +85,8 @@ Written 2026-11-27 17:35 by the new scheduling agent. None of these is applied. 
 
 ## NVIDIA MPS (architecture agent, 2026-11-23; the user approved a trial at 10:45, relayed by the coordinator)
 
-CLOSED (2026-11-23, architecture agent): no gain. 3,000 games took 284.3 s time-sliced against 284.8 s under MPS, with the same
-bytes. Two shared clients alone keep the card at 70%: they are bound by their own CPU. The daemon is stopped, and no planner
-change follows. The commands below stay as a record.
+2026-11-23, architecture agent: no gain. 3,000 games took 284.3 s time-sliced against 284.8 s under MPS, with the same
+bytes. Two shared clients alone keep the card at 70%: they are bound by their own CPU. The daemon is stopped. The commands below stay as a record.
 
 Our user runs the MPS daemon, with no sudo and no change to the card's compute mode (it stays Default). Only a process whose
 CUDA_MPS_PIPE_DIRECTORY names this pipe joins MPS. Every other CUDA process (the desktop, jobs without the variable) keeps
@@ -123,13 +119,13 @@ with the two variables (gpuw_server.sh start), and give the variables to every -
 - 18:28 --follow merged in shared src (luck.rs 2bbacbcec867). runs/sched/follow.sh and reread.sh default to bin/luck_fol; switch PLAYER_BIN to the next shared build for new reads.
 - 23:15 client spike accounting (one spike per key), unboost floor + boost cleared on requeue, util division guard, filler backfill. Backups bak_spike/div/boost/backfill.
 - 23:24 clientlow 2.5, learned decl, EASY --est, SMT soak chrt -i, bases.py catalog (follow.sh uses it). Next: test of bases prefix, idea 4 with architecture.
-- 23:28 RULE: chmod --reference=X X.new before mv (qrun.sh lost +x 23:23 to 23:25:52).
+- 23:28 A new file moved over qrun.sh without chmod --reference=X X.new left it without +x (qrun.sh lost +x 23:23 to 23:25:52).
 - 23:35 item 7: glibc arenas (256-thread rayon pool) hold ~1.4 GB per client; MALLOC_ARENA_MAX test speed_1123_233448 queued.
 - 00:08 arena test negative (bytes same, anon same). Client spike now on anon+shmem after ASPIKE_SEEN 1200 s (backup bak_anonspike).
 - 00:12 luck_fol2 default for follow/reread/bases (same bytes as luck_fol, SAME_BYTES map keeps the key).
 - 01:14 drain fix (card_free_for, drain_watch, NEVER FITS); card filler rules; basegen.sh + basegen.list; bases.py --chunk.
-- 01:22 RULE: after each q.py edit confirm a 'start' line in daemon.log (01:14:05 to 01:22:19 nothing started: my edit dropped 'if r is None:').
-- 01:25 RULE: every q.py change goes through runs/sched/qdeploy.sh CANDIDATE (qdry diff, --accept for intended diffs, auto rollback). Never mv over q.py by hand.
+- 01:22 Nothing started from 01:14:05 to 01:22:19: an edit of q.py dropped 'if r is None:'.
+- 01:25 runs/sched/qdeploy.sh CANDIDATE deploys a q.py change (qdry diff, --accept for intended diffs, auto rollback).
 
 ## 2026-11-24 02:18 card fill fixes and the ct6 fit check
 - DRAIN_LOW 85% for 600 s (was 30% for 900 s). A hold that keeps the card under the goal for 10 min is dropped.
@@ -179,8 +175,8 @@ Ideas:
 - 09:16 q.py deployed (backup q.py.1124_091522), the coordinator's 09:13 order. Card clients are counted to their expected long-run size, CEIL_BASE 3.0 + flight x 2 MB (F1024 5.0 GB, F128 3.25 GB), raised to the anon peak of any same-flight client older than 1 h (the live one: 5.05). Room = that size less the present size, for young clients too. The key's spike is SPIKE_MIN 0.5 GB, or the anon peak above that size once watched. Measured on the live state at 09:13: the old guard counted the two settled clients at 3.4 GB of room (1.3 GB of it twice: room to rpeak plus spike rpeak - steady, and mostly file pages) and the young third client at 1.0 GB (it grows from 1.45 to about 5). The new guard counts 1.5 and 3.55. Same total today, but the room sits where the growth will come. A fourth F1024 client does not fit: about 6 GB stays once the three have grown, and a fourth needs 5 plus the 2.5 floor. The levers for a fourth: TSHRINK (architecture, testing) or a smaller flight in that client's conf.
 - 09:52 card fillers keep their cores (q.py.1124_095036 backup): card_filler(x) is not a victim of pause_fillers unless a card job asks (card=True at the card-cores and client-cores calls), and resume_fillers(card_only=True) runs before the start loop, so a paused card filler takes a freed core before the queue.
 - 09:52 TSHRINK (architecture round 1, 1,000 games): wall 944 s against 1,127 s, peak T1/T2 767 MB against 2,234 MB, RssAnon at the end 2.20 GB against 3.94 GB, same bytes. Fixed part 1.2 GB, not per-thread contexts (luck_mall2 counts none), source not found yet. When round 2 agrees and the conf line lands: CEIL_BASE/CEIL_PER to about 2.5 GB at F1024, checked on the live clients, then a fourth and fifth client.
-- 10:31 growth curve (sched/mem/grow.log, 08:45 to 10:22): clients plateau in 10 to 15 min (F1024 no TSHRINK 3.8 to 4.0 GB, TSHRINK 2.0 to 2.2, F128 3.7 to 3.8, F512 basegen chunks 1.9). The outlier is techA/surv/asp.sh (luck_t3p): 4.9 to 11.1 GB in 9 min, twice; sent to architecture for a heap profile. Lesson: a waiter that polls with pgrep -f PATTERN matches its own shell's command line and never ends (bfjbvldds); use a pid file or pgrep -x.
-- 10:46 card model (architecture, SM busy sampled every 2 s, 10:28 to 10:45): one FLIGHT 1024 PIPE 6 client is about 20% of the card (2 clients 40 to 44%, 3 clients 64%). Card time saturates near 5 clients, card memory caps at 4 (weights 5,765 MiB + 4 x 470 on 8,188). So the 85% goal needs 4 clients at all times. Each client takes 1 core (2 threads) of the 8. CUDA graphs: same bytes, flat wall, dead.
+- 10:31 growth curve (sched/mem/grow.log, 08:45 to 10:22): clients plateau in 10 to 15 min (F1024 no TSHRINK 3.8 to 4.0 GB, TSHRINK 2.0 to 2.2, F128 3.7 to 3.8, F512 basegen chunks 1.9). The outlier is techA/surv/asp.sh (luck_t3p): 4.9 to 11.1 GB in 9 min, twice; sent to architecture for a heap profile. A waiter that polls with pgrep -f PATTERN matches its own shell's command line and never ends (bfjbvldds).
+- 10:46 card model (architecture, SM busy sampled every 2 s, 10:28 to 10:45): one FLIGHT 1024 PIPE 6 client is about 20% of the card (2 clients 40 to 44%, 3 clients 64%). Card time saturates near 5 clients, card memory caps at 4 (weights 5,765 MiB + 4 x 470 on 8,188). So the 85% goal needs 4 clients at all times. Each client takes 1 core (2 threads) of the 8. CUDA graphs: same bytes, flat wall.
 
 ## 2026-11-24 22:05 state at the stop (scheduling agent)
 - Live q.py is candidate 58 (backup of 57: runs/q/qpy_backups/q.py.1124_220144). New one-job set options: `--emguard 1` (memory test without the growth room of running --fullroom jobs, no late gate, emergency_stop stops and requeues it and memhold keeps it out until the --fullroom job ends) and `--oncpu LIST` (a --low job on named threads, never on --fullroom or --noguests cores, RAYON/OMP at its core count).
@@ -231,13 +227,13 @@ Ideas:
 - The two clients that already carry a stale idle_cpus (speed_1126_204956_266994, speed_1126_212149) lose it at their next move or at their end.
 - The watcher scratchpad/sched/cardwatch.py now skips fillers and jobs that yield in its 10-minute rule.
 
-## Pause and resume procedure (scheduling agent, 2026-11-27, after the 21:33 to 00:52 pause)
+## Pause and resume (scheduling agent, 2026-11-27, after the 21:33 to 00:52 pause)
 
-1. Pause: stop background samplers by PID. Stop the daemon by its PID (runs/q/daemon.lock), then freeze each running job scope with `systemctl --user freeze UNIT.scope`. Write the list to runs/q/pause_DATE/scopes.txt.
-2. Leave planner-paused fillers out of that list. A filler the planner paused shows `[filler, PAUSED ...]` in `q.py status` and has `paused` set in jobs.json. Its scope is already frozen, and the daemon thaws it itself on cores it gives it. On 2026-11-27 net_d8_1301001 was in the list, so the hand thaw let it run on its old core 7 from 00:52:20 until the daemon resumed it on core 4 at 00:53:55.
-3. Resume: thaw only the scopes in the list, then `python3 runs/q.py start`.
+1. A pause stops background samplers by PID, stops the daemon by its PID (runs/q/daemon.lock), then freezes each running job scope with `systemctl --user freeze UNIT.scope`. The list goes to runs/q/pause_DATE/scopes.txt.
+2. A filler the planner paused shows `[filler, PAUSED ...]` in `q.py status` and has `paused` set in jobs.json. Its scope is already frozen, and the daemon thaws it itself on cores it gives it. On 2026-11-27 net_d8_1301001 was in the list, so the hand thaw let it run on its old core 7 from 00:52:20 until the daemon resumed it on core 4 at 00:53:55.
+3. A resume thaws the scopes in the list, then `python3 runs/q.py start`.
 4. A card client frozen inside its alloc wait (G2048_ALLOCWAIT, wall clock) fails at once at the thaw (speed_1126_212229, "CUDA error 2 in alloc"). pairretry resumes such a chunk.
-5. Card arms of the stack5 type: submit the next one with `--env G2048_ALLOCWAIT=1800`. A flight can ask for a 1 GiB card buffer (buffers grow to the next power of two), so a client waits for a base chunk to end instead of failing (coordinator decision of 2026-11-27).
+5. Card arms of the stack5 type carry `--env G2048_ALLOCWAIT=1800` (coordinator decision of 2026-11-27). A flight can ask for a 1 GiB card buffer (buffers grow to the next power of two), so a client waits for a base chunk to end instead of failing.
 
 ## Exit status files (cand68, 2026-11-27 01:05)
 
@@ -269,7 +265,7 @@ Ideas:
 
 ## Evening model (scratchpad sched/t70/evsim.py, 2026-11-27)
 
-- `evsim.Sim(q.py, 'HH:MM')` runs the planner's own daemon loop on a model machine: time, MemAvailable, the card, cgroups, systemd and starts are faked, one plan every 5 s of model time. `evening.py Q.PY A|B|C END [nocard]` is the order after Lean's u8x solve. Run it through qrun (it takes one thread for 1 to 2 minutes).
+- `evsim.Sim(q.py, 'HH:MM')` runs the planner's own daemon loop on a model machine: time, MemAvailable, the card, cgroups, systemd and starts are faked, one plan every 5 s of model time. `evening.py Q.PY A|B|C END [nocard]` is the order after Lean's u8x solve. It runs through qrun and takes one thread for 1 to 2 minutes.
 - Machine numbers of 2026-11-27 16:30: MemTotal 30.5 GiB, about 19.9 GB available with no job. 5.4 GiB sits outside every counter of /proc/meminfo (GPU driver pages), and 6.8 of 8 GB of swap is used.
 - Findings: (1) the 12 GB sq8y re-solve needs 18.2 GB available (12 + 4 reserve + rooms), so it cannot start beside any card client, and it starves while card jobs keep coming. Declared 10 GB with `q.py set NAME --lowmem 1.5` it starts beside two clients and 5.1 GB stays available at its 9 GB anon peak. (2) If the card is empty at the pair's end, sq8y starts at once and holds the 7 GB maskbuild for 74 minutes. (3) The two pair arms take all 8 cores. Card clients step off to one guest thread each after 2 minutes.
 - Model run with two long 2-core data closures already running at 20:00: the pair runs one arm after the other (arm 1 waits 52 minutes) and the store is built 50 minutes later. A queued card client that waits for cores also holds a CPU job back through the GPU-first memory rule, whatever the values (seen in the model: arm 1, value 59, behind a value 55 client). Not changed.
@@ -277,14 +273,14 @@ Ideas:
 
 ## Disk watch of 2026-11-27 evening
 
-- 16:54: / at 69 GB free, falling 15 GB an hour. Lean's u8x table (scratchpad sq/u8x) is 2.7 times uni8q's size for the same files. Projection: 61 GB in all, / near 24 GB at 20:00, the planner's 30 GB stop near 19:35. Reported to the coordinator. Recheck: walk both trees and compare the files present in both (the snippet is in the transcript at 16:54).
+- 16:54: / at 69 GB free, falling 15 GB an hour. Lean's u8x table (scratchpad sq/u8x) is 2.7 times uni8q's size for the same files. Projection: 61 GB in all, / near 24 GB at 20:00, the planner's 30 GB stop near 19:35. Reported to the coordinator.
 
 ## GPU first respects values (cand71, 2026-11-27 17:07)
 
 - In why_not's GPU-first memory block: `if eff_value(g) < eff_value(j): continue`. A queued card client of lower value no longer holds back a higher-value CPU job. At equal value the card job still goes first. Backup of cand70: q.py.1127_170740.
 - Side effect to know: the CPU job starts first, and the card client may still start after it under its own lower floor (CLIENT_LOW 2.5 GB), so memory can run tighter than before.
 - Test: scratchpad sched/t70/test_gpufirst_value.py Q.PY (through `runs/qrun.sh sched 1 1 --short`).
-- The qdry diff can be noise while a job's memory swings (0.6 GB between the two plans). Repeat the dry run before reading the diff.
+- The qdry diff can be noise while a job's memory swings (0.6 GB between the two plans).
 
 ## The order after 20:00 on the model (scratchpad sched/t70/evening2.py, 2026-11-27 17:05)
 
@@ -300,10 +296,10 @@ Ideas:
 ## Scheduling samplers and models (2026-11-27)
 
 - My files are in scratchpad sched2/. The predecessor's are in scratchpad sched/ (t70/ model and tests, audit/ watchers).
-- Samplers, detached, reads only, stop them by PID at a user pause: sched2/hwlog.py (hw.jsonl every 30 s: Tctl, mean MHz, busy threads, profile, graphics memory of the integrated GPU with the three largest processes, MemAvailable, memory outside the counters, free swap; pid in hwlog.pid) and sched2/joblog.py (jobs.jsonl every 10 s: per planner scope memory.current, anon, file, shmem, CPU seconds, pressure; machine MemAvailable and PSI; pid in joblog.pid). io.stat reads 0 for jobs that write (the io controller is not delegated), so writes are not in it.
+- Samplers, detached, reads only (stopped by PID at a user pause): sched2/hwlog.py (hw.jsonl every 30 s: Tctl, mean MHz, busy threads, profile, graphics memory of the integrated GPU with the three largest processes, MemAvailable, memory outside the counters, free swap; pid in hwlog.pid) and sched2/joblog.py (jobs.jsonl every 10 s: per planner scope memory.current, anon, file, shmem, CPU seconds, pressure; machine MemAvailable and PSI; pid in joblog.pid). io.stat reads 0 for jobs that write (the io controller is not delegated), so writes are not in it.
 - sched2/evsim.py is the predecessor's model with one fix: a job the planner stops ends in the model (before, its pid was registered again at every plan and it never ended, so a requeue was never exercised).
 - sched2/night.py Q.PY U8X_END [opts] is tonight's order on the model (NIGHT_BASE = GB available with no job, NIGHT_ARM = seconds of a pair arm; opts carryfloor, storefloor). sched2/whywait.py Q.PY U8X_END NAME... prints the wait texts of jobs in that model with their minutes.
-- Run every model through `bash runs/qrun.sh sched 1 1 --short -- python3 ...` (25 to 30 s each).
+- Every model runs through `bash runs/qrun.sh sched 1 1 --short -- python3 ...` (25 to 30 s each).
 
 ## Measurements of 2026-11-27 (how each was measured is in the JOURNAL lines of 17:33 to 18:05)
 
@@ -323,7 +319,6 @@ Ideas:
 - Value order: `vfirst` is the first job of the plan whose wait is "cores". A later job of strictly lower value that could start gets the wait "value order: NAME (value V) waits for cores and goes before this job" unless backfill_ok. Card jobs, fillers, fast-lane, benchmark and low jobs are exempt, as under the AGE rule.
 - Off switches: G2048_Q_CLASS=0 in the daemon's environment turns (1) and (2) off. G2048_Q_PLANLOW sets the floor.
 - Tests: sched2/cand72/test72.py Q.PY (outputs test72_live.txt and test72_cand72.txt). Patch: sched2/cand72/patch72.py IN OUT.
-- To read tomorrow: `grep -c "relaxed start" runs/q/daemon.log`, `grep "relax brake" runs/q/daemon.log`, the util log's minutes with a memory wait beside a free core, the lowest available memory.
 
 ## cand73 (2026-11-27 18:09): claims, loans and regrow respect values
 
@@ -341,7 +336,7 @@ Ideas:
 - Known gap: a job above 4 GB still meets the declared-sum guard (heavy_block, decl_left under HEAVY_MARGIN). Per job: `q.py set NAME --lowmem -1` passes it. Next: pool that sum too, after the per-job traces are read.
 - Known gap: mem_critical (under 3 GB) still stops the newest heavy job, not the lowest value.
 
-## Watchers of tonight (stop by PID at a user pause; each ends by itself)
+## Watchers of tonight (stopped by PID at a user pause; each ends by itself)
 
 - sched2/c14floor.py: sets `--lowmem 1` on the c14 solve when it is queued.
 - sched2/pairvalue.py: sets value 66 on the pair's arms and reads when u8x_e.sh queues them (until lean_sq/U.5.done).
@@ -349,7 +344,7 @@ Ideas:
 
 ## Open lines (next pulse)
 
-1. Score tonight: forecast lines of 18:01 and 18:26 in the JOURNAL against runs/q/daemon.log. Count "relaxed start", "relax brake", minutes under 4 GB, and the minutes with a memory wait beside a free core (prediction: under 10% against 36% today).
+1. Score tonight: forecast lines of 18:01 and 18:26 in the JOURNAL against runs/q/daemon.log. Count "relaxed start", "relax brake", minutes under 4 GB, and the minutes with a memory wait beside a free core (36% today).
 2. Peak oracle on sched2/jobs.jsonl (Bashir et al.): for every minute the largest future total of the jobs then running, against the present pooled rule, RC-like (sum of each job's 95th centile), N-sigma (mean plus 2 or 3 sd of the total over a window). Violation rate and GB given back. Put the best in the planner.
 3. Thread packing: two one-thread jobs or two card clients on the two threads of one core when a job waits for cores (33% of held threads idle inside jobs; a guest must not flap back to a free core while jobs wait).
 4. Heat: hw.jsonl has Tctl, MHz, busy threads every 30 s. Relate them, and compare nights if the user tries the performance profile.
@@ -364,5 +359,5 @@ Ideas:
 - Tests: sched2/cand75/test75.py Q.PY, with test72 and test73. Backups: q.py.1127_183128 (cand74), q.py.1127_183549 (cand75), q.py.1127_183955 (cand76).
 - Seen and not changed: clients on shared threads lower the card's use, and the 85% rule then admits one more client (2.2 GB of RAM each). The card rule looks at card time only.
 - Seen and not changed: mem_critical (under 3 GB) stops the newest heavy job. The brake at 3.5 GB comes first now.
-- Zero-loss preemption that exists: `q.py set NAME --filler 1` on a running job. The planner freezes it while another job waits for cores and resumes it by itself. Only for jobs that do not count wall-clock time. Ask the owner first (networks did it itself at 18:39).
+- Zero-loss preemption that exists: `q.py set NAME --filler 1` on a running job. The planner freezes it while another job waits for cores and resumes it by itself. Only for jobs that do not count wall-clock time. Networks did it itself at 18:39.
 - How values stand tonight: u8x solve 65, the pair 66 (sched2/pairvalue.py sets it), mathematics' window jobs 64, closures 62, c14 solve 60, closure E 57.

@@ -2,8 +2,8 @@
 
 Scope: how the game and our data are stored (boards, tables, frames, networks, traces), so that the player and the
 research run fast. The measure is bytes in RAM and on disk, and lookups or values per second, with the same player
-output bytes. A lossy form needs the same win rate within error on a paired reading. Nothing here changes what the
-player knows (TOP RULE "technique, not tables"): only how existing data is stored.
+output bytes. Nothing here changes what the
+player knows: only how existing data is stored.
 
 M = /mnt/steamlibrary/g2048math.
 
@@ -130,7 +130,7 @@ board. Where this pays:
    st13c done 15:12: 4,743 layers, 30.7e9 states (8.96e9 with a mask), 3,059,056,866 bytes against 2,543,195,843
    (1.203 times; 3,903 small layers have too few blocks for a dictionary), 83,028,339 states checked equal, 877 s
    on 2 cores.
-2. f94 at 16 bits (quadratic code). Lossy: -2.95 GB of RAM, VRAM and disk per network. CLOSED 15:15
+2. f94 at 16 bits (quadratic code). Lossy: -2.95 GB of RAM, VRAM and disk per network. Measured 15:15
    (under 0 after 2,000 pairs): whole player on the flight, 16384 pool, seeds 4101 and 4102 of
    1,000 games, luck-adjusted B - A -0.62 +- 0.84 (seed 4101 -1.24 +- 1.21, seed 4102 -0.09 +- 1.20), plain
    +0.00 +- 1.03, 211 gained and 211 lost. The decoded copy and its shared copy are deleted; M/nets/f94_q16.n16
@@ -139,14 +139,14 @@ board. Where this pays:
    read any form through repr_trace::read_any). 8.0 times, 22.7 with zstd 19 (G2048RT2). Coded copies NAME.rt2 next
    to the raw files. Certified lossless by the Lean agent (Trace.lean,
    MATH.md Lemma 148: decode(encode(raw)) = raw for every list of words, using only that Tables::mv is a function).
-Dead: a cache of decoded chunks (11.0% hits at 16,384 chunks of 16 KB, 34.9% at 65,536 = 1 GB), and the reader
+Also measured: a cache of decoded chunks (11.0% hits at 16,384 chunks of 16 KB, 34.9% at 65,536 = 1 GB), and the reader
 without the 16 KB memset and the allocation per chunk (0.93 to 1.18 times, flat).
 
 Survival memo with a canonical key, counted (src/bin/repr_survsym.rs, 2026-11-21 15:40, afterstates of crowded
 boards of trace r4_s30017): at n = 4, 200,000 roots, 8.45 million probes: hit on the board 25.59%, hit on an image
 only 1.25%, miss 73.16%; at n = 6, 100,000 roots, 114 million probes: 39.24%, 0.00%, 60.76%. The slot memo of
 survive.rs keyed by the canonical board: the same hit rate (25.54% and 38.81%) and 14 to 19% slower (0.494 against
-0.432 s, 6.21 against 5.22 s), the 8 transforms per probe. Values equal on every root. DEAD: the images of a board
+0.432 s, 6.21 against 5.22 s), the 8 transforms per probe. Values equal on every root. The images of a board
 almost never meet inside these searches (the large tiles stay in their corner).
 
 Byte check of the block form (2026-11-21 15:25): the whole player (3-ply on the CPU, depth rule left out), 100 games
@@ -235,7 +235,7 @@ pread of at most 256 records (2,304 bytes), found through every 256th board of t
 - 500 flight games: md5 ea6ac1f3de2d, the same as p4s_30001.
 - Resident in the job: 1,940 MB before, 0 after.
 - The shared page cache gets 265 MB of pages after 1,000 games and 478 MB after 5,000.
-- Dead forms: mmap without MAP_POPULATE (606 MB resident, because fault-around maps cached neighbours) and the
+- Other forms measured: mmap without MAP_POPULATE (606 MB resident, because fault-around maps cached neighbours) and the
   1.4 GB compact form (private in each job).
 - Binary M/bin/luck_data2, patch runs/data_envlazy_luck.patch. With the networks agent for player.conf.
 
@@ -440,9 +440,9 @@ The greedy offsets are two low bits of one cell and one bit of another (for exam
 
 L2 pinning (hottest sectors chosen on the same data, so an upper bound): pinning 8, 16 or 22 MiB, with LRU for the rest, gives 0.373, 0.325 and 0.298 misses a leaf against 0.425.
 
-Reading. The value kernel makes 21.3 L2 requests a leaf and 98% of them hit. The 11-21 measurement (SPEED.md) found the kernel latency-bound on L2 requests, not on memory bandwidth. So the cost scales with the L2 requests, and misses are a small part. Pinning cuts at most 30% of 0.425 misses a leaf. If a miss costs about three hits, misses are about 6% of the kernel's time and pinning saves at most 2% of it. The best static layout cuts the requests by 7.8%. At 53.5% of card time for the value kernel, that is at most 4% of card time, and it needs a bit permutation in the kernel index, the upload and the G2048_GPUW check. Both are under the 10% bar agreed with architecture. The floor of any layout is set by the 13.28 distinct weights a warp load: lanes read different weights, and no static order puts the weights of 32 different boards in the same sectors. The lever on the card is fewer distinct weights per warp load (the leaf order, which the speed agent tuned) or fewer leaves.
+Reading. The value kernel makes 21.3 L2 requests a leaf and 98% of them hit. The 11-21 measurement (SPEED.md) found the kernel latency-bound on L2 requests, not on memory bandwidth. So the cost scales with the L2 requests, and misses are a small part. Pinning cuts at most 30% of 0.425 misses a leaf. If a miss costs about three hits, misses are about 6% of the kernel's time and pinning saves at most 2% of it. The best static layout cuts the requests by 7.8%. At 53.5% of card time for the value kernel, that is at most 4% of card time, and it needs a bit permutation in the kernel index, the upload and the G2048_GPUW check. The floor of any layout is set by the 13.28 distinct weights a warp load: lanes read different weights, and no static order puts the weights of 32 different boards in the same sectors. The lever on the card is fewer distinct weights per warp load (the leaf order, which the speed agent tuned) or fewer leaves.
 
-Tuple-major order (coordinator's question, 2026-11-23 09:25, repr_wlayout ... tmajor). One warp reads one tuple for 32 (leaf, symmetry) items sorted by that tuple's table address, one sort per tuple and request (8 x 8 = 64 items a leaf). L2 requests a leaf, against 21.3 live: full sort 3.76; bucket sort on the top 20, 16, 12, 8 index bits 3.97, 8.22, 13.57, 16.73. The requests fall 5.7 times with a full sort. The cost: the sort handles 64 items a leaf where the live sort handles one. The live one-pass sort (histogram, scan, scatter) cost 0.158 ms on about 600,000 leaves at rung 4, about 0.26 ns an item, so 64 items a leaf at rung 3 (275,482 leaves) is about 4.6 ms a request against 0.395 ms for the whole value kernel. The same-bits sum then needs the 64 values of every leaf written and read again in order (70 MB a request each way). So tuple-major costs about 12 times the kernel it would speed up. It is dead on cost, before any card work.
+Tuple-major order (coordinator's question, 2026-11-23 09:25, repr_wlayout ... tmajor). One warp reads one tuple for 32 (leaf, symmetry) items sorted by that tuple's table address, one sort per tuple and request (8 x 8 = 64 items a leaf). L2 requests a leaf, against 21.3 live: full sort 3.76; bucket sort on the top 20, 16, 12, 8 index bits 3.97, 8.22, 13.57, 16.73. The requests fall 5.7 times with a full sort. The cost: the sort handles 64 items a leaf where the live sort handles one. The live one-pass sort (histogram, scan, scatter) cost 0.158 ms on about 600,000 leaves at rung 4, about 0.26 ns an item, so 64 items a leaf at rung 3 (275,482 leaves) is about 4.6 ms a request against 0.395 ms for the whole value kernel. The same-bits sum then needs the 64 values of every leaf written and read again in order (70 MB a request each way). So tuple-major costs about 12 times the kernel it would speed up.
 
 Card bench of the sector layout (queued): src/bin/repr_wlbench.rs runs td.cu's value() on the dump's leaves (tables 2 and 5 on the card, 1 GiB) in file order and in the layout of src/repr_wperm.rs, checks the bits leaf by leaf and against Net::v, and times both. The live patch (G2048_WPERM=1, default off) is runs/data_wperm.patch: the idx4 hook in kernels/td.cu, the device function, and the permuted upload in src/fastgpu.rs. With G2048_GPUW it panics, because the shared copy is in file order.
 Sizing from the architecture agent's profile (nsys, 100 games from 28672, one shared client, 2026-11-23 10:2x): ch_value_p is 50.6% of kernel time (2.44 of 4.82 s), ch_insert_c 20.2%, ch_combine_p 17.8%; by the server's events the value step is 8.3 of 40.1 s of server time, and about three quarters of server time is outside the kernels. So the 0.922 layout is worth at most about 4% of kernel time and 1 to 2% of server time. The bench runs once to measure it.
@@ -463,7 +463,7 @@ Register test (2026-11-23, architecture's question): the live file-order kernel 
 
 repr_solve (src/bin/repr_solve.rs). Model: tiles of 2048 and up become anonymous blocks that slide but never merge. Canonical form is the least of the 8 relabelled symmetric images, and states are layered by the small-tile sum.
 
-To the win: 51 real 31744 arrival boards (f94_3ply_31744, small sum 1024). None solves. Each layer is 3.34 to 3.91 times the last (median 3.60), and a 3M-board layer is reached after 12 to 15 layers, with a median of 10.9M states. The win is about 512 layers away. The exact solve also goes over 40M states on every near-win board tried (btb_over32766 small sum 2046, btb_sum32740, btb_sum32700), because the losing lines run on until the board locks. Exact solving to the win is closed.
+To the win: 51 real 31744 arrival boards (f94_3ply_31744, small sum 1024). None solves. Each layer is 3.34 to 3.91 times the last (median 3.60), and a 3M-board layer is reached after 12 to 15 layers, with a median of 10.9M states. The win is about 512 layers away. The exact solve also goes over 40M states on every near-win board tried (btb_over32766 small sum 2046, btb_sum32740, btb_sum32700), because the losing lines run on until the board locks.
 
 ## 17. Frame tables as decision diagrams (2026-11-23, repr_mdd)
 
@@ -476,7 +476,7 @@ Two exact frame tables were read as words [placement, digits of the free cells, 
 
 The diagram is about 7 edges a node, so nearly every node keeps all 7 digit branches, and little is shared. Even at 1 byte an edge it would be 0.6 and 0.5 of the 2-bit array, and that is with no pointer at all, which no real diagram can do. The dense ranked array is already close to the floor for the moves.
 
-Values were measured by statistics, because the value diagram of the small table passed the 4 GB job cap. The small table has 16.8M distinct f32 among 57.6M, with an order-0 entropy of 22.87 bits a value (0.715 of the 4 bytes). The 9-cell table has 46.0M distinct, at 23.99 bits (0.750). The top 16 bits have 3,626 and 4,977 distinct values, at 8.4 and 9.1 bits. So the values hold about 23 bits of real detail each and have no shared structure for a diagram to merge. Decision diagrams are closed for these tables. If the values were ever cut to bfloat16, entropy coding would give 9 bits, but that is lossy and the byte check would fail.
+Values were measured by statistics, because the value diagram of the small table passed the 4 GB job cap. The small table has 16.8M distinct f32 among 57.6M, with an order-0 entropy of 22.87 bits a value (0.715 of the 4 bytes). The 9-cell table has 46.0M distinct, at 23.99 bits (0.750). The top 16 bits have 3,626 and 4,977 distinct values, at 8.4 and 9.1 bits. So the values hold about 23 bits of real detail each and have no shared structure for a diagram to merge. If the values were ever cut to bfloat16, entropy coding would give 9 bits, but that is lossy and the byte check would fail.
 
 Stage-goal solves (coordinator's (a) and (b), 2026-11-23). Success means a merge makes a new tile of the goal code. Failure means the small sum passes the cap or the board locks. The state cap is 60M canonical boards (1.5 GB at 24 bytes).
 
@@ -486,11 +486,11 @@ Stage-goal solves (coordinator's (a) and (b), 2026-11-23). Success means a merge
   - Of the 16 that fit, 4 have every move at 0 and 12 have moves that differ.
   - The exact best move agrees with the played move on 10 of the 12.
   - The 2 disagreements split against Lean's replay survival to +512. On board 611 the exact R is right (replay R 1.00 against the played L 0.88). On board 235 the exact U is wrong (replay U 0.25 against the played D 0.58).
-- Read: a cap short enough to fit measures something other than survival, and a cap long enough does not fit. No gain is visible. The line is closed. The +64 and +128 passes run on for the record.
+- Read: a cap short enough to fit measures something other than survival, and a cap long enough does not fit. No gain is visible. The +64 and +128 passes run on for the record.
 
 ## 18. Representation and storage ideas, round 3 (2026-11-23 23:15)
 
-The aim is ideas that change what the player can know or compute, not only bytes. There are no odds here. The last one is the target the coordinator set: the part of free12-2k our games reach.
+The aim is ideas that change what the player can know or compute, not only bytes. The last one is the target the coordinator set: the part of free12-2k our games reach.
 
 1. Static-function move tables (ribbon retrieval, Dillinger and Walzer 2021; MWHC hashing). A 2-bit move for each of a fixed set of keys, at about 2.2 bits a key, with no keys stored. A 1e9-board set is 275 MB. Queries outside the set return junk, so it pairs with idea 2 or with a membership test that holds by construction, such as a masked frame.
 2. Xor or binary fuse filters (Graf and Lemire 2020, 2022) as a "this board is in the table" test, at 9 bits a key for a 0.4% false-positive rate. Together with 1, a whole exact move table costs about 11 bits a board, against 64 bits of key plus 2 of move in a hash table.
@@ -510,16 +510,16 @@ The aim is ideas that change what the player can know or compute, not only bytes
 
 Picked first: 9, with 1, 2 and 13 for the storage. The census decides it. If our games visit a small saturating set, the record's knowledge for our boards fits in under 2 GB, and the only question is how to compute those values (10, or the record's generator over a reached-envelope seed set). Started 23:15 as repr_reach on the r3 traces, L = 4 (free12-2k stage) and L = 3 (4442f-2k stage).
 
-Second idea, one that changes what the search can compute (2026-11-23 23:40). Two quick checks on the rung 3 node dump closed two candidates:
+Second idea, one that changes what the search can compute (2026-11-23 23:40). Two quick checks on the rung 3 node dump:
 - Leaf reuse across moves: WITHDRAWN. I read 0.0% overlap between neighbouring requests of the dump, but G2048_NODEDUMP writes only every 40th request (architecture, 11-23), so neighbours are 40 requests apart, and one request mixes many games. The right count is architecture's treestat (SPEED.md 19:57): 23.0 to 24.3% of a root's leaves were in the same game's previous-move tree. The live answer is ct1chk's LEAFTT=22 hit rate on the real request stream.
-- Symmetric duplicates among leaves (src/bin/repr_symdup.rs): 6,546,416 orbits in 6,611,563 leaves (0.990). Evaluating one board per orbit would save 1%. Dead.
-Started: 16-bit weights (src/bin/repr_qflip.rs). f16 or bf16 halves f94 from 5.6 to 2.8 GiB on the card and in host memory. That leaves room for a second network beside f94 on the 8 GB card, which changes what the search can compute. The tool rounds the weights and counts how often the last-ply move decision changes over the dump's 6.6M leaves, with the f32 value lost when it does. It goes to the networks agent for a win-rate check only if the flip rate is tiny.
+- Symmetric duplicates among leaves (src/bin/repr_symdup.rs): 6,546,416 orbits in 6,611,563 leaves (0.990). Evaluating one board per orbit would save 1%.
+Started: 16-bit weights (src/bin/repr_qflip.rs). f16 or bf16 halves f94 from 5.6 to 2.8 GiB on the card and in host memory. That leaves room for a second network beside f94 on the 8 GB card, which changes what the search can compute. The tool rounds the weights and counts how often the last-ply move decision changes over the dump's 6.6M leaves, with the f32 value lost when it does. It goes to the networks agent for a win-rate check.
 
 Bounded RTDP (McMahan et al. 2005) on the real game with trivial [0, 1] bounds, 120 s a board, 16 boards (repr_solve certify with SOLVE_NOEXACT):
 - Only 1 of 12 near-win boards certifies its root move: btb_over32766 board 4500, in 6.2 s and 3.4M states.
 - The other 11 touch 17.5M to 46.7M states and stop with gaps of 0.05 to 0.07 (small sum 2020 and 2046) or nearly the whole [0.1, 0.99] (small sum 1980).
 - Arrival boards (31744) stay at [0, 1] after 70M states.
-- Read: a bound-guided search does not certify the root move in under about 10M states, so it is not a better critical-move engine than architecture's deduplicated expectimax with an f94 frontier.
+- Read: a bound-guided search does not certify the root move in under about 10M states.
 
 Sampled share check (2026-11-24, scheduling agent's idea). The full client compare read all 5.9 GB of f94 at each segment start, and RSS peaked at 5.3 GB for about 10 s. Now servenet reads its card copy back against the file once after the upload. Only if that is equal does it write HANDLE.verified (its pid as text) before the handle. The handle file format is unchanged at 76 bytes, so live players built before this keep working. A client built after this (shared_weights in src/repr_gpushare.rs) that finds HANDLE.verified with the server's pid compares a sample: 1 in 64 chunks of 64 KiB, 1.6% of the weights or about 92 MiB, with the start rotated by pid. A wrong network differs in every chunk, so the sample finds it, and the server's read-back covers corruption on the card. G2048_GPUWFULL=1 keeps the full compare. The bytes of play cannot change, because the same card weights are used. It takes effect when the server restarts on target/release/repr_gpushare (md5 below) and the player is rebuilt with the new library.
 
@@ -542,7 +542,7 @@ What it would take to hold the part we reach. The moves alone for the boards we 
 | int16, linear scale per table | 76 / 599 | 2.29% | 48 / 627 |
 | bfloat16 | 534 / 11,260 | 9.74% | 291 / 12,420 |
 
-The changed decisions are near ties. The value lost is small against board values of 1e5 to 1e6, but 2 to 3% of last-ply moves change, and that is far from same bytes. int16 is the best of the three. It halves f94 on the card (5.6 to 2.8 GiB) at the cost of those flips. It is an option only if a win-rate check shows the flips are free, and only if something needs the 2.8 GiB, such as architecture's level arrays or a second network. It is not adopted.
+The changed decisions are near ties. The value lost is small against board values of 1e5 to 1e6, but 2 to 3% of last-ply moves change, and that is far from same bytes. int16 is the best of the three. It halves f94 on the card (5.6 to 2.8 GiB) at the cost of those flips. It is not adopted.
 
 ## 19. The record's 4442f-2k table, sizing (2026-11-24)
 
@@ -727,7 +727,7 @@ First read, no new compute. Sample: the 20,000 old-live games from empty (conf a
 | luck bands + exact column | 75.80 | 0.174 | 3.05 |
 
 - On the 50,948 ring entries the value is calibrated in every band (0.8645 against 0.8618 real; bands 0 to 0.3: 0.148 against 0.147; 0.3 to 0.6: 0.489 against 0.471; 0.6 to 0.8: 0.706 against 0.688; 0.8 to 0.85: 0.824 against 0.822; 0.85 to 0.9: 0.893 against 0.892). Its variance is 0.0074 against 0.119 for the win flag.
-- The column's mean is not zero. It is the regret of real play against the table after the arrival: -0.0027 +- 0.0015 at 32640 (50,948 games). So the column is for paired reads of arms that play the same conf from the arrival sum on. For arms that differ after the arrival it would subtract the effect under test. For an absolute headline give the read with and without it.
+- The column's mean is not zero. It is the regret of real play against the table after the arrival: -0.0027 +- 0.0015 at 32640 (50,948 games). So the column is for paired reads of arms that play the same conf from the arrival sum on. For arms that differ after the arrival it would subtract the effect under test.
 - Arrivals are few in kind. At 31744: 53,427 arrivals, 1,982 distinct boards up to turns, top 10 boards 50.7%, top 100 82.2%; nine tenths of the games hold 98.50% of the arrivals of the last tenth. At 32640: 50,948 arrivals, 3,436 distinct, top 100 71.6%; 96.09% held out. So the value store for this column is a dictionary, not a table.
 - Tools: runs/xvcol.py (make: dictionary from probe files, keyed by the least of the 8 turns; col: X.xv beside X.out for luckfit --pair --common .xv). M/xv/xv32640_sq8y.npz holds 397,126 boards. With the probe file's border boards, 17,547 of the 17,549 arrivals at 32640 of the five base runs are in it.
 - Residual variance after the 32640 column is mostly "did the game reach 32640" (between-group 0.038 of 0.058). Reach-only bound of the variance when the arrival value is known from sum X on: 32640 0.080, 31744 0.047, 30720 0.032, 28672 0.025, 16384 0.008 (plain 0.18).

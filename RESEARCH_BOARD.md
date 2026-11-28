@@ -1,166 +1,90 @@
 # Research board (2048)
 
-Goal: beat the published 2048 32768-tile win rate record (87.67%).
-Current live player (`stack5`, `runs/player.conf`): **76.15 ± 0.23%** luck-adjusted, **75.92 ± 0.30%** plain over 20,000 games from an empty board.
-Scheduler: `runs/q.py` manages CPU cores, RAM caps, and shared GPU (`f94`) clients across active runs.
+State of 2026-11-28 19:00. Repo at /home/amipo/workspace/alfayn48. Scripts and data of the day sit under /mnt/steamlibrary/g2048math/work_1128/.
 
-## Main line since 2026-11-15 00:10: the real game on listed arrangements, solved exactly (blku)
+Target: P(32768) from an empty board above the published record, 87.67% (game-difficulty/2048EndgameTablebase). macroxue d8 with its tables: about 78.4% in our measurements.
 
-Headline from an empty board: 73.75% plain, 73.82% +- 0.55 luck-adjusted since 2026-11-15 09:50 (paired +2.08 +- 0.70
-against the 71.68 / 71.76% run of 11-12). Player: f94 at 3-ply, unified tables uni8q and uni6b, the 55 frames behind.
-On the arrival pool at 31744: 81.93% with uni8q alone (80.20% for the frames, 75.39% for f94).
-References: IDEAS.md (100 ideas), IDEAS_1125.md, THEORY.md (how the game is won and lost), MATH.md.
+## Live player
 
-Established on 2026-11-15 (journal):
-- The end of the game is near optimal already (0.875 against an optimum of 0.884 to 0.888 from the 128 just made).
-  The avoidable loss is in the rungs of the 512, 256, 128 (14.5% of the games, 6.7% with the frames) and at the
-  large merges before 31744 (about 8 points from the 16384 pool).
-- Anonymous tables are upper bounds and do not convert (-0.19): the chain order is lost.
-- Stage tables with an invented win rule are sound only as the last table of the game. For earlier stages they
-  wreck the play (75% to 24 - 67% from the 16384 pool). Closed. Do not rebuild.
-- The right object is blku: the real game on listed arrangements across stages, families by chain values, layers
-  by total tile sum, two 1024s = win. Validated on the last 256 (0.8505 against our 0.8318).
+stack5 (runs/player.conf, key 5ba50e4da816, live since 2026-11-27 09:45): 76.15 +- 0.23% luck-adjusted, 75.92 +- 0.30% plain, 20,000 games from an empty board. Paired +0.25 +- 0.07 over the previous live configuration (whose 20,000 games read 75.91%). The layers are listed in PLAYER.md.
 
-HEADLINE 75.1% luck-adjusted from an empty board (2026-11-16: 75.12% at 06:55, 75.16% +- 0.54 at 14:05 with the player
-   NOW (2026-11-17 10:00): HEADLINE 75.6% luck-adjusted from an empty board on two seeds (75.26 and 75.98, 8,192 games), against 74.9% for the 2026-11-16 configuration on the same seeds (75.16 and 74.68); paired win +0.63 +- 0.31, reach 30720 +0.55 +- 0.15. Player: sq8y, uni8q, st11k, uni6x, st13c, st12i, st11j relabelled (UMASKRELTOP=14), frames, envelope. Running: anon8h (anonymous free table of the last 256 with a home condition). Findings THEORY 9.32 to 9.37.
-program, plain 74.98%). The player is runs/player.sh with runs/player.conf (PLAYER.md): f94 at 3-ply, tables uni8q, st11j,
-uni6b, st13c, st12i, the 55 frames with --tbx, the envelope table.
+Candidate stack6 (runs/player_stack6.conf): sqX asked before sq8y (+0.033 +- 0.020 on 50,948 entries at 32640) and without keep_env30656.pol (3,061 against 3,063 wins in 4,000 pairs, -0.05 +- 0.15 plain, 38 of 4,000 outcomes differ, which makes stack6 orientation-symmetric).
 
-HEADLINE since 2026-11-16 06:55: 75.27% plain, 75.12% +- 0.54 luck-adjusted from an empty board (paired +1.51 +- 0.50
-against the 73.75 / 73.82% of 2026-11-15). Player: f94 at 3-ply, uni8q, st11h, uni6b, st13c, st12a, then the 55 frames.
-
-State at 06:36 on 2026-11-16: player = f94 at 3-ply with uni8q, st11h, uni6b, st13c, st12a, then the 55 frames. The three
-squeeze tables together: +1.14 +- 0.26 on the win over 16,224 paired games from the boards at 23552 (st11h is the
-table before the 2048 with the home condition of THEORY 9.26). Measured headline from an empty board 73.82% until
-empty_sq3 (running, 74.32% at half way) is read. Queue: empty_sq3, then st14h alone (x14h seeds 31 to 36).
-
-State at 03:43 on 2026-11-16: theory section 9.1 to 9.24 and section 10 of THEORY.md; player = f94 at 3-ply with uni8q,
-uni6b and st13c (squeeze before the 8192: +0.43 +- 0.19 on the win over 16,224 paired games from the boards at
-23552), then the 55 frames. Headline from an empty board still the measured 73.82% (expected +0.4 with st13c, not
-re-measured). Closed: hand rules, "tile made" tables in front of the frames except st13c, st11a, st14a.
-Running: the paired test of st12a (squeeze before the 4096).
-
-State at 18:16 on 2026-11-15: the work is game theory from exact small models (user, 16:40; THEORY.md section 9).
-- Not kept in the player: the four squeeze tables stacked (-0.42 +- 0.76 from an empty board), the softer list.
-- Found: the 4 is the whole difficulty; spare-cell law; three-move game and the one-way valve (register and feeder);
-  large tiles must move: in the rungs of the 128 and 256 perfect play loses 12.8% / 6.1% if they never move, 3.5% /
-  1.9% with the second-row slide, 0.39% / 0.47% with the two end drops of the top row; the network loses 4.95% / 3.92%.
-- Proved in Lean: drag, row_lock, valve ($M/Drag.lean).
-- Next: the same ladder for the rung of the 512 and for the squeezes before the last stage; how best play prepares
-  the two end drops and what happens after them; what the network needs to play them.
-
-State at 13:28 on 2026-11-15 (chess-engine reading, THEORY.md section 7):
-- Gambits (second-row slide, 2048 drop, corner drop) are already played right by the network: 0.72 of its 13.07 lost
-  wins per 100 games in the last stage. Hand rules and priced technique terms as code all lose. Closed.
-- Split formations (two pairs) are dead with a frozen top (0.006 against 0.41 for a row). The snake row is the mirror
-  of ours. Reference for our row with free top tiles: 0.7596 from clean starts.
-- The table extended backward on our list does not gain: uni6c from 28672 in play -0.52 +- 0.76 (not in the player).
-  Its own values say list-perfect play still loses 1.7% between 28672 and 30720. The limit in the squeezes is the
-  list of arrangements of the 64s to 1024s, as in the endgame.
-- Where f94 dies from an empty board: 2.1% before the 16384, 2.15% to 24064, 2.05% at the squeeze before the 8192,
-  1.57% to 29696, 1.76% to 30720, 3.22% to 31744. The record's player loses 0.1% before 30720.
-- blku --target V (V under 15) ends a solve when that tile is made, the larger tiles are walls: one solve per squeeze.
-
-Queue: st13a (squeeze before the 8192, G = 6, our list; its exact value against 98.32% real says how much the list
-costs) -> the same squeeze with a wider list (ring) or a higher G, whichever the sizes allow -> play tests from the
-16384 pool -> the squeezes before the 16384 and the 4096.
-
-## Fronts and live work (state of 2026-11-28 09:12; repo at /home/amipo/workspace/alfayn48, 8/8 cores + GPU live)
-
-Headline from an empty board: 76.15 +- 0.23% luck-adjusted, 75.92 +- 0.30% plain (stack5, live since 2026-11-27 09:45, 20,000 games, +0.25 +- 0.07 paired over the old live conf). Record 87.67%.
-
-| front | live work | last result |
-|---|---|---|
-| A main line | THE TAIL RULE + ROW B ENDGAME (THEORY 11.43): math_nw31744_g8 (94%) & math_nw30720_g8 (84%) finishing G=8 carry mask tables; preparing sqAB (Row A + Row B + 1-move ring from 32384/32512) + GPU paired fork tests | math_sqA_r1c vs math_sqB_r1c COMPLETE (target=15 true 32768 win, 1-move ring): on 5,777 real 32640 carry+squeeze boards Row B beats Row A by +0.553 +- 0.016 pts (87.57% vs 87.02%, B>A on 99.6% of boards, p05 +1.06 pts) while Row A wins pure 32704+ squeeze by +0.572 pts -> combined sqAB picks optimal branch per board |
-| B hardware | repo moved to /home/amipo/workspace/alfayn48 with scripts persisted in M/work_1128; ready to run GPU paired fork tests as carry/Row-B solves finish | speed_noenv COMPLETE (4,000 pairs, seed 1): stack6 without keep_env30656.pol is dead flat (-0.05 +- 0.15 plain, 3,061 vs 3,063 wins, only 38 games differ), making stack6 100% orientation-symmetric for free |
-| C mathematics | math_sqB_r1 & math_sqA_r1b (exact 32512->32768 true-win Row A vs B); math_rgv_K7 queued (exact K=7 rung ledger) | math_rgv_K8 + rungledger: K=9 ours 10.613% (bound 10.694%) beats d8 12.775%; K=8 ours 6.94 pts (bound 1.85, 5.09 avoidable pts), top gap 32576-32640 (1.250 pts vs 0.360%) |
-| D other fields | data_t11_row queued (macroxue Tuple11 unit in our row frame XXXX/X..., 3.14e10 states, 1.2 GB); data_val6x queued (uni6x 30720 closure luck, MIVAT/AIVAT) | d8's Tuple11 (XXX./XX..) = 0.9956 at 30720, 0.9978 at 31744; AIVAT/MIVAT epoch+closure+31744 columns cut 20k SE from 0.226 to 0.102 |
-| E new ideas | net_chainT running (fan_v5 trained with Row B starts + f94 objective); net_chain3 queued (safe row-only f94 objective); tech_fw & tech_run5 queued on GPU (merge-back fork layoff arms across 5 late windows + 28928:30912) | f94 at rung 3 pinned on 31744 winA/winB fails only 0.28% (6/2163); tech_subwin 7-tile sub-windows confirm end-vs-inner tail effect even one level down |
-| F step back | testing whether Row B (32512->32768) + G=8 carry tables (30720, 31744) + row-frame Tuple11 (XXXX/X... --near 1,0) close the 5.1 avoidable K=8 pts + 32640/squeeze gap without abandoning the row frame | uni8q/sq8y/sqX all have 0 [10,9,.,8] arrangements, actively forbidding Row B at 32512; c14 continuation parked (was -0.16% at 10.4k games, wiping out +0.12% stage gain) |
-| G literature | RESEARCH.md updated with 2025-2026 static retrieval / MPHF (BuRR, ShockHash, PtrHash SEA 2025) for reach-only policy store compression | MIVAT/AIVAT (AAAI 2018), Peak Oracle overcommit (EuroSys 2021), BuRR/PtrHash (2022-2025) |
-| H machine | 8/8 cores busy, 3 shared f94 GPU clients active, 12.6 GB RAM avail, disk / 109 GB, /mnt/steamlibrary 53 GB free; cand80 & cand81 deployed | cand81 fixed loan-thrashing bug (lend() not setting claimed or giving back on non-None r, which stripped 50% of cores from main-line solves 6 s / 25 s) |
-
-## Kept changes
+## Changes measured
 
 | change | measured | in the player |
 |---|---|---|
 | 55 exact frames | +5.8 at the stage start | yes |
 | --tbx | +0.12 +- 0.09 | stack1 |
 | x14 tables for the middle game (hybrid) | +0.51 +- 0.43 at arrival at 31744 | stack1 |
-| stack1b (hybrid + --tbx + envlast, with the frames) | +0.31 luck-adjusted, +1.32 plain (72.82% against 72.51%) | yes, new player. Ablations: hybrid +0.30, --tbx +0.28 inside the stack, envelope table 0.00 (20 games each way). From an empty board 71.75% against 71.76%: no change |
+| stack1b (hybrid + --tbx + envlast, with the frames) | +0.31 luck-adjusted, +1.32 plain (72.82% against 72.51%). Ablations: hybrid +0.30, --tbx +0.28 inside the stack, envelope table 0.00 (20 games each way). From an empty board 71.75% against 71.76% | yes |
 | envelope table after the frames (--envlast) | +0.17 +- 0.09 | stack1 |
-| 4-ply outside the frames / in the middle game | +0.15 +- 0.21 / +0.45 +- 0.58; in stack2 +0.55 +- 0.45 adjusted, -0.56 plain (73.37%) | stack2, 12 times the time; empty-board run going |
+| 4-ply outside the frames / in the middle game | +0.15 +- 0.21 / +0.45 +- 0.58; in stack2 +0.55 +- 0.45 adjusted, -0.56 plain (73.37%), 12 times the time | stack2 |
 | search kernel speed-up | 7% faster, same moves | yes |
 | stack5: u8m_CD store, ENVUM veto, dvwin death veto, free12 store | +0.25 +- 0.07 luck-adjusted from empty, 20,000 pairs (2026-11-27) | yes, live |
-| sqX asked before sq8y (wider domain at the death sums from 32740) | +0.033 +- 0.020 on 50,948 entries at 32640 (2026-11-27) | stack6 candidate, runs/player_stack6.conf |
-| luck_v43b and luck_v43d card builds | same bytes as live; v43d bounds a client at 930 MiB | new arms; live BIN at the next promotion |
+| sqX asked before sq8y | +0.033 +- 0.020 on 50,948 entries at 32640 | stack6 |
+| luck_v43b and luck_v43d card builds | same bytes as live; v43d bounds a client at 930 MiB | arms |
 
-## Idea backlog
+## Where the games are lost
 
-Ideas of 2026-11-14 19:05 (ranked by estimated gain per day of work):
+From the exact K=8 and K=9 rung ledger (math_rgv_K8, rungledger.py; 8,000 games of ours against 1,045 of d8): K=9 ours 10.613% (anonymous bound 10.694%) against d8 12.775%. K=8 ours 6.94 points (bound 1.85, 5.09 above the bound), d8 5.65 against 2.96. The rungs with the most points above the bound in ours: 32576-32640 1.428% (1.250 points, bound 0.360%), 32192-32256 1.218% (1.100, bound 0.176%), 31680-31744 1.130% (1.038, bound 0.201%), 30656-30720 0.957% (0.900, bound 0.157%), 32448-32512 0.858% (0.762, bound 0.225%).
 
-1. CLOSED AGAIN on the count (19:10). free11-512 under the record's two prunings (small tiles summing to at most
-   64, large tiles distinct except the smallest): 1.35e13 states, 1.7e12 up to symmetry, 1.7 TB at one byte and
-   420 GB at 2 bits. free10-512: 565 GB at one byte. The disk has 305 GB. Frozen formations were closed on 11-13
-   (T 0.129, layered 0.436).
-2. Selective 4-ply in the stack player: 4-ply only where the 3-ply gap between the two best moves is small or the
-   board is tight. Aim: the +0.55 of stack2 for 2 to 3 times the time, then 5-ply on the same boards. selsearch.rs
-   has the rule for 1 to 4 plies without the frames (93% of moves stop early).
-3. If x19x holds: its values are 1e6 times the win probability plus a score term, the same scale as the exact frame
-   values times 1e6. Then frame values can sit at the search leaves, and at the frame entries in the trainer as
-   exact targets. This was closed at 11:28 only because the score network has another scale.
+Older loss map (8,192 games from empty, headline file at 75.66%): before 16384 1.6%; 16384 to 30720 4.2%; 30720 to 31744 2.3% (d8 0.35% on the same stretch); 31744 to 32640 4.0%; 32640 to 32768 4.0%; tile sum 32768 or more without a 32768 tile 8.2%.
+
+## Results of 2026-11-27 and 2026-11-28
+
+- Row B (1024 512 64 256) against Row A (1024 512 256 64) at 32512 to 32848, exact true-32768 win with symmetric 1-move excursions (math_sqA_r1c, math_sqB_r1c, 1.40e10 and 1.36e10 states, 18.3 and 19.0 min, 1.7 and 1.6 GB RAM). On the 5,777 real 32640 carry and squeeze boards: Row B 87.5685%, Row A 87.0159%, paired B - A = +0.5526 +- 0.0161 points (B above A on 5,754 of 5,777 boards, 5th percentile +1.06 points). On the 2,773 pure final-squeeze boards at 32704 and above ([10,9,8,7] against [10,9,7,8]): Row A 88.8233%, Row B 88.2514% (-0.5718). Row B cuts the 32640 to 32704 carry deaths from 2.02% to 0.77%.
+- uni8q (956 arrangements), sq8y (5,271) and sqX (5,772) contain [10,9,.,.] and [10,9,8,.] and none of [10,9,.,8], so they hold Row A at 32512.
+- tech_minirun2 (exact frozen whole step to 2^E on the slot, end cell 7 against one cell in cell 6): make 64 0.159% against 0.004%; make 128 2.192% against 0.600%; make 256 (32512 to 32768) 23.884% against 20.954% (-2.930 points).
+- Tail rule in play (tech_tail1, paired swap in the live stack5, 4 seeds): 32256 with the tail at the end, 2,116 pairs: carry +0.95 +- 0.30 (98.49 to 99.43%), reach 32640 +0.90 +- 0.44, win +1.23 +- 0.69 (83.27 to 84.50%). 32256 with the tail one cell in, 4,780 pairs: carry -0.56 +- 0.18, win -0.98 +- 0.43. 32512 with the tail at the end, 2,232 pairs: carry -0.04 +- 0.30, win +0.49 +- 0.64. 32512 with the tail one cell in, 4,484 pairs: carry 98.97 to 98.33% (-0.65 +- 0.23), win 86.20 to 85.46% (-0.74 +- 0.46).
+- tech_tail2 (31744 end, 3,600 pairs, 4 seeds, Row B without table advice against Row A played by uni6x): carry 99.17 to 99.19% (+0.03 +- 0.20), reach 32640 96.19 to 95.92%, win 83.94 to 83.25% (-0.69 +- 0.43).
+- tech_subwin (7-tile sub-windows, 4,000 seed-1 games): 32128 end 4/2476 (0.16%) against inner 0/670; 32384 end 6/2297 (0.26%) against inner 1/705 (0.14%); 31616 10/3544 (0.28%); 30592 4/2474 (0.16%). At 32256, 73% of the games lift the 64 into cell 3 (Row B) and 25% into cell 2 (Row A).
+- math_g7any (31744 carry, G=7, 64 free, 4,570 real boards): g7h0 0.97846 (2.154% fail), g7h85 0.98500 (1.500% fail), g7any 0.99225 (0.775% fail). f94 at rung 3 pinned on the 31744 winA and winB boards fails 6 of 2,163 (0.28%).
+- tech_fw (table advice suppressed in five late carry windows, 4,000 paired games each against stack6, seed 1): 30592:30912 -0.22 +- 0.28, 31616:31936 -0.68 +- 0.47, 32128:32448 -5.15 +- 0.58, 32384:32704 -26.82 +- 0.83, 32576:32704 -1.43 +- 0.44.
+- G=8 carry mask tables in play (4,000 paired games from the empty-board seed 1 against stack6, 3,063 control wins): nwm_31744_g8h85 from 30720: 3,083 wins, +0.50 +- 0.38 plain (236 outcomes differ, 128 up, 108 down); nwm_30720_g8h85 from 29696: 3,085 wins, +0.55 +- 0.27 plain (120 differ, 71 up, 49 down).
+- speed_env1 (G2048_ENVSYM=1, 4,000 pairs of seed 1 from 29696): control 3,063 wins against 3,056, -0.18 +- 0.34. About 233k turned-image envelope moves per 1,000 games (19.75% of moves). noenv first 2,000 pairs: 1,529 against 1,530.
+- Luck columns (MIVAT/AIVAT epoch, closure and 31744 columns) bring the 20,000-game standard error from 0.226 to 0.102.
+- Record program (macroxue d8) Tuple11 unit XXX./XX.. = 0.9956 at 30720 and 0.9978 at 31744.
+- c14 continuation: -0.16% at 10.4k games against a +0.12% stage gain.
+- cand81 (planner): lend() did not set claimed or give back on non-None r, which stripped 50% of the cores from main-line solves for 6 s to 25 s. Fixed.
+
+## Machine at 18:50
+
+Running: net_d8_1305001 (macroxue d8 filler, 3 cores), plus the planner daemon. Finished since 09:12: speed_noenv, tech_fw, tech_run5, speed_s6s_noenv, math_nw31744_g8, math_nw30720_g8, math_play_nw31744, math_play_nw30720, data_t11_row (t11_vals_row.txt written 10:22). math_sqAB stopped at its 7.0 GB memory cap after 1:42 of wall time (09:47). 7 cores and the GPU have no job. 28 GB RAM declared, 23.9 GB available; disk / 212 GB free, /mnt/steamlibrary 44 GB free.
+
+## Ideas
+
+Ideas of 2026-11-14 19:05, with what was measured.
+
+1. free11-512 under the record's two prunings (small tiles summing to at most 64, large tiles distinct except the smallest): 1.35e13 states, 1.7e12 up to symmetry, 1.7 TB at one byte and 420 GB at 2 bits. free10-512: 565 GB at one byte. Frozen formations measured on 11-13: T 0.129, layered 0.436.
+2. Selective 4-ply in the stack player: 4-ply only where the 3-ply gap between the two best moves is small or the board is tight. Aim: the +0.55 of stack2 for 2 to 3 times the time, then 5-ply on the same boards. selsearch.rs has the rule for 1 to 4 plies without the frames (93% of moves stop early).
+3. If x19x holds: its values are 1e6 times the win probability plus a score term, the same scale as the exact frame values times 1e6. Frame values could then sit at the search leaves, and at the frame entries in the trainer as exact targets. The score network has another scale.
 4. Distil the 4-ply search: every board of a 4-ply game has a 4-ply value. Fit tables 6 to 10 on them, play 3-ply.
-5. Death pool: train the last-stage tables on boards taken 20 to 200 moves before a death of the stack player.
-   The last 1024 of tile sum holds most deaths (win fraction 0.787 on the boards at 31744, f94 alone).
-6. Larger tuples paid by masking: in the last stage the tiles of 4096 and more are known, so one code for them
-   leaves 13 values per cell. A 7-tuple then has 63 M entries (a 6-tuple with 16 values has 16.7 M).
-7. Outcome classifier as a diagnostic: hand features (empty cells, order of the chain, stray middle tiles) fitted
-   on the win flag per band. If it passes AUC 0.6 where the value gives 0.50, use it as a tie-break in the search.
-8. Second-moment table: learn the variance of the score to go, rank by mean minus a multiple of the deviation in
-   the last stage. Cheaper than a full distribution. Lower priority than the win objective.
-9. Frame choice by loss mass: rank candidate frames by (probability of the visit) times (death rate of the stack
-   player there), from a traced stack run. The 55 frames were chosen by visits only.
-10. Ensemble at the leaves in the last stage: mean of f94 and the win-objective tables once x19x exists.
-    22:35: runs/ensemble.py makes the mean as one weights file (the value is linear in the tables). f94 + x19x:
-    75.58% plain, 74.36% adjusted against 75.39 / 74.61: level with f94 although x19x alone is 5.4 points lower.
-    Next: f94 + x19s (independent tables) at 60 and 90 folds, weights 0.5 and 0.25.
+5. Death pool: train the last-stage tables on boards taken 20 to 200 moves before a death of the stack player. The last 1024 of tile sum holds most deaths (win fraction 0.787 on the boards at 31744, f94 alone).
+6. Larger tuples paid by masking: in the last stage the tiles of 4096 and more are known, so one code for them leaves 13 values per cell. A 7-tuple then has 63 M entries (a 6-tuple with 16 values has 16.7 M).
+7. Outcome classifier as a diagnostic: hand features (empty cells, order of the chain, stray middle tiles) fitted on the win flag per band. A pass above AUC 0.6 where the value gives 0.50 would give a tie-break in the search.
+8. Second-moment table: learn the variance of the score to go, rank by mean minus a multiple of the deviation in the last stage.
+9. Frame choice by loss mass: rank candidate frames by (probability of the visit) times (death rate of the stack player there), from a traced stack run. The 55 frames were chosen by visits only.
+10. Ensemble at the leaves in the last stage: mean of f94 and the win-objective tables once x19x exists. runs/ensemble.py makes the mean as one weights file (the value is linear in the tables). f94 + x19x: 75.58% plain, 74.36% adjusted against 75.39 / 74.61 for f94, although x19x alone is 5.4 points lower. Candidate: f94 + x19s (independent tables) at 60 and 90 folds, weights 0.5 and 0.25.
+11. Arrival quality: the lowest fifth of the arrivals at 31744 (by value) wins 0.64 against 0.76 for the rest, worth 2.5 points at the stage if avoided. Find what they share; 4-ply or a penalty in the 30720 band.
+12. Per-move regret census: measure where the 3-ply move differs from the exact move and what each difference costs, inside the frames, per rung. The rungs with the largest summed regret outside the frames name the next frames (joins idea 9). Result 20:45 (hand analysis): the bad boards are a tail of 15% (10% usual layouts with the lowest values at 0.60, 5% unusual layouts at 0.58) against 0.76 for the rest. The value ranks nothing among the other 85%. Hand features add nothing to the value.
+13. Second line order: 95% of f94's arrivals carry the second line parallel to the first (512 under the 16384), so the new 2048 crosses the whole line at each cycle. The snake order is unknown to f94 (0.56 on 13 boards). Joins the layout fact of the wind tunnel (frozen row 0.925 against 0.986). Test where the truth is known: `mini` with the row frozen, count where the optimal policy builds the second line.
+14. Low-value trigger for the selective search: search one or two plies deeper when the 1-ply value is in the lowest 15% for its tile sum, 12 times the cost on 15% of the moves. Measured 20:54: 4-ply on the tail gains +1.0 +- 0.5 adjusted (0.0 plain), as on all boards.
 
-11. Arrival quality (19:55): the lowest fifth of the arrivals at 31744 (by value) wins 0.64 against 0.76 for the rest.
-    Worth 2.5 points at the stage if avoided. Find what they share; test 4-ply or a penalty in the 30720 band.
-12. Per-move regret census (19:55): since the risk is uniform, measure where the 3-ply move differs from the exact
-    move and what each difference costs, inside the frames, per rung. The rungs with the largest summed regret outside
-    the frames name the next frames (joins idea 9).
-
-    Result 20:45 (hand analysis): the bad boards are a tail of 15% (10% usual layouts with the lowest values at 0.60,
-    5% unusual layouts at 0.58) against 0.76 for the rest. The value ranks nothing among the other 85%. Hand features
-    add nothing to the value. Test running: 4-ply against 3-ply on the tail.
-13. Second line order (20:45): 95% of f94's arrivals carry the second line parallel to the first (512 under the
-    16384), so the new 2048 crosses the whole line at each cycle. The snake order is unknown to f94 (0.56 on 13
-    boards). Joins the layout fact of the wind tunnel (frozen row 0.925 against 0.986). Test where the truth is known
-    before any training: `mini` with the row frozen, count where the optimal policy builds the second line.
-14. Low-value trigger for the selective search (20:45): search one or two plies deeper when the 1-ply value is in
-    the lowest 15% for its tile sum. Costs 12 times on 15% of the moves. Decided by the 4-ply test on the tail.
-    CLOSED 20:54: 4-ply gains +1.0 +- 0.5 adjusted (0.0 plain) on the tail, as on all boards.
-
-Demoted at 19:55 by the step-back result: ideas 7 and 8 (the value already sees the risk there is to see).
-
-- Tail tables with no ceilings for the last 64 of tile sum (2.9e12 states with 14 13 12 fixed): needs the envelope.
+More ideas:
+- Tail tables with no ceilings for the last 64 of tile sum (2.9e12 states with 14 13 12 fixed), using the envelope.
 - Probability-mass envelope: store only states with visit probability above a threshold, fall back to the network.
 - Track the smallest large tile in an anonymous table so that the stage goal can value where the new tile lands.
 - Exit values between stages (Hauskrecht): solve a stage with the exit boards weighted by next-stage values.
-- 65536: the author's optimum is 8.6%. Our frames and nets have never been measured on it.
+- 65536: the author's optimum is 8.6%. Our frames and nets have not been measured on it.
 - Online exact solve of a cascade (short horizon) at the hand-over between stages.
 - u16 values and 2-bit moves on the GPU for the solver; the trainer's tables as u16.
-- A rigorous upper bound: anonymous relaxation plus a sup over stage starts. Needs a two-stage window.
-- Exceptions-only play table: a filter with a 16-bit fingerprint and the move for the states where the cheap player
-  is wrong by more than a threshold. About 18.5 bits per exception, nothing per other state. Needs the exceptions rate
-  that envit prints.
+- A rigorous upper bound: anonymous relaxation plus a sup over stage starts, from a two-stage window.
+- Exceptions-only play table: a filter with a 16-bit fingerprint and the move for the states where the cheap player is wrong by more than a threshold, about 18.5 bits per exception and nothing per other state, from the exceptions rate that envit prints.
 - Don't-care filling before compression (Syzygy): states that a 1-ply or 3-ply search resolves need no stored move.
-- Win objective on the GPU with the existing G2048_WINK and a very large K (pure probability up to 1e-4), late tables
-  from scratch on scrambled starts. Waits for the model experiments (fine-tune control, score against win objective).
-- Envelope values as supervised targets, then the fitted network as guide and boundary value: fitted value iteration
-  with an exact multi-step backup. Running (envfit).
-- Information relaxation upper bound (Brown, Smith, Sun 2010): running in the exact model (inforelax).
-- Hash tables with prefetch and huge pages in envit (29 times faster lookups), then partitioned external passes for
-  sets above RAM.
+- Win objective on the GPU with the existing G2048_WINK and a very large K (pure probability up to 1e-4), late tables from scratch on scrambled starts.
+- Envelope values as supervised targets, then the fitted network as guide and boundary value: fitted value iteration with an exact multi-step backup (envfit).
+- Information relaxation upper bound (Brown, Smith, Sun 2010) in the exact model (inforelax).
+- Hash tables with prefetch and huge pages in envit (29 times faster lookups), then partitioned external passes for sets above RAM.
 - 16-bit trained tables on the GPU with stochastic rounding: twice the tables in the same 8 GB.
+- Static retrieval and minimal perfect hashing (BuRR, ShockHash, PtrHash, SEA 2025) for reach-only policy store compression (RESEARCH.md).

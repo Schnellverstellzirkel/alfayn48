@@ -1,6 +1,6 @@
 # SPEED.md: ledger of the hardware and speed agent
 
-Order of 2026-11-17: make the machine feel like an ASIC for 2048. Target 100 times. 6.4 times were done before this file.
+A speed factor of 6.4 times was done before this file.
 Every result here is measured. Every speed change gives the same output as the code before it.
 
 ## How I measure
@@ -176,19 +176,19 @@ exactly these and stops if a line is not found):
 
 The bodies stay as they are. The calls inside them (`self.score4`, `self.leaf`, `self.ahead_f`) reach the wrappers by name.
 
-What the owner must keep true: `score4`, `leaf` and `ahead_f` depend only on the board, on n or skip4, and on the player's
+What the cache assumes: `score4`, `leaf` and `ahead_f` depend only on the board, on n or skip4, and on the player's
 parameters, and the parameters do not change after the first move. A new technique inside these functions needs nothing
-more. A technique that reads something else (the move number, the history, a random number) must not sit behind the cache.
-`--slow` does not use these functions and stays the reference.
+more. A technique that reads something else (the move number, the history, a random number) is not a function of the board alone, so the cache would return stale values for it.
+`--slow` does not use these functions and is the reference.
 
-Check after the merge: `runs/speed_check.sh OLD_BINARY NEW_BINARY 24` must print ALL SAME.
+The check after the merge is `runs/speed_check.sh OLD_BINARY NEW_BINARY 24`, which prints ALL SAME when the bytes are equal.
 
 ### 2. The network on 4 KiB pages for the 3-ply search
 
-Instruction for the networks agent (it owns luck.rs and its run scripts). Verified on `luck --lazy` (1.44 times less
+Verified on `luck --lazy` (1.44 times less
 CPU) and on the full player (1.12 times per game per core), same output files both ways.
 
-1. Now, no code: put `export G2048_HUGE=0` in the scripts that run `luck ... --lazy` on the network alone (n31.sh and
+1. No code: `export G2048_HUGE=0` in the scripts that run `luck ... --lazy` on the network alone (n31.sh and
    the like). Same output file, 1.44 times less CPU, and the same speed at every run.
 2. For every tool, in src/net.rs: in `load_f32` and in `load_f32_tables`, replace the line
    `advise_huge(w.as_mut_ptr(), n);` by `advise_small(w.as_mut_ptr(), n);` and add next to `advise_huge`:
@@ -290,8 +290,8 @@ v 10, v 14, 3 and 4 tiles ahead): ALL SAME.
 
 ### 4. gpuluck: the plain test of luck on the GPU, same output file (src/bin/gpuluck.rs, src/fastgpu.rs)
 
-Instruction for the networks agent. For the plain test (the network alone, 3-ply, no other option of luck), replace
-`luck WEIGHTS 8x6 GAMES SEED 3 --pool FILE --out OUT [--lazy]` by
+For the plain test (the network alone, 3-ply, no other option of luck), the call
+`luck WEIGHTS 8x6 GAMES SEED 3 --pool FILE --out OUT [--lazy]` is replaced by
 `gpuluck WEIGHTS 8x6 GAMES SEED 3 --pool FILE --out OUT` with the same G2048_SUMSPLIT, G2048_TIGHT and G2048_TMAP, through
 the planner with the GPU declared: `runs/qrun.sh net 2 4 --gpu 6800 -- ...` (2 cores are enough; about 6 GB on the GPU;
 under 3 GB of memory, and none once the weights are on the GPU). Build: `cargo build --release --bin gpuluck`. Its
@@ -318,7 +318,7 @@ are computed on the CPU with luck's operations in luck's order. One run at a tim
 
 ### 5. luck --gpuflight K: the searches of luck's game loop on the GPU (runs/speed_apply_gpuflight.py)
 
-Instruction for the networks agent. `python3 runs/speed_apply_gpuflight.py src/bin/luck.rs` (five edits, stops if a line
+`python3 runs/speed_apply_gpuflight.py src/bin/luck.rs` (five edits, stops if a line
 is not found), build, then add `--gpuflight 256` to a luck command and declare the GPU to the planner (`--gpu 6800`).
 Without the option luck is the same program as before (the wrapper passes every call on).
 
@@ -362,7 +362,7 @@ last line of the output. K = 256 was the only value tried.
 
 ### 6. luck --fold: the weights relabelled in memory so that they spread over the cache sets (runs/speed_apply_fold.py)
 
-Instruction for the networks agent. `python3 runs/speed_apply_fold.py src/net.rs src/bin/luck.rs` (stops if a line is
+`python3 runs/speed_apply_fold.py src/net.rs src/bin/luck.rs` (stops if a line is
 not found), build, then add `--fold` to a luck command. Works with or without --gpuflight (the GPU gets the weights
 back in file order). Without --fold nothing changes: a network in file order is read with a shift of 63, which is the
 identity on a table index.
@@ -466,14 +466,14 @@ src/bin/luck.rs and rebuild. Memory: this run peaked at 19.0 GB under a 19 GB ca
 16 numbers filled at start with the same expression, in place of a powf call at every break of the order. Same f64,
 same scores. Measured on the source of rails.rs of 00:10 (6 games, instructions, same output): 3 tiles ahead --no4 2
 --soft 1: 13.64e9 to 12.65e9 (1.08 times); 5 tiles ahead: 106.3e9 to 99.9e9 (1.06); 3 tiles ahead, every tile,
---soft 0.5: 20.46e9 to 18.72e9 (1.09). Worth merging only if --soft is in the base. A per-row table for the whole
-soft chain would change the order of the f64 sums (see the dead ideas).
+--soft 0.5: 20.46e9 to 18.72e9 (1.09). A per-row table for the whole
+soft chain would change the order of the f64 sums (see the measured ideas).
 
 ### 10. The leaf of the look-ahead for version 30 (src/fastline.rs, runs/speed_apply_v30.py)
 
-For the owner of rails.rs: `python3 runs/speed_apply_v30.py src/bin/rails.rs`, build, then
+Patch for rails.rs: `python3 runs/speed_apply_v30.py src/bin/rails.rs`, build, then
 `runs/speed_check30.sh OLD_BINARY NEW_BINARY` (12 configurations of version 30, 6 of version 31 with test tables made
-by the script, and the 23 older ones; it must end with ALL SAME). Checked on the source of 02:42: 41 of 41 the same
+by the script, and the 23 older ones; it ends with ALL SAME when every byte agrees). Checked on the source of 02:42: 41 of 41 the same
 bytes, ALL SAME (and 35 of 35 on the source of 01:38 with the first form of the script). src/fastline.rs and its
 line in src/lib.rs are in the tree since 02:45 (the form with version 31 since 03:04); the script adds three short
 pieces to an unpatched rails.rs (copy 30 of the look-ahead when v == 30 or v == 31 without squares, copy 31 when
@@ -493,7 +493,7 @@ costs one move-table read, five line reads and no transpose (its crossing lines 
 with one cell replaced, by one pdep). The eight values are added in the order of rails, so the f64 are the same.
 Measured: 1.50, 1.56 and 1.76 times at 3, 4 and 5 tiles (table above). Predicted 1.5 times in instructions: 1.53.
 
-Tried and closed for version 30 (48 games at 3 tiles, instructions): the same leaf with a loop over the directions
+Tried for version 30 (48 games at 3 tiles, instructions): the same leaf with a loop over the directions
 1.953e11 (the general path is 2.264e11); one compiled copy per direction and line with a table of results 1.778e11;
 the four directions written out 1.594e11; with a bit mask for the lines that move 1.444e11 (kept); selects in place
 of the small array 1.623e11; one compiled copy per line index 1.462e11. Larger exact caches: 2^13, 2^14, 2^16
@@ -550,13 +550,13 @@ reached it (which branches below it are cut), so the stored value was the one of
 
   (Each time holds about 2.5 s of start. Pruning at 0.2 makes the 5-ply rule 3.5 times cheaper on the CPU, so the
   GPU has little left to gain on it; it gains where the pruning is weak.)
-- Order for the owner: apply runs/speed_apply_cprobkey.py to src/search.rs, build, run both checks. With the new
+- Patch: runs/speed_apply_cprobkey.py on src/search.rs, then build and both checks. With the new
   src/fastgpu.rs and an unpatched search.rs, --gpuflight with --cprob still gives fixed values (its own keys), but
   they are not the bytes of the CPU run.
 
 ### 13. The leaf for version 31 with squares and stages (src/fastline.rs `Tab31`, runs/speed_apply_v31.py)
 
-For the owner of rails.rs: `python3 runs/speed_apply_v31.py src/bin/rails.rs` (on a rails.rs that has
+Patch for rails.rs: `python3 runs/speed_apply_v31.py src/bin/rails.rs` (on a rails.rs that has
 runs/speed_apply_v30.py applied), build, `runs/speed_check30.sh OLD NEW`: 12 configurations of version 30, 6 of
 version 31, 9 of version 31 with stages (stages at small tiles too, so that boards change stage inside a leaf), the
 tables kept as f32, and the 23 older ones. Checked on the sources of 03:26 and 03:51: 50 of 50 the same bytes, ALL
@@ -581,7 +581,7 @@ L1 misses per game against 96 million for version 30 (9 per moved board against 
 against 2.0. A moved board needs 5 new line reads and 4 to 5 new square reads, each in another cache line of a
 512 KB table. Version 31 costs 0.80 CPU s per game at 3 tiles against 0.39 for version 30.
 
-Tried for version 31 and closed:
+Tried for version 31:
 - The tables as f32 (the file holds f32 and rails widens them, so widening at the read gives the same f64; kept
   behind G2048_LT32=1): 5.37e9 L1 misses against 6.61e9, but 1.614e11 instructions against 1.281e11 (a widening per
   read) and 3% more time. No gain.
@@ -595,7 +595,7 @@ more entries per cache line; the learner would have to round its tables, and the
 
 ### 14. Learning games several tiles ahead for the trainer (src/fasttd.rs, runs/speed_apply_tdtiles.py)
 
-For the owner of src/bin/tdlines.rs: `python3 runs/speed_apply_tdtiles.py src/bin/tdlines.rs`, build,
+Patch for src/bin/tdlines.rs: `python3 runs/speed_apply_tdtiles.py src/bin/tdlines.rs`, build,
 `runs/speed_check_td.sh OLD NEW`. It adds `--tiles N`: the learning games are played N new tiles ahead (tile 2
 only), by the rule of --ahead2 carried deeper (the best reward + value over the moves, a dead board 0, the mean over
 the empty cells; --obj reach as --ahead2 does it). The tables, the learning rule and the report are not touched.
@@ -661,7 +661,7 @@ runs/speed_check30.sh with one more configuration for this case, 51 of 51, ALL S
 
 ### 16. rails --lshapes: the reader of any set of shapes, band by band (src/fastline.rs `Shapes`, runs/speed_apply_lshapes.py)
 
-For the owner of rails.rs: `python3 runs/speed_apply_lshapes.py src/bin/rails.rs` (on a rails.rs with the scripts of
+Patch for rails.rs: `python3 runs/speed_apply_lshapes.py src/bin/rails.rs` (on a rails.rs with the scripts of
 items 10 and 13 applied), build rails and shapecheck, then `runs/speed_check_lshapes.sh RAILS SHAPECHECK` and
 `runs/speed_check30.sh OLD NEW`.
 
@@ -723,7 +723,7 @@ the leaf.
 
 ### 17. rails --pcut P: the look-ahead cut by path probability (src/fastline.rs `ahead_pcut`, runs/speed_apply_pcut.py)
 
-For the owner of rails.rs: `python3 runs/speed_apply_pcut.py src/bin/rails.rs` (on a rails.rs with the scripts of
+Patch for rails.rs: `python3 runs/speed_apply_pcut.py src/bin/rails.rs` (on a rails.rs with the scripts of
 items 10, 13 and 16), build, then `runs/speed_check_pcut.sh RAILS`, `runs/speed_check30.sh OLD NEW` and
 `runs/speed_check_lshapes.sh RAILS SHAPECHECK`. On the source of 05:35: 12 of 12, 51 of 51 and 15 of 15, ALL SAME.
 The script adds one field (`pcut`), one branch at the top of `ahead` for v >= 30, a count per move and a report
@@ -800,12 +800,12 @@ is `Shapes::plain`, which src/bin/shapecheck.rs now uses as its reference): five
 one game, 5.86 to 5.10 CPU s, same bytes.
 Open: a key for n >= 3 that is coarser than p and still exact (the value changes only when p crosses one of a
 few thresholds given by the empty cells of the children), to get the transpositions back.
-Closed for the exact reading of five shapes at 4 tiles: larger exact caches (2^14: 2% fewer instructions, 2% more
+Larger exact caches for the exact reading of five shapes at 4 tiles (2^14: 2% fewer instructions, 2% more
 time; 2^16: 3% fewer, 10% more time).
 
 ### 18. tdlines --play K: fresh band sums and the fast look-ahead (src/fasttd.rs `Bands::play`, runs/speed_apply_tdplay.py)
 
-For the owner of tdlines.rs: `python3 runs/speed_apply_tdplay.py src/bin/tdlines.rs` (on the tdlines.rs of 06:42,
+Patch for tdlines.rs: `python3 runs/speed_apply_tdplay.py src/bin/tdlines.rs` (on the tdlines.rs of 06:42,
 the one with --play), build, then `runs/speed_check_tdplay.sh OLD NEW`. On that source: ALL SAME (07:16).
 src/fasttd.rs was swapped at 07:08:52 and 07:16:30; the trainer as it is gives the same bytes on the new file.
 Merged by the networks agent at 07:27.
@@ -879,7 +879,7 @@ shape has one table for all its placements. Counted on the same games: of the ba
 1,573 were also read in the move before (1,203 are new boards). Of the reads of those, 33% still hold the fresh
 value after the step (24% when sums are kept without limit). So an exact repair can save at most about 120 sums
 per move, 8% of the sums and 3% of the time, before the cost of knowing which ones: to know it, the 19 indices of
-the sum must be computed, which is most of the work of reading the sum again. Closed. The boards of two moves in
+the sum must be computed, which is most of the work of reading the sum again. The boards of two moves in
 a row are built from the cells of the board that has just learned.
 
 The band sum itself (cycle 14, 07:28 to 07:35; every variant with the bytes of the trainer's loop unless said):
@@ -887,16 +887,16 @@ The band sum itself (cycle 14, 07:28 to 07:35; every variant with the bytes of t
   list per band: 37% fewer instructions per run, 1.13 times faster (4.71 to 4.16 CPU s, three pairs in one job).
   Predicted 1.18. Installed.
 - the copy of the weights by plain index: predicted 1.3 times, got 1.05 (L1 misses fall by 31%). Kept.
-- four accumulators for the 19 additions (other rounding, so other bytes): 5% more instructions per cycle. Dead.
+- four accumulators for the 19 additions (other rounding, so other bytes): 5% more instructions per cycle.
 - a table of windows of 6 cells inside the band: the 1,613 sums of a move hold 2,171 distinct windows of 6 cells
   (of 3,226), 1,703 distinct blocks of 4 cells (of 4,839), 1,001 distinct lines (of 3,226). It would save a
-  quarter of the weight reads, add two asks per sum and change the rounding. Dead.
+  quarter of the weight reads, add two asks per sum and change the rounding.
 - What bounds the sum now: one L1 miss per weight read, 27,000 per move, about 40% of the cycles. The weights in
   use by a move do not fit the 32 KiB of L1.
 
 ### 19. tdlines --playcut P: the learning look-ahead cut by path probability (src/fasttd.rs, runs/speed_apply_tdplaycut.py)
 
-For the owner of tdlines.rs: `python3 runs/speed_apply_tdplaycut.py src/bin/tdlines.rs` (on a tdlines.rs that has
+Patch for tdlines.rs: `python3 runs/speed_apply_tdplaycut.py src/bin/tdlines.rs` (on a tdlines.rs that has
 runs/speed_apply_tdplay.py), build, then `runs/speed_check_tdplaycut.sh OLD NEW`. On the live source of 07:27:
 ALL SAME. Without --playcut: unchanged bytes.
 
@@ -940,7 +940,7 @@ look-ahead moves from the full one.
 
 ### 20. rails --lhand E: the learned tables before 2^E, version 30 from it on (runs/speed_apply_lhand.py)
 
-For the owner of rails.rs: `python3 runs/speed_apply_lhand.py src/bin/rails.rs` (on the rails.rs of 06:42, the one
+Patch for rails.rs: `python3 runs/speed_apply_lhand.py src/bin/rails.rs` (on the rails.rs of 06:42, the one
 with --pcut and --lshapes), build, then `runs/speed_check_lhand.sh OLD NEW LTAB5 LTAB2` (a five-shape table and a
 lines-and-squares table, both with `--lstages 11,12,13`) and `runs/speed_check30.sh OLD NEW`. On that source: 41 of
 41 and ALL SAME (08:19). No file of mine changes: the switch is in rails.rs alone.
@@ -999,7 +999,7 @@ the five-shape table. With --lhand 13 the same reading is 6 CPU-hours: version 3
 Where the time goes at --ahead 6 --pcut 1e-2 (perf, one game): 46% the band sums read from the tables, 38% the
 leaf, 7% the cut look-ahead, 4% the scores of the cut nodes. Per move: 511 nodes expanded, 2,679 leaves asked.
 
-Dead for this table (09:23 to 09:27, one game at --ahead 6 --pcut 1e-2, one thread alone on its core, same bytes
+On this table (09:23 to 09:27, one game at --ahead 6 --pcut 1e-2, one thread alone on its core, same bytes
 every time): the band table at 2^15 entries 30.00 CPU s, 2^16 (kept) 27.95 and 28.09, 2^17 28.88, 2^18 32.78; the
 table of board values at 2^14 instead of 2^12: 27.76 (inside the noise). Predicted 5 to 15% from a larger band
 table. A larger table has fewer L1 misses (8.3e9 against 9.7e9 per game) and more time. The 673,000 L1 misses per
@@ -1028,7 +1028,7 @@ board values, the move tables, the weights): a structural change, not a table si
 
 ### 22. tdlines --eval --evalsums with --big through the band reader (src/fasttd.rs `Bands::add_big`, runs/speed_apply_tdbig.py)
 
-For the owner of tdlines.rs: `python3 runs/speed_apply_tdbig.py src/bin/tdlines.rs` (on the tdlines.rs with --big),
+Patch for tdlines.rs: `python3 runs/speed_apply_tdbig.py src/bin/tdlines.rs` (on the tdlines.rs with --big),
 build, then `runs/speed_check_tdbig.sh OLD NEW SHAPECHECK [TABLE LAYOUT]`.
 Before, a table with --big was evaluated with the plain reading of every board, with or without --evalsums. After,
 with --evalsums the value is the band sums with the larger shapes (the definition of item 21, the numbers rails
@@ -1909,7 +1909,7 @@ error bar and the worth of a game. `runs/speed_splitfit.py PREFIX 6 [--bcol FILE
    as a script.
 2b. --gpuflight is now bound by the GPU on the plain test (9.5 million chance nodes per second, 160,000 moves per
    second). Fewer nodes per move: the distinct nodes are counted per game, not per request; a table of distinct
-   leaves kept on the GPU between requests. Expected 1.2 to 1.5 times on the plain test. Odds 50%.
+   leaves kept on the GPU between requests. Expected 1.2 to 1.5 times on the plain test.
 2c. Rule player on the GPU for 5 and 6 tiles ahead: the last level (88% of the work) as a kernel for the baseline flags,
    checked against the CPU on random boards at every start and switched off when a value differs (so a change of a
    technique can only make it slower, never wrong). Bound from the lookup rate of the GPU: about 2 times the whole CPU
@@ -2014,7 +2014,7 @@ Still to build:
   of one game (a struct with the board, the generator, the luck sums), and a thread advances a few hundred games
   step by step, asking `Batch3` once per step for the boards that reach the search. That drop-in comes after gpuluck.
 
-## Dead ideas (measured, do not retry)
+## Measured ideas
 
 - Cache of the worth of a board after a new tile at the last level (best reply's score): hit rate 7.9% with 2 tiles
   ahead, 11% with 3. Instructions +1.8%. Two new tiles reach the same board by two orders only when neither merges.
@@ -2050,8 +2050,7 @@ Still to build:
   10%). Not built.
 - Cache size of the look-ahead at the working depths, on the quiet machine (window of 00:13, 16 threads, same output
   for every size). 5 tiles ahead --no4 2, 100 games: 2^10 slots per level 17.85 s, 2^11 15.93 s, 2^12 14.49 and 14.18 s,
-  2^13 13.96 s. 3 tiles ahead, 600 games: 6.08, 5.88, 5.85, 5.86 s. So 2^13 gains 2 to 4% at 5 tiles and nothing at 3:
-  too small to change now, to retake if 6 tiles becomes the base. (An earlier reading on shared cores, with cycle
+  2^13 13.96 s. 3 tiles ahead, 600 games: 6.08, 5.88, 5.85, 5.86 s. So 2^13 gains 2 to 4% at 5 tiles and nothing at 3. (An earlier reading on shared cores, with cycle
   counts, said that larger tables lose; it was noise from the shared cores.) Counters at 5 tiles: 1.59e9 L1 misses for
   111e9 instructions, about one per cache lookup; L2 misses negligible; 4.2% of the branches mispredicted.
 - Skipping the look-ahead when the root has one candidate move: exact, but only 4.9% of the boards (598,975 boards,
@@ -2077,7 +2076,7 @@ uptime), with the measured gain.
 
 ## Planner (runs/q.py, runs/qrun.sh)
 
-The rules for the three agents are at the top of runs/qrun.sh. State of 2026-11-17 21:40:
+State of 2026-11-17 21:40:
 
 - Wake on events (21:03). The daemon sleeps until a job is added (a byte in runs/q/wake.fifo) or one of its jobs ends
   (SIGCHLD). The tick is a 5 s fallback. `q.py add --mark` leaves the exit code in runs/q/done/NAME; qrun waits for
@@ -2285,8 +2284,8 @@ reading replaces them. The cost per value is nil within noise, so the shared cop
 planner reads its available memory less the shared networks held, and `--shared KEY:GB` makes the budget count a
 network once (runs/q.py, 2026-11-19 20:09). Not possible without a system change: locking the pages (RLIMIT_MEMLOCK);
 under memory pressure the kernel may drop and read back pages of the network instead of killing a job.
-Rule for every role: a network file in use is replaced only by `mv` (a rewrite in place changes its stat, so the next
-load makes a new copy; the running mappings are safe because they map the copy, not the source).
+A network file in use is replaced by `mv`: a rewrite in place changes its stat, so the next
+load makes a new copy; the running mappings are safe because they map the copy, not the source.
 
 ### Flight v4 and v5 (2026-11-19 15:40 to 20:58): same bytes, flat
 
@@ -2348,11 +2347,9 @@ python3 runs/q.py start` leads the first line when no daemon runs, and `q.py sta
   /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/tech_first_run_output.txt).
   The second run holds 4 cores for about 20 minutes and prints the same race again. I did not cancel it: it is not my job.
   Its owner can stop it with `python3 runs/q.py cancel tech_1117_205251_3870837`.
-  Rule from now on: a script that may be running is replaced with a new file and `mv`, never written in place.
 - 03:53 on 2026-11-18: a benchmark window was lost. I asked for 16 games of version 30 at 6 tiles ahead in the
   window without having measured one game first; they did not end in 120 s, the window was closed by its time limit
-  (the three frozen jobs were resumed) and gave no number. Rule for me: no window without the per-thread cost of
-  what it runs, measured before.
+  (the three frozen jobs were resumed) and gave no number.
 
 ### Flight games per hour at 2, 4 and 6 cores (2026-11-20 01:09, gap of the networks agent)
 
@@ -2576,8 +2573,7 @@ G2048_UMFORCED=1, card, rung 4, 100 games of the 16384 pool, seed 7 (net/umf_slo
 G2048_UMPLY=K (with UMFORCED), card, 1,000 pairs of entry_28672, seed 11 (net/umply_pair.sh, 18:35 to 18:43), against luck_v22p:
 - Wall: base 193.9 s, K=4 146.4 s (+32.4% games/s), K=3 130.5 s (+48.6%). Both include UMFORCED's 6.6%. My predictions (+5 to +12%, +12 to +20%) were far too low. From 28672 most masked-table boards are near full, where rung 4 searches 5 and 6 plies.
 - Win rate: base 79.25%. K=4 luck-adjusted -1.09 +- 1.09, plain -2.10 +- 1.22 (64 gained, 85 lost). K=3 luck-adjusted +0.54 +- 1.18, plain +1.40 +- 1.27 (88 gained, 74 lost).
-- Decision rule (coordinator): within 0.3 and not negative. Neither passes yet. The error at 1,000 pairs is 1.1 to 1.2 points, so 1,000 pairs cannot show 0.3. K=4 is negative at 1 sd and stops here. K=3 is open. Bounding it to +- 0.3 takes about 15,000 pairs (1,000 pairs of both arms take 324 s of card). Continuation queued: net/upair_more.sh, seeds 12 upward, one hour slot.
-Plan of 18:48 (coordinator): K=3 needs 15,000 pairs of entry_28672 and 2,000 pairs from an empty board (pool_start.bin), within 0.3 and not negative on both. K=4 gets 3,000 more pairs on seeds 12 to 14 because -1.09 for K=4 and +0.54 for K=3 is not monotone and reads as noise. Script net/upair_more.sh (resumes, one lock), three one-hour slots. Order: seeds 12 to 14 with base, K=3 and K=4; then empty-board seeds 31001 to 31004 at 500 games; then seeds 15 to 25. That is 15,000 pairs of K=3 at the 28672 pool, counting seed 11. Prediction: K=3 at the 28672 pool -0.3 +- 0.3 (it changes play on 26% of the leaf values and near-full boards are where depth paid at rung 4), from empty -0.2 +- 0.6. Odds that K=3 passes both: 30%.
+- The error at 1,000 pairs is 1.1 to 1.2 points, so 1,000 pairs cannot show 0.3. K=4 is negative at 1 sd. Bounding K=3 to +- 0.3 takes about 15,000 pairs (1,000 pairs of both arms take 324 s of card). Continuation queued: net/upair_more.sh, seeds 12 upward, one hour slot.
 
 ## Where a rung-4 game from 28672 spends its time, with UMFORCED (recorded 2026-11-21 19:09)
 Timer build (scratch crate8, net/luck_umf_tim, Instant timers around the masked-table lookups, the envelope, the frames, the layer section, the other moves' search and the luck block; same bytes as the untimed build) and perf (net/luck_umf_prof), 8 games of entry_28672, seed 11 (14,368 moves, 1,796 a game), 2 cores, CPU only (net/tim28.sh, net/tim28b.sh, net/prof28.sh).
@@ -2602,7 +2598,7 @@ Plan of 21:42 (coordinator): (1) G2048_PIPE 2, 4, 6, 8 at the 16384 pool (100 ga
 Live player (copy of runs/player.conf of 21:40: luck_v22f, blkz, UMFORCED), all eight outputs the same bytes as the references.
 - 16384 pool, 100 games, seed 7: PIPE 2 73.1 s, 4 67.9 s (+7.7%), 6 73.8 s (-0.9%), 8 70.7 s (+3.5%). One run each; the spread says about +-5% noise at 100 games.
 - Empty board, 500 games, seed 30001 (the headline pool): PIPE 2 603.3 s, 4 620.8 s (-2.8%), 6 616.8 s (-2.2%), 8 625.7 s (-3.6%). The server is busy 90 to 95% here, and more groups only cut the request size (36,892 to 9,234 nodes), which costs the card more per node.
-- Prediction (from empty +3 to +10% for PIPE 4) was wrong: from an empty board the card is the bound. Decision by the rule (no loss on either pool): PIPE stays at 2 in player.conf. PIPE 4 helps only where the card idles (28672 pool +13.6%); a run from a late pool may set G2048_PIPE=4 itself.
+- Prediction (from empty +3 to +10% for PIPE 4) was wrong: from an empty board the card is the bound. PIPE stays at 2 in player.conf. PIPE 4 helps where the card idles (28672 pool +13.6%).
 
 ## Memory of the flight player: first readings (recorded 23:13)
 - Code: no CPU path of the flight player reads f94 after the upload (the fallbacks of GS are for ply < 2, depth 0, no flight, or a squeeze table; none is used by the player).
@@ -4080,7 +4076,7 @@ over live from empty +0.15 to +0.35 luck-adjusted (the mid-game reads +0.27 +- 0
 03:27 (architecture agent) card thrash of the stack5 arm chunks (coordinator 03:22, corrected 03:27). Done: (1) --gpu 2000 set on the queued stack5 jobs and seed 4's running job at 03:24, then set back to 900 at 03:26 on the coordinator's correction (it would halve the headline). (2) No env knob caps the flight's card buffers: fastgpu.rs sizes db, dv and dfz to a whole request (cap = the request's node count rounded up to a power of two) and never shrinks them, G2048_GPUCHUNK only splits the kernel launches, and FLIGHT (the one byte-neutral lever, ct6a) is set in the conf, which cannot change while its tests run. A code fix (free the buffers after a request when cap > 4x the request) is a new binary and a conf or binary change under a running headline, so not done; proposed for after the headline. (3) speed/adv/pairretry.sh replaced by mv (backup pairretry.sh.bak0335): a try lost to CUDA error 2 does not count toward the 6 tries, card failures get 60 tries, G2048_ALLOCWAIT defaults to 900 s for the jobs it submits. Running pairretry processes keep the old code, so stk5sup.sh (setsid, pid 1696153) restarts any seed whose pairretry ends without a read with the new pairretry.sh and reads the five pools at the end; clean45b.sh (no early exit) replaces clean45.sh for the clean pool and f12rep3. ETA at two arm clients, about 12 min a chunk each, 66 arm chunks left: seed 2 about 04:15, seed 4 about 06:45, seed 5 about 07:05 (clean pool then), seed 1 about 09:55, seed 3 about 10:15, plus about 10% for chunks lost to card peaks.
 03:55 (architecture agent) stack5 seed 2 (selected pool: stack2 read on it) read: 4,000 pairs from empty, +0.30 +- 0.16 luck-adjusted, +0.22 +- 0.17 plain, 47 games with another outcome (28 gained, 19 lost).
 04:04 (architecture agent) data's w32pi batch 1 done on the CPU path: 17,830,440 lines in 9 files, blist1.done touched at 04:04; 550,579 MOVE 9 (no retry ran: all dead boards), 2,276,305 store misses.
-04:06 (architecture agent) Lean edits src/blku.rs (Uni.exit_lin, lin_feats, off unless set; coordinator's instruction). luck_v42 came from the bl42 copy taken before it. Rule for my next luck build that takes this blku.rs: a 250-game CPU-path byte check against luck_v41c first (as chk41).
+04:06 (architecture agent) Lean edits src/blku.rs (Uni.exit_lin, lin_feats, off unless set; coordinator's instruction). luck_v42 came from the bl42 copy taken before it.
 04:43 (architecture agent) data's frontier loop: w32loop.sh (setsid) runs w32b.sh F1 now (poolF1_000, 457,026 boards) and then F{I} on each w32pi/poolF{I}.ready, until w32pi/STOP, 6 h without a .ready, a batch without its done marker, or 80 passes.
 04:47 (architecture agent) frontier F1 done: 457,026 boards in 182 s on the CPU path (3 cores), 0 MOVE 9, 701 store misses; blistF1.done at 04:46. The loop waits for poolF2.ready.
 05:13 (architecture agent) stack5 status 05:15: seed 2 read; seed 4 arm 11 of 16 chunks, seed 1 7 of 16 (both on the card), seed 5 2 of 16 and seed 3 0 of 16 queued. Seed 5 lost its slot to seed 1 when seed 2 ended at 03:55: its pairretry was in the 60 s pause after a card failure. Each try of the old pairretry truncates its stack5_N.txt (tee /dev/stderr reopens the file), so try counts are not in the files; wait5r.sh greps whole files. New ETA at two arm clients, about 12 min a chunk: seed 4 about 06:15, seed 1 about 07:05, seed 5 (after seed 4) about 09:00, so the clean pool about 09:00; seed 3 (after seed 1) about 10:20. Frontier loop for data: F1 to F5 done (05:05), each 0.4 to 0.5M boards in 2 to 3 min.

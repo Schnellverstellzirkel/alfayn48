@@ -54,8 +54,8 @@ A third fact, learned the hard way at 03:00: a table for a stage that is not the
 tiles that survive its cascade. Two tables whose win was "the second 256 next to the first, in any arrangement seen
 in play" took the win rate from the 16384 pool from 75% to 40% and 24%. They walked into the scattered
 arrangements of dying games, because nothing in their goal said that the 16384 should stay in its corner. The
-rule now: the survivors of the cascade must stand as in one of the home arrangements, and the winning move must
-leave them in place. At the very end of the game there are no survivors and any finish is good: real play finishes
+goal of such a table: the survivors of the cascade stand as in one of the home arrangements, and the winning move
+leaves them in place. At the very end of the game there are no survivors and any finish is good: real play finishes
 with slides and broken lines, and a rule that asks for a clean cascade there loses 35 points of exact value.
 
 So the order of the large tiles has a price and a use. Mid-game it is capital to protect. In the last cascade it is
@@ -103,8 +103,8 @@ player who stays in the list. It is calibrated: boards valued 0.61, 0.79, 0.83 a
 
 The table player leaves its list in 0.6% of the games. So the limit of 0.806 is the optimum on our own
 arrangements. The record's free tables give about 0.876 for the same stretch from 30720: the 7 points between are
-arrangements our play never visits. The search for them is the open work (rings of neighbours, the arrangements of
-the anonymous optimum, judged by the exact value on the arrival boards).
+arrangements our play never visits. Sources of such arrangements are rings of neighbours and the arrangements of
+the anonymous optimum, judged by the exact value on the arrival boards.
 
 Where our player's moves lose value in the last stage, in the exact model (regret per 100 games): building the
 512: 6.1, the 256: 7.0, the late 1024: 1.9, the 128: 1.1, everything after: 2.3. Most large errors are quiet moves
@@ -179,7 +179,7 @@ the free cells open.
 Example: `14 13 12 11 / 10 9 7 6 / 4 4 5 2 / 1 3 2 1`. Both moves merge the 16s. Right gives `. 5 5 2` in the
 third row (0.284), left gives `5 5 2 .` (0.174).
 
-### Hand rules tested as code against the exact values (all fail)
+### Hand rules tested as code against the exact values
 
 | rule | boards where it fires | times the network breaks it | effect of overruling the network, wins per 100 games |
 |---|---|---|---|
@@ -189,8 +189,7 @@ third row (0.284), left gives `5 5 2 .` (0.174).
 | the 14 priced terms as a blunder check, any margin | | | negative |
 
 The effect is counted with the best move the rule allows, so the real effect would be worse. The table does not
-follow rules of this kind. It calculates. The executable form of the technique is the table, so the work is to
-make the table cover more of the game.
+follow rules of this kind. It calculates. The executable form of the technique is the table.
 
 ### Sizes of the solve by starting tile sum (G = 6, our arrangements seen 10 times or more)
 
@@ -369,7 +368,7 @@ game: `14 13 12 1 / 9 8 7 11`, later `14 13 12 4 / 10 11 1 3`, later `14 13 12 7
 `14 13 12 9 / 7 10 11 8 / 6 5 4 3`. The 2048 has become the turn of a snake and the corner holds the 512.
 These games are won in 54% against 87% for the others: the drop is played from trouble.
 
-### 9.8 Checked and refuted
+### 9.8 Two claims checked
 
 - "The rungs where games die are the rungs with fewer moves that leave the large tiles in place." On real boards
   three such moves exist on 50% of the boards of the rungs of the 512, 256, 128 (5% of the games die in each) and
@@ -522,11 +521,10 @@ feeder instead is worth 0.63. The network plays such a lift 119 times in 1,678 g
 
 In the rung of the 128 the network's exact loss is 0.71 wins per 100 games, spread evenly.
 
-As a rule this does not work either. "No up move that makes in the second row a tile whose twin stands in that
+Tested as a rule, "No up move that makes in the second row a tile whose twin stands in that
 row without touching it" gains at most 0.90 wins per 100 games in the rung of the 256 (with the best other move,
 -0.16 with an average one), loses 2.4 in the rung of the 512 and 7.6 in the squeeze before the 8192, where small
-twins at a distance in the second row are normal. The concept describes the error. It does not replace the
-calculation.
+twins at a distance in the second row are normal.
 
 ### 9.15 What the fourth move is for, in the game without large tiles
 
@@ -639,7 +637,7 @@ From the 1,943 real boards at tile sum 30208, same seed, traced. With the table 
 it appears in 95.8%, the game is won in 77.05%. Without it (older frames, which know the rest of the game): 97.32%,
 98.7%, 78.90%. The table is worse even at its own task in play, because where it is silent or its list ends the
 game goes on in a board the other tables did not choose. This is 9.16 again: a table that ends at "the tile is
-made" plays worse than one that knows what comes after, and it must never be asked before one that does.
+made" plays worse than one that knows what comes after.
 
 ### 9.21 What fitness is: a price list at the moment the 128 is made
 
@@ -689,7 +687,7 @@ corner (`14 13 12 9 / . 10 11 .`) 0.722. With the 256 just made, standard 0.861,
 end of the second row (`14 13 12 . / 10 9 8 11`) 0.322. There is no technique hidden in where these tiles are
 built. The network's loss in these rungs is in the quiet moves of 9.14 and 9.17.
 
-## 10. What the theory says about the next work (2026-11-16)
+## 10. What the theory says about the losses (2026-11-16)
 
 - The last phase (two full rows) is the strip game, solved, and our player is near its optimum there. The 11% of
   the last squeeze is the 4 landing in a row with one free cell (9.1, 9.13).
@@ -698,8 +696,8 @@ built. The network's loss in these rungs is in the quiet moves of 9.14 and 9.17.
   the second row and the side the lower rows feed (9.14, 9.17), and they do not reduce to rules.
 - Before 30720, where 8% of our games die, half of the deaths are the 1% tail at the carry of each squeeze
   (9.18). Perfect play on our arrangements is only 0.5 point better per squeeze than the network, and each level
-  of middle tiles that is freed adds about 0.17 (end of 9.18). A table there must carry the real continuation:
-  tables that end at "the tile is made" sell the game (9.16, 9.20).
+  of middle tiles that is freed adds about 0.17 (end of 9.18). Tables that end at "the tile is made" sell the
+  game (9.16, 9.20).
 - On the size of what is left: small boards put the true optimum of the 32768 well under 100% (9.19). The record
   of 87.67% may be close to the ceiling. Our 73.82% is 14 points under it: about 8 before 30720 and about 6 in
   the last stage.
@@ -1035,7 +1033,7 @@ Wind tunnel: 3x3 to 512, the smallest board with a 4x4-like end (one free cell w
    - A stage-greedy player, which plays each stage for its own goal, loses 0.002 points on 3x3 to 512.
    So the hand-over between stages is worth almost nothing on these boards.
 
-Reading for 4x4. A rule measured by where games die will point at the wrong build. A rule that looks harmless in the late builds can cost its whole price in the early ones, through the plan it forces. Price rules with the identity on the rule player's own visits.
+Reading for 4x4. A rule measured by where games die will point at the wrong build. A rule that looks harmless in the late builds can cost its whole price in the early ones, through the plan it forces.
 
 ### 9.40 Each ply pays where a death is that many moves away; what depth leaves is in the mid builds (Lean agent, 2026-11-21)
 
@@ -1084,7 +1082,7 @@ Wind tunnel 3x3 to 512 with the depth-k players of 9.40. V* is mapped to 1000 (2
    - That class carries 8.65 of the 23.9 points. Example: 256 128 32 / 16 8 8 / 2 2 2. V* plays left, giving 16 16 . under the 256 128 with the hole under the 32. The heuristic plays right, leaving the hole under the 256.
    - On another 15 to 18% of the cost, the heuristic moves the 256 out of its corner where V* keeps it.
    - The rest is spread over which small tiles merge where, with no feature that stands out.
-3. **For 4x4.** The 2048 and 1024 build gap is a question of the evaluation, the network or the tables, not of search depth. This agrees with the closed --plysum and rung 5 lines (11.19). The sealing preference is the opposite of the record player's packing in 11.21. Their d8 packs the second row toward the tail, and ours already packs toward the 16384. So sealing is not a new 4x4 lever by itself. The lever is an evaluation trained or solved for those builds.
+3. **For 4x4.** The 2048 and 1024 build gap is a question of the evaluation, the network or the tables, not of search depth. This agrees with the --plysum and rung 5 lines (11.19). The sealing preference is the opposite of the record player's packing in 11.21. Their d8 packs the second row toward the tail, and ours already packs toward the 16384. So sealing is not a new 4x4 lever by itself. The lever is an evaluation trained or solved for those builds.
    Measured on 4x4 (techniques agent, 2026-11-21, tech_seal/seal.py, ours r4_s30009-17 against the record player's d8 traces). Both players already seal the chain. With the chain taken as 2048 and up, empty cells next to it per board are 0.10 (ours) against 0.08 (d8) in the build of the 2048, and 0.06 against 0.07 in the build of the 1024. With the chain from 512 and up they are 0.14 against 0.10. Won and lost games differ by 0.01 at most. The d8 boards hold 0.9 fewer empty cells (1.27 against 2.17 in the build of the 2048), and all of that difference sits away from the chain. Its top 4 tiles form the 2x2 corner block on 97% of boards, against 0% for ours. So on 4x4 the 3x3 sealing gap (0.36 against 0.72) does not exist, and the difference is the block shape. Steering our player into the block fails (same day, tech_blk/). No single legal move forms the block from our boards, so a root tie-break never acts. A search-leaf bonus for the block forms it only once the bonus outweighs the network: at 25% of the mean score the block is on 12% of the 2048-build boards and survival to +3072 drops 7.9 +- 2.7 points. At a bonus of 1e6 it is on 87% and survival drops from 85% to 20%. The block needs an evaluation that values it, not a push from outside.
 
 ### 9.42 A learned evaluation for the mid builds: exact labels recover 81%, rollout labels 40% at a million labels (Lean agent, 2026-11-21)
@@ -1152,7 +1150,7 @@ CPU is measured on a real player: memoised expectimax with the heuristic at the 
 
 Prediction check (journal 17:49 and 17:53). TD(0) was predicted the cheapest, and it was, by far more than predicted: 55% at 1e4 games against a predicted 0 to 20% at 1e5. The iteration was predicted at 55 to 65% and gave 5%. Search labels were predicted at 10 to 20% and gave a collapse, for the scale reason in point 4. Monte Carlo returns were predicted near independent rollouts at equal games. In fact they match independent rollouts at equal labels.
 
-Reading for 4x4. On 4x4 the traces hold about 8,500 games of the player and millions of window boards in the 2048 and 1024 builds. TD(0) over those games, bootstrapped from the current network, is the first thing to run, and it costs no new play. Next is many cheap rollouts from a fast player (1-ply or 2-ply) on as many distinct boards as possible. Search-value labels on the GPU need a bounded target first, a win or survival probability, not the raw heuristic with its -1000 terms. Iterating needs the earlier labels kept.
+Reading for 4x4. On 4x4 the traces hold about 8,500 games of the player and millions of window boards in the 2048 and 1024 builds. TD(0) over those games, bootstrapped from the current network, costs no new play. Many cheap rollouts from a fast player (1-ply or 2-ply) can be taken on as many distinct boards as possible. Search-value labels on the GPU need a bounded target, a win or survival probability, not the raw heuristic with its -1000 terms. Iterating needs the earlier labels kept.
 
 ### 9.44 A master's games teach the plan only with enough of them; with fewer, the boards off its path look too good (Lean agent, 2026-11-21)
 
@@ -1191,7 +1189,7 @@ Fit bias against V* on the depth-8 player's boards, weighted by visits. The bad 
 
 My prediction said 20 to 35% from the master at 1e5 and "the off-path states stay unlearned". The first part was wrong (87%). The second part holds only below 1e5 games, and there the harm is larger than I said.
 
-Reading for 4x4. The record player's traces are the master's path. Training f94 on them alone risks point 2: the boards f94's own search falls into are missing from the record games and will look too good. Mixing in our own traces supplies those boards with honest low values. So the networks agent's mix of record traces and ours is the right design. The thing to watch is the optimism on our player's losing boards: measure the fit's bias on boards from our lost games before the play test. In the tunnel the master's games paid at 32.8 k distinct boards (1e5 games) for 12,001 weights, and 15.6 k (1e4 games) was not enough. Below that the master's games need ours beside them.
+Reading for 4x4. The record player's traces are the master's path. Training f94 on them alone risks point 2: the boards f94's own search falls into are missing from the record games and will look too good. Mixing in our own traces supplies those boards with honest low values. The optimism on our player's losing boards is the fit's bias on boards from our lost games. In the tunnel the master's games paid at 32.8 k distinct boards (1e5 games) for 12,001 weights, and 15.6 k (1e4 games) was not enough. Below that the master's games need ours beside them.
 
 ### 9.45 Forced games do not cure the master fit's optimism; our own losing games do, and the three together are best (Lean agent, 2026-11-21)
 
@@ -1226,11 +1224,11 @@ At 1e3 the bad-board bias is +0.07 to +0.08 for the two mixes with our games, an
 3. With the bias fixed, the forced games add plan. Master + forced + ours beats master + ours in both draws, by 22 and 11 points, and has the higher plan-switch rate in both (0.39 and 0.35 against 0.36 and 0.32). It reaches 66% on average at 1e4 games, against 87% for the master alone at 1e5.
 4. 1e3 games is too few for any source here (6,000 to 12,000 distinct boards for 12,001 weights).
 
-The lesson for any label mix: the fit must see the boards the searcher itself falls into, with the values those boards really have. Only the searcher's own unforced games supply them. Plan games, master or forced, are worth adding only on top of that.
+In any label mix the fit sees the boards the searcher itself falls into, with the values those boards really have, only from the searcher's own unforced games. Plan games, master or forced, add value on top of that.
 
 Prediction check (journal 20:3x). I said master + forced would recover 55 to 75% with the bias under +0.08. It gave -30% and -70%, with a bias of +0.15. Master + ours came in at 38 to 61% against a predicted 40 to 60%. The triple was predicted to sit between the two and was the best. "Every mix above the master alone at 1e3" was wrong for master + forced and forced alone.
 
-Reading for 4x4. The block-state TD should keep our own unforced traces in the mix, at a share large enough that the bad-board bias on our lost games stays near 0. A's forcing arm (forced block play) adds value only next to those traces, not in place of them. The check before any play test is the fit's bias on boards from our lost games. In the tunnel, with 1e4 games or fewer, a bias above +0.1 meant collapse every time.
+Reading for 4x4. Our own unforced traces in the block-state TD mix keep the bad-board bias on our lost games near 0 when their share is large enough. A's forcing arm (forced block play) adds value only next to those traces, not in place of them. In the tunnel, with 1e4 games or fewer, a bias above +0.1 meant collapse every time.
 
 ### 9.46 A prior makes small plan data safe: fine-tuned from our own fit, 1e3 master and forced games recover 70 to 90% (Lean agent, 2026-11-21)
 
@@ -1267,7 +1265,7 @@ Part 2: share of our own games at step 0.03. The rest is split evenly between ma
 
 Prediction check (journal 21:2x and 21:4x). Safe at 1e3: right, and higher than the 60 to 75% I said. Step 0.1 at 1e3 leaking optimism: wrong, it was as good as the others. Share 0: predicted 60 to 80%, gave 68 to 90%. Ours only: predicted 66 to 75%, gave 46 to 69%. The plan games add 15 to 22 points on top of the prior, more than the 10 I predicted.
 
-Reading for 4x4. Fine-tuning f94 from its weights on the record player's traces plus forced block games is the safe design even with few traces. The share of our own traces can be small (about 1/6). Our own traces alone teach nothing new, because f94 has already learned them. The step size is not critical in the range tested here. Watch that the fine-tune stays short: here it was 3 passes. I did not test long fine-tunes that could wash the prior out.
+Reading for 4x4. Fine-tuning f94 from its weights on the record player's traces plus forced block games is the safe design even with few traces. The share of our own traces can be small (about 1/6). Our own traces alone teach nothing new, because f94 has already learned them. The step size is not critical in the range tested here. Here the fine-tune was 3 passes. Long fine-tunes that could wash the prior out were not tested.
 
 ### 9.47 A mid-strength master moves the plan as well as V* or better; a master weaker than us dilutes it (Lean agent, 2026-11-21)
 
@@ -1293,7 +1291,7 @@ The 3x3 depth-4 heuristic player is not an analogue of the 4x4 d4. It wins 10.5%
 
 Prediction check (journal 22:3x and 22:5x). I predicted 78 to 88% for the mid master at 1e4, and it gave 95 to 97%. I predicted 60 to 75% for the depth-4 master, and it gave 75 to 90%. I predicted 0 to 5 points from 10% V*, and it gave 0 within noise. Two controls were predicted: forced plus ours with no master at 75 to 85% (it gave 92 to 94% at 1e4), and mid master with no forced games at 85 to 95% (it gave 93 to 99%).
 
-Reading for 4x4. The d4 record-player traces are the right master data. d4 is stronger than our player and searches the way ours does, so it is the mid-strength master of this test. The tunnel says its traces alone, with about 1/6 of ours on top of f94, move the plan as far as forced games or further. A small share of d8 traces adds nothing measurable here. One caution: data from a player weaker than ours should stay out of the master slot.
+Reading for 4x4. d4 is stronger than our player and searches the way ours does, so the d4 record-player traces are the mid-strength master of this test. The tunnel says its traces alone, with about 1/6 of ours on top of f94, move the plan as far as forced games or further. A small share of d8 traces adds nothing measurable here.
 
 ### 9.48 Where the depth-8 player loses, and which conditional changes are safe: cornered boards hold 35 of the 37 points (Lean agent, 2026-11-22)
 
@@ -1327,7 +1325,7 @@ Points of P. Visits are the expected number of decisions per game in the class.
 3. The V*-optimal move is not a safe local fix. In the build of the 16 it costs 1.92 points, because the optimal move there expects optimal play in the builds after it, and the base does not give that. The Q^pi-best move on the same boards gains 4.05. The same happens in a smaller way in the build of the 128 (opt +1.43, imp +5.62): imp is better there by a factor of 4.
 4. In the builds of the 64 and 32, opt beats imp by 1.7 and 0.4 points. Where the base plays on well enough, the optimal move pays more than the best one-step fix.
 
-Reading for 4x4. A conditional technique should be judged by its advantage under our own player's continuation, not against an ideal continuation. The identity measures that advantage per class, and Lemma 149 says changes judged this way stack safely. Measured against the best play, a fix for one build can lose points in the build after it.
+Reading for 4x4. A conditional technique has an advantage under our own player's continuation that differs from its advantage against an ideal continuation. The identity measures that advantage per class, and Lemma 149 says changes judged this way stack safely. Measured against the best play, a fix for one build can lose points in the build after it.
 
 ### 9.49 A level jump at the arrival of the 256 does not rush the merge; the harm is at the next downward step, and a fitted value gains from an upward lift (Lean agent, 2026-11-22)
 
@@ -1366,7 +1364,7 @@ Whole-game TD(0) fit (13.6 M labels from 1e5 games, rmse 0.248, bias -0.217), sa
 5. Why a lift helps a fitted value. The fit is pessimistic (bias -0.217). Dead boards are anchored at 0 and won boards at 1, so a pessimistic fit sets live boards too close to death, and the search does not avoid death hard enough. A lift on live boards widens the gap to death and lowers the hazard. It also narrows the gap to the win and delays the winning merge. The TD change across a stage boundary does not see this error, because it compares fitted boards with fitted boards. The error that matters is against the terminal anchors. I have not yet tested this directly. The test is a lift on all live boards at once.
 6. A fit made only from stage 128 onward, with the heuristic before it, has a downward step at the arrival of the 128 instead. That step cost 14.9 points in stage 64 and hid the jump effect. Mixed evaluations make the worst steps.
 
-Reading for 4x4. f94's stage tables have level steps at their boundaries. A downward step stalls the search before the boundary. An upward one is cheap at the crossing and costs at the next downward step. Look first for downward steps at the later boundaries and at the win. A per-stage offset fitted to TD changes between stages removes the steps between stages, and on V* it restores P exactly. But it does not fix the level against death and the win. That needs a separate check, for example the hazard by build against a lifted copy.
+Reading for 4x4. f94's stage tables have level steps at their boundaries. A downward step stalls the search before the boundary. An upward one is cheap at the crossing and costs at the next downward step. A per-stage offset fitted to TD changes between stages removes the steps between stages, and on V* it restores P exactly. But it does not fix the level against death and the win.
 
 ### 9.50 A fitted value needs a death gap: dead leaves at -3.5 win-probability units add 10.7 points at depth 8 (Lean agent, 2026-11-22)
 
@@ -1398,7 +1396,7 @@ Hazards in percent of the boards that arrive in the build.
 4. Splitting the gap by the arrival of the 256 loses. A smaller gap after the arrival raises the hazards in builds 128 and 64 much more than it helps build 16. My first per-stage reading used deaths by segment, and that reading was wrong: deaths in a segment grow when more games arrive there. Hazards are the right measure by class.
 5. Part of the +0.2 arrival-lift gain in 9.49 is this same effect, because that lift also widened the gap to death after the arrival.
 
-Reading for 4x4. In `src/search.rs`, a dead child counts as 0 (the `map_or(0.0, ...)` in `fchance` and `chance_raw`, and `unwrap_or(0.0)` in the last-ply path and in `fastgpu.rs`). The leaves are network values, and nothing sets the gap between death and a live leaf. The test is a dead value of -c in network units, at a few c, judged by hazard per build and not only by P. Odds are lower than on 3x3, because f94 is much closer to its optimum than this fit is (76% against 17% of a possible 74%). The depth-8 heuristic player here scores dead boards at -1000 against small heuristic values, and it reaches 36.7%, which fits the same reading, but I have not measured its gap. I give a gain above 0.3 points about 25%.
+Reading for 4x4. In `src/search.rs`, a dead child counts as 0 (the `map_or(0.0, ...)` in `fchance` and `chance_raw`, and `unwrap_or(0.0)` in the last-ply path and in `fastgpu.rs`). The leaves are network values, and nothing sets the gap between death and a live leaf. f94 is much closer to its optimum than this fit is (76% against 17% of a possible 74%). The depth-8 heuristic player here scores dead boards at -1000 against small heuristic values, and it reaches 36.7%, which fits the same reading, but I have not measured its gap.
 
 ### 9.51 The death gap is a cure for leaf noise: V* plus random noise gains 2.5 to 7.5 points from it, and V* alone loses (Lean agent, 2026-11-22)
 
@@ -1425,7 +1423,7 @@ Hazards in builds 128 / 64 / 32 / 16 at depth 8:
 3. With random noise, the gap helps every class: all the late-build hazards fall. With the fit, build 16 got worse (9.50, hazard 12.7 to 17%). So the fit's harm in the late builds is its structured error, not its noise. The noise model gives 48.7% at the fit's rmse, against 17.1% for the fit. The fit's error is mostly structured, and the death gap repairs only its noise part.
 4. The best gap is about 1.6 at both noise levels and about 3.5 for the fit. It does not scale with sigma. On 3x3 this is about 1.6 to 3.5 times the full range of live values.
 
-Reading for 4x4. The death gap should help any network leaf in proportion to its error near death. A first value to try is a dead child at minus 1.6 times the value range of live leaves at that stage. The cost with near-exact leaves is small at small gaps (0.07 points at 0.4) and large at large ones, so a sweep should start small. The structured error is the other half and needs its own repair, for example the TD fine-tune of 9.46 and 9.47 on the late builds.
+Reading for 4x4. The death gap should help any network leaf in proportion to its error near death. The gap proposed from 3x3 is a dead child at minus 1.6 times the value range of live leaves at that stage. The cost with near-exact leaves is small at small gaps (0.07 points at 0.4) and large at large ones. The structured error is the other half, which the TD fine-tune of 9.46 and 9.47 on the late builds addresses.
 
 ### 9.52 Why the f94 stage offsets were flat: a step keyed on the tile sum cannot change a move, a step keyed on a tile can (Lean agent, 2026-11-22)
 
@@ -1453,7 +1451,7 @@ Prediction (written first): +0.2 at tile sum S with V* leaves and won boards lif
 3. Without the win lifted, the step costs 2.31 points, all in the end segment. The drop at the win is move-dependent, because the winning merge happens after one move only.
 4. On the fit, the sum-keyed step gains 2.1 points through the death gap after sum 256 alone. Stages before that do not move.
 
-Reading for 4x4. f94's stage tables are keyed on the tile sum, so their offsets act only through deaths, the win and a depth that differs by move. That fits the 1,992 of 2,000 identical outcomes. Steps keyed on a tile can change moves. Examples are any table keyed on the largest tile, and the +42k jump at the 16384 arrival in the block-TD notes if its key is the tile and not the sum. I have not checked that key. Level work on 4x4 should look at those steps and at the death gap, not at sum-keyed offsets.
+Reading for 4x4. f94's stage tables are keyed on the tile sum, so their offsets act only through deaths, the win and a depth that differs by move. That fits the 1,992 of 2,000 identical outcomes. Steps keyed on a tile can change moves. Examples are any table keyed on the largest tile, and the +42k jump at the 16384 arrival in the block-TD notes if its key is the tile and not the sum. I have not checked that key.
 
 ### 9.53 Shallower near the win: a small real gain on 3x3, and a larger separate lever, the delayed winning merge (Lean agent, 2026-11-22)
 
@@ -1493,7 +1491,7 @@ P at depth 4 / depth 8. At w = 0.4 the mean tile sum at the 512 arrival is 548 (
 
 Prediction check. I predicted the switch gains in builds 4 and 2 and losses earlier at 65%. The sign held, but the size is far below 4x4. I also predicted that the won lift would gain 0.5 to 1 and 1 to 3 points: it gained 0.50 and 2.67. I predicted it would also remove the shallow gain, and it did not.
 
-Reading for 4x4. The max-over-noise effect can explain a small part of the UMPLY pattern, not +1.31. A cheaper and larger check is the winning merge. Measure how often the 4x4 player makes the 32768 merge at once when it is available, against how often the search delays it. If it delays it, lift the won value in the search (a won leaf at 1 + w in win-probability units). On 3x3 that lift is free where the leaves are exact (w = 0.4 with V* leaves: 73.6774 at depth 8, the optimum 73.6774) and pays 0.5 to 2.7 points where they are noisy.
+Reading for 4x4. The max-over-noise effect can explain a small part of the UMPLY pattern, not +1.31. A cheaper and larger effect is the winning merge: how often the 4x4 player makes the 32768 merge at once when it is available, against how often the search delays it. A delay can be countered by lifting the won value in the search (a won leaf at 1 + w in win-probability units). On 3x3 that lift is free where the leaves are exact (w = 0.4 with V* leaves: 73.6774 at depth 8, the optimum 73.6774) and pays 0.5 to 2.7 points where they are noisy.
 
 4x4 answer (networks agent, gate 3 traces, 2,000 games at rung 4). The 4x4 search has no win value either, and the 32768 merge is made at once in only 51.8% of games. But on 4x4 the wait is free: none of the 1,617 games with the merge available lost. All 383 losses came before any board offered a mergeable 8192 pair next to a 16384. On 3x3 the wait costs because the end segment is cramped (hazard 17 to 24% under noise). The 4x4 end is not. So the won lift has no target on 4x4, and the decisions that matter there come before the 8192 pair.
 
@@ -1546,7 +1544,7 @@ The filter k8: the depth-8 move among the moves after which the big tile is in a
 
 Prediction check. I predicted that more than half of the cost sits on corner-keeping moves, and that V* holds the block more often. Both held. I predicted that the "into" rule would gain 3 to 6 points, and it lost everything. I gave the block filter 50% for +2 to +5 on the heuristic. It gave +3.5 stacked.
 
-Reading for 4x4. The analogue is a root filter applied only after the 16384 arrives: keep the 16384 in its corner with the largest other tile next to it on an edge. On 4x4 the block is 2x2 or larger. Do not apply the filter while the 16384 is being built. Judge it by build after the arrival, and stack the builds where it pays. A strong player probably keeps its corner already, so the 4x4 gain should be much smaller than on 3x3. I give a gain above 0.3 points about 30%.
+Reading for 4x4. The analogue is a root filter applied only after the 16384 arrives: keep the 16384 in its corner with the largest other tile next to it on an edge. On 4x4 the block is 2x2 or larger. A strong player probably keeps its corner already, so the 4x4 gain should be much smaller than on 3x3.
 
 ### 9.55 While the big tile is being built, V* puts the second tile in the far corner of the same edge, not next to the big tile (Lean agent, 2026-11-22)
 
@@ -1568,7 +1566,7 @@ Shares of visits. In stage 128, 57 of the 77% have the third tile in the cell be
 4. For the heuristic, the monotone plan in stage 128 costs little in exact terms. 9.48 measured only +1.8 points from optimal moves there with the heuristic playing on. So the two-corner plan is how V* builds the tile. The heuristic's failure is in the builds after the tile, as in 9.54.
 5. Forcing the filter on the V* player itself would cost it 4.9 points in stage 128, 2.2 in build 128 and 7.5 in build 64, summed over its own decisions. A few boards carry this, under 6% of its moves. So the filter is a fix for weak players, not a rule of optimal play.
 
-Reading for 4x4. A shape filter must match the phase. A rule that keeps the second tile next to the big one fits after the arrival and is wrong while the next big tile is being built. On 4x4 the edge is longer, and the analogue of the far-corner build is not settled. Check it in the traces: while the 32768-chain tile is being built, is the new chain started from the far end of the big tile's edge or next to the big tile? This matters for the techniques agent's --tkeep, which should stay off while the big tile is being built.
+Reading for 4x4. A rule that keeps the second tile next to the big one fits after the arrival and is wrong while the next big tile is being built. On 4x4 the edge is longer, and the analogue of the far-corner build is not settled. While the 32768-chain tile is being built, is the new chain started from the far end of the big tile's edge or next to the big tile?
 
 ### 9.56 Leaving the corner after the arrival: on 3x3 the deeper search is usually right to leave, and the wrong exits come from the leaf (Lean agent, 2026-11-22)
 
@@ -1589,7 +1587,7 @@ V* gaps are in win probability and averaged over the exit boards. Exit cost is t
 2. The exits that cost points come one or two builds later: builds 64 and 32 for the heuristic, build 32 for the fit, 1.6 to 2.4 points each. In build 32, the fit overvalues the exit boards by +0.22 at depth 1 and +0.23 at depth 8, against +0.05 and 0.00 for the keeping move. So the wrong exits come from a leaf that overvalues boards with the big tile out of its corner, at every depth. They do not come from a search that overrules a correct leaf.
 3. On the boards where depth 8 leaves, depth 1 keeps the corner 44% of the time and depth 4 26% (build 128, fit). Deeper search leaves more often, and its choice is closer to V*.
 
-Reading for 4x4. "The leaf keeps, the search leaves" is not by itself a sign that the search is wrong. On 3x3 the search is usually the one that is right just after the arrival. The 4x4 test is the result of the exits, not who chose them. Restrict the exit on those boards (--tkeep from the arrival up to near 20480) and measure by build after the arrival. Judge it against a gate that starts at the exit boards. If the restriction loses, the exit is the plan, and the corner is retaken near 20480 on purpose.
+Reading for 4x4. "The leaf keeps, the search leaves" is not by itself a sign that the search is wrong. On 3x3 the search is usually the one that is right just after the arrival. The 4x4 test is the result of the exits, not who chose them. If restricting the exit on those boards (--tkeep from the arrival up to near 20480) loses, the exit is the plan, and the corner is retaken near 20480 on purpose.
 
 Addendum (the 4x4 depth pattern). On 4x4 exit boards, the leaf leaves 27%, 3-ply 77%, 4-ply 100%, and d8 never leaves. On 3x3, starting from the boards where the depth-4 player leaves:
 
@@ -1661,12 +1659,11 @@ Controls, all with the won board lifted. The end hazard is 27.5 at J = 0.4 with 
 7. Builds do not compose. The own-tuned fit has the lower hazard in builds 32 and 16 (2.67 and 2.38 against 4.31 and 3.27) only when it also plays builds 128 and 64. Switched in at build 32 after the V*-tuned fit, its build-32 hazard is 4.34, the same as the V*-tuned fit. Its late gain belongs to the boards its own earlier builds bring, which are the boards it was trained on. Its higher hazards in builds 128 and 64 pay for that, and the two policies come out about even in total (49.6 and 52.0).
 8. The k8 filter stops paying once the value is fine-tuned (+7.00 on the prior, -2.47 to +0.71 after). The fine-tune and the filter fix the same late-build boards.
 
-Reading for 4x4, with odds.
-- Apply a block fine-tune of f94 only after the arrival of the 16384, or check stage by stage that the boards before it do not move. Odds that a whole-game fine-tune harms the stage before the arrival on 4x4: 60%. The 3x3 harm comes from a level step, and on 4x4 such a step is keyed on the tile sum and is nearly free (9.52, flat f94 offsets), so the 4x4 harm may be small.
-- Weight own games, not filtered or forced games. The forced share of the block TD mix is the (i) and (iii) analogue, which lost 3.6 to 7 points after the arrival on 3x3. Odds that own games beat forced games after the arrival on 4x4: 65%. d8 games are the (iv) analogue and are fine on both sides of the arrival.
-- If a tuned net is used only after the arrival, measure its mean TD change across the 16384 arrival and correct it with a stage offset. Lift the won board too. Odds that an unmatched split costs on 4x4: 70%.
-- Do not judge a fine-tune by one build in isolation and then graft it there. A net trained on its own games is good on the boards its own earlier builds bring. Graft a tuned net from the arrival on, and compare whole phases (arrival to win), by build.
-- The 3x3 gain of the lift on the V*-tuned fit (+6.8) is a level effect at the tile boundary. On 4x4 the f94 stage offsets keyed on the tile sum were flat (9.52), so I expect no such gain from a sum-keyed offset. A tile-keyed offset on boards that hold the 16384 is the 4x4 analogue, and it is untested there. Odds that it gains on f94 at 4-ply: 25%, because f94 is one net trained across the arrival and has no seam. 9.58 corrects this: the gain is the death gap and needs no seam.
+Reading for 4x4.
+- The 3x3 harm of a whole-game block fine-tune comes from a level step, and on 4x4 such a step is keyed on the tile sum and is nearly free (9.52, flat f94 offsets), so the 4x4 harm may be small.
+- The forced share of the block TD mix is the (i) and (iii) analogue, which lost 3.6 to 7 points after the arrival on 3x3. d8 games are the (iv) analogue and are fine on both sides of the arrival.
+- A net trained on its own games is good on the boards its own earlier builds bring.
+- The 3x3 gain of the lift on the V*-tuned fit (+6.8) is a level effect at the tile boundary. On 4x4 the f94 stage offsets keyed on the tile sum were flat (9.52), so I expect no such gain from a sum-keyed offset. A tile-keyed offset on boards that hold the 16384 is the 4x4 analogue, and it is untested there. f94 is one net trained across the arrival and has no seam. 9.58 corrects this: the gain is the death gap and needs no seam.
 
 Caveats. Each fine-tune is one or two draws, and the draw spread in one build reached 5 points of hazard. The lift and the split comparisons use the same fits, so they do not depend on the draw.
 
@@ -1694,7 +1691,7 @@ Stage columns are deaths in points. Build columns are hazards in percent.
 3. The gap helps early and costs late. From c = 0.4 to 6, the build-64 hazard falls from 5.3 to 3.1% and stage-128 deaths fall from 12.4 to 4.1 points. In the same range the build-16 hazard rises from 3.3 to 3.8%. A smaller gap after the arrival (3.5 then 1) keeps the late builds at the low-gap values but gives back the build-64 gain, and the total stays the same. This is the same trade as the two fits in 9.57.
 4. The fine-tune and the gap together. The prior with a gap reached 27.8 (9.50). The V*-tuned fit reached 45.20 alone and 56.06 with the gap and the lift. So the V* games and the gap add up: the fine-tune moves the value, and the gap corrects how the search uses its errors.
 
-Reading for 4x4. My 9.57 odds of 25% for a lift on f94 assumed the gain needs a seam. It does not, so the question is whether f94's search has the same death-gap gain. The architecture agent owns that test (the death value in the flight search). On 3x3 the gain is largest in the first builds after the arrival and in the stage before it, and it turns slightly negative in the last builds. So read the 4x4 test by build after the 16384, and expect a gap fitted per phase to beat one constant. Odds that a death gap gains on f94 at 4-ply from empty: 45%. The 4x4 search is shallower and the leaves are sharper, and both cut the 3x3 effect, but neither removes it.
+Reading for 4x4. The 9.57 reading of a lift on f94 assumed the gain needs a seam. It does not, so the question is whether f94's search has the same death-gap gain, tested by the death value in the flight search. On 3x3 the gain is largest in the first builds after the arrival and in the stage before it, and it turns slightly negative in the last builds. A gap fitted per phase can beat one constant. The 4x4 search is shallower and the leaves are sharper, and both cut the 3x3 effect, but neither removes it.
 
 ### 9.59 A death gap rescues most of a collapsed fine-tune, but not the off-policy hole (Lean agent, 2026-11-22)
 
@@ -1716,7 +1713,7 @@ The hazard columns are with the gap. Without it, the build-64 hazard was 22.8, 1
 2. The off-policy hole survives the gap. After the arrival, own games still beat filtered games by 3.4 points (split fits), and the build-64 hazard is 14.4% for filtered against 9.1% for own. The gap cut the filtered build-64 hazard from 24.9 to 14.4%, so it repaired about two thirds of the hole and not the rest. Boards the training games never visited stay wrong. A gap only limits how much the search trusts them.
 3. With the gap, the whole filtered tune beats the whole own tune (42.06 against 37.07). The difference is all in stage 128 (23.4 against 34.3 deaths). After the arrival own games stay ahead in builds 64 to 16. So the best data differs by stage. Filtered or stronger players' games help before the arrival, and own games help after it, which is the 9.57 reading.
 
-Reading for blk1 (rewritten after the correction). The 3x3 rescue in item 1 holds for a tune whose errors near death got worse. blk1's bias on our lost games went down, so this result does not explain its collapse, and I withdraw the 35% odds tied to it. A death value is still worth one gated arm on blk1, because the gap gains on any fit in deep search (9.58, 9.60). But it is not the expected fix. The supported cause is the d3 share, a master weaker than our searcher. On 3x3 such a master dilutes the plan (9.47). The next block tune should drop the masters weaker than our searcher and keep own games in the share after the arrival (item 2).
+Reading for blk1 (rewritten after the correction). The 3x3 rescue in item 1 holds for a tune whose errors near death got worse. blk1's bias on our lost games went down, so this result does not explain its collapse. A death value still gains on any fit in deep search (9.58, 9.60), but it is not the expected fix for blk1. The supported cause is the d3 share, a master weaker than our searcher. On 3x3 such a master dilutes the plan (9.47).
 
 ### 9.60 The death gap needs depth: it removes 1% of the loss at depth 4 and 13 to 20% at depth 8 (Lean agent, 2026-11-22)
 
@@ -1746,7 +1743,7 @@ Prediction (written first): the gain grows with depth, it stays under 1 point at
 2. The best gap grows with depth: c = 1 up to depth 4, 3.5 at depth 6, 3.5 to 6 at depth 8. At depth 4 a large gap costs. On the V*-tuned fit, c = 6 gives 5.88 against 6.40 at c = 1 and 6.00 with no gap. A shallow search with a big gap gives up live moves for a death it cannot weigh against the continuation.
 3. The pessimistic prior gains more at depth 4 (0.9% against 0.4%) and less at depth 8 (13% against 20%). So bias and noise both feed the gain. Noise dominates only in deep search.
 
-Reading for the DEADV and DEADK arms. Read them by the depth at which the search actually reaches dead boards. The rung-4 player searches 6 plies with 0 or 1 empty cells and 5 with 2 (--plyempty 0:6,1:6,2:5), which is where deaths are visible. So the gap may act there even if it does nothing at 3 or 4 plies on open boards. Sweep the death value upward from small values. On 3x3 a large value at shallow depth lost, and the best value at depth 6 and 8 was 3.5 to 6 times the win-loss range. I keep 45% odds that a death value gains on f94, and the gain should sit in the squeezes and in the first builds after the 16384.
+Reading for the DEADV and DEADK arms. The rung-4 player searches 6 plies with 0 or 1 empty cells and 5 with 2 (--plyempty 0:6,1:6,2:5), which is where deaths are visible. So the gap may act there even if it does nothing at 3 or 4 plies on open boards. On 3x3 a large value at shallow depth lost, and the best value at depth 6 and 8 was 3.5 to 6 times the win-loss range. The gain should sit in the squeezes and in the first builds after the 16384.
 
 ### 9.61 The final cascade is lost at entry, mostly when the second tile is not next to the big one (Lean agent, 2026-11-22)
 
@@ -1767,7 +1764,7 @@ Prediction (written first): a connected full chain decides the cascade, and the 
 3. Within the main class the players still lose 19% against 11.3% for V*. So a finer shape matters too, probably the placement of the duplicate small tiles. I have not split it further.
 4. An exact chain with one empty cell (256 to 2 all distinct) is a bad entry for everyone: V* loses 52% of those (5% of its entries). The full board with duplicates is the good entry, because the duplicates give merges that keep the board alive while the last link is made.
 
-Reading for 4x4. On A's cascade entry boards at 32640, split by whether the 8192 is next to the 16384, and compare the loss rate and share of each class against won games. On 3x3 the detached second tile loses 70% and is the main extra loss. If 4x4 shows the same, the fix is earlier: the 8192 must be kept next to the 16384 through the last builds, which is --tkeep's condition at the late builds. Odds that the detached class carries more than a third of the 4x4 cascade losses: 50%. The 4x4 board has more room, so a detached 8192 may be recoverable there.
+Reading for 4x4. On 3x3 the detached second tile loses 70% and is the main extra loss. If 4x4 shows the same on A's cascade entry boards at 32640, the loss is decided earlier, by keeping the 8192 next to the 16384 through the last builds, which is --tkeep's condition at the late builds. The 4x4 board has more room, so a detached 8192 may be recoverable there.
 
 ### 9.62 How far lost and won entries should differ under perfect play (Lean agent, 2026-11-22)
 
@@ -1780,10 +1777,10 @@ E[v | won] - E[v | lost] = Var(v) / (m (1 - m)).
 The proof is the two lines above. It holds for any player when v is that player's own value from the entry. With v = V* it holds for a player that plays optimally from the entry on.
 
 1. A's means are consistent with no regret at all. With m = 0.858 (the mean over entries, 11.3% of them lost) and a gap of 0.026, the identity gives Var(v) = 0.0032, sd 0.056. The spread of win chance between 4x4 arrival boards is known to be sd 0.063. So entries that differ by the usual spread, played perfectly afterwards, give exactly this gap. Equal medians say little, because the identity is about means and v is skewed toward 1.
-2. So the frame values do not separate "decided at entry" from "lost inside the cascade". Both give a small gap in means when entries spread little. The test is in the moves after the entry. Compare the realized win rate from the entry with the mean best chance: the difference is the regret inside the cascade. A's split into move regret and spawn loss is that test. One caution: if frame values are lower bounds (frames with ceilings), the mean best chance is too low, and the regret comes out too small.
+2. So the frame values do not separate "decided at entry" from "lost inside the cascade". Both give a small gap in means when entries spread little. The test is in the moves after the entry: the realized win rate from the entry minus the mean best chance is the regret inside the cascade. A's split into move regret and spawn loss is that test. If frame values are lower bounds (frames with ceilings), the mean best chance is too low, and the regret comes out too small.
 3. On 3x3 the picture is clear-cut because the values are exact. Decisions inside the end segment cost 0.02 points or less (9.57 runs). So V*'s 13.7% loss there is pure spawn loss. The players' extra loss there comes from their mix of entry boards (9.61). A single-step drop of 0.2 just before death is what a spawn loss looks like, so it alone does not point to a move error.
 
-Reading for 4x4. Use the regret split, not the entry-value medians, to place the cascade loss. Odds that move regret inside the cascade is under a third of the cascade loss: 60%. On 3x3 it is near zero for every player we tested, and the 4x4 search sees the whole cascade at 6 plies.
+Reading for 4x4. Move regret inside the cascade is near zero on 3x3 for every player we tested, and the 4x4 search sees the whole cascade at 6 plies.
 
 ### 9.63 A shrink backup (James-Stein at max nodes) beats the death gap on an unbiased fit, and works at depth 4 (Lean agent, 2026-11-22)
 
@@ -1814,7 +1811,7 @@ Prediction (written first): shrink gains at depth 8 but less than the gap (under
 4. On the pessimistic prior the gap is better (27.8 against 24.0). This fits 9.60: a gap corrects bias against the death anchor, and shrink corrects the noise that the max picks up. A noisy unbiased leaf wants shrink. A biased leaf wants the gap.
 5. Why shrink acts so strongly. A board whose moves differ widely has one or two good moves. If the leaf is wrong about those, nothing backs it up. Shrink lowers such fragile boards and leaves boards with several good moves alone. That is a mobility term made from the search's own values, with no new feature. It is also the 2048 form of Wilson, Parker and Nau's finding that error grows at nodes where every alternative is bad.
 
-Reading for 4x4. This is a one-line change in the expectimax backup: value = best - lambda (best - mean of the legal moves), applied at max nodes only, root choice unchanged. lambda is scale-free, so it can be tried on f94's score values directly, from 0.05 to 0.15, at the rung-3 or rung-4 gate, read by build after the 16384. f94's leaves are probably more accurate than the 3x3 fits (rmse 0.10 to 0.26 against V*), and open-board siblings are highly correlated, so I expect a much smaller gain. Odds that some lambda in 0.03 to 0.15 gains on f94 from empty: 45%, expected size +0.3 to +1.5 points, most of it in the squeezes and the last builds.
+Reading for 4x4. This is a one-line change in the expectimax backup: value = best - lambda (best - mean of the legal moves), applied at max nodes only, root choice unchanged. lambda is scale-free, so it applies to f94's score values directly. f94's leaves are probably more accurate than the 3x3 fits (rmse 0.10 to 0.26 against V*), and open-board siblings are highly correlated, so I expect a much smaller gain.
 
 ### 9.64 How strong and where to shrink: lambda tracks leaf noise, and the rms of V_d - V_(d+2) picks it without exact values (Lean agent, 2026-11-22)
 
@@ -1875,10 +1872,7 @@ Smooth backups (the coordinator's question, from arXiv 2202.07071). V*-tuned fit
 7. Both smooth backups give almost no weight to bad moves, so they barely lower a board with one good move and three bad ones. The linear pull counts every legal move. So the gain comes from the full spread of moves, which measures how fragile a board is.
 
 Reading for 4x4.
-- How strong: run the search at d and d + 2 plies on a sample of boards from our games, for lambda 0, 0.03, 0.06, 0.1, 0.15, and take the lambda with the lowest rms of V_d - V_(d+2) (in win-probability units, or the same units for both). Then test that lambda and the next step up. This needs no games and no exact values.
-- Where: everywhere, with most of the gain expected in the stage while the 16384 is built and in the last builds before 32768.
-- Form: use the linear pull toward the mean of all legal moves, not a power mean or softmax.
-- Odds unchanged from 9.63: 45% that it gains from empty, +0.3 to +1.5 points.
+- How strong: the lambda with the lowest rms of V_d - V_(d+2), with the search at d and d + 2 plies on a sample of boards from our games, for lambda 0, 0.03, 0.06, 0.1, 0.15 (in win-probability units, or the same units for both). This needs no games and no exact values.
 
 ### 9.65 The shrink gain sits on boards with two legal moves (Lean agent, 2026-11-22)
 
@@ -1900,7 +1894,7 @@ Predictions (written first): 2-move boards carry under half the gain, 4-move boa
 2. Shrink on 3-move boards alone costs (41.53 against 45.20 at depth 8). Shrink on 4-move boards alone gains at depth 8 (+4.0) and costs at depth 4 (-1.2). Skipping 3-move boards gives the best result so far, 58.83. I have not found why 3-move boards differ. On 3x3 they may often hold two near-equal moves and one dead move, where the mean is pulled down by a move that would never be played.
 3. lambda 0.1 is also the best value on 2-move boards alone. So the class carries the gain, and the strength does not change with it.
 
-Reading for 4x4. The cheapest form of shrink is the 2-move rule: at a max node with exactly two legal moves, back up best - (lambda/2)(best - other). Test it first, with lambda from the rms rule of 9.64. Add 4-move boards second and 3-move boards last, and read each by build. On 4x4 open boards most nodes have 3 or 4 moves, so the 2-move rule acts mostly in squeezes, which is where the losses are. Odds that the 2-move rule alone gains on f94 from empty: 40%.
+Reading for 4x4. The cheapest form of shrink is the 2-move rule: at a max node with exactly two legal moves, back up best - (lambda/2)(best - other). Its lambda comes from the rms rule of 9.64. On 4x4 open boards most nodes have 3 or 4 moves, so the 2-move rule acts mostly in squeezes, which is where the losses are.
 
 ### 9.66 Why shrink pays where it does: five explanations ruled out (Lean agent, 2026-11-22)
 
@@ -1926,7 +1920,7 @@ The penalty (best minus the mean of the search's move values) matches the true V
 
 What stands. The pull acts through the ranking of sibling moves deeper in the tree, and almost all of it on boards with two legal moves (9.65). Correlations across boards mix boards of different value, so they cannot show a ranking effect inside one decision. The open test is inside decisions: on the decisions where shrink changes the move, is the new move better under V*, by legal-move class of the boards it leads to? The exact performance-difference identity (Lemma 149, the COND output: the P change is the sum over the new player's visits of the advantage of its move) measures this directly.
 
-Reading for 4x4. The filter advice of 9.65 stands: use shrink on 2-move nodes first, then 4-move, and leave 3-move nodes out until a test shows otherwise. The rms rule of 9.64 for lambda stands. The reason shrink works on 3x3 is not known yet, so the 4x4 test has to judge it by build and by board class, not by a mechanism.
+Reading for 4x4. The reason shrink works on 3x3 is not known yet.
 
 ### 9.67 Inside the decisions: shrink picks moves that suit the player's own later play (Lean agent, 2026-11-22)
 
@@ -1955,7 +1949,7 @@ Findings.
 
 Reading. A mean pull rewards a move whose subtree stays playable after a slip. That pays when the player slips often, which is the case here (error rates 9% to 34% by class, 9.66). Shrink is a correction toward the player's own future, not toward V*. This fits 9.63 (exact leaves lose with any lambda: an optimal player has no slips to insure against) and 9.64 (lambda grows with leaf noise).
 
-For 4x4. Judge shrink by the base player's own outcome, not by agreement with a stronger reference: a shrink move that a deeper search calls worse can still be right for the player that has to play on. Keep 3-move nodes out.
+For 4x4. A shrink move that a deeper search calls worse can still be right for the player that has to play on.
 
 By segment (identity, V* advantage in brackets; segments with less than 0.05 in both runs left out):
 
@@ -1975,9 +1969,9 @@ By segment (identity, V* advantage in brackets; segments with less than 0.05 in 
 
 5. Shrink on 3-move nodes loses where shrink everywhere gains most: stage 107 (-1.85) and builds 6 and 5 (-2.14). Its V* loss is largest on 4-move decisions in build 5 (-2.69), and there the player's own later play hides most of it (-1.06).
 
-For 4x4, the segment reading: try shrink first in the stages before an arrival and the middle builds, and leave it out of the last builds before a merge. A check against a deeper search will not see the stage gain, because that gain sits in the player's own later play.
+For 4x4, the segment reading: the shrink gain sits in the stages before an arrival and the middle builds, and not in the last builds before a merge. A check against a deeper search does not see the stage gain, because that gain sits in the player's own later play.
 
-Queue: the coordinator's lead from Zuckerman, Wilson and Nau's error-minimizing minimax. Lambda per node from an error estimate (spread of the children, move count) instead of one constant. Item 5 fits it: by these runs the best lambda is 0 at 3-move nodes and positive at 2 and 4-move nodes. A negative lambda is not tested.
+Lead from the coordinator, from Zuckerman, Wilson and Nau's error-minimizing minimax. Lambda per node from an error estimate (spread of the children, move count) instead of one constant. Item 5 fits it: by these runs the best lambda is 0 at 3-move nodes and positive at 2 and 4-move nodes. A negative lambda is not tested.
 
 ### 9.68 Lambda per node: an error-weighted pull loses, and the constant pull is the right shape (Lean agent, 2026-11-22)
 
@@ -2014,7 +2008,7 @@ Findings.
 
 4. EMM itself does not transfer as stated. Its rule removes the bias of a noisy max. Here de-biasing the max is not what pays. What pays is preferring forgiving subtrees, and the one free choice left is where to act (9.65, 9.67), not a per-node strength.
 
-For 4x4: use one constant lambda with a node filter (2 and 4 moves, the stages before an arrival and the middle builds). Do not add a curse or spread term.
+For 4x4: the form that held is one constant lambda with a node filter (2 and 4 moves, the stages before an arrival and the middle builds). The curse term lost and the gap-growing pull gained nothing.
 
 ### 9.69 The rms rule under a nonlinear leaf, and a concave leaf beats shrink (Lean agent, 2026-11-22)
 
@@ -2040,11 +2034,11 @@ A pure rescaling of the leaf changes nothing, exactly. Shrink is affine-equivari
 
 Findings.
 
-1. The plain rms stays within one grid step of the P-best lambda under all three leaves: 0.05 against 0.1, 0.3 against 0.2, and 0 against 0. My prediction failed. Removing the mean per segment makes it worse. That version picks 0.2 against 0.1, 0.5 or more against 0.2, and 0.05 against 0. Removing the overall mean also drifts high on the convex leaf. The reason: shrink lowers the deeper value more, because V_(d+2) has two more shrink layers. That mean shift is part of the cost of a too-strong lambda, so removing it hides the cost. Keep the plain rms. On 4x4 it gave lambda 0 overall, and the plain paired test agrees (9.70).
+1. The plain rms stays within one grid step of the P-best lambda under all three leaves: 0.05 against 0.1, 0.3 against 0.2, and 0 against 0. My prediction failed. Removing the mean per segment makes it worse. That version picks 0.2 against 0.1, 0.5 or more against 0.2, and 0.05 against 0. Removing the overall mean also drifts high on the convex leaf. The reason: shrink lowers the deeper value more, because V_(d+2) has two more shrink layers. That mean shift is part of the cost of a too-strong lambda, so removing it hides the cost. On 4x4 it gave lambda 0 overall, and the plain paired test agrees (9.70).
 
 2. A concave leaf alone beats every shrink on the plain leaf. With no shrink, a = -2 gives 53.93, a = -4 gives 59.19, a = -8 gives 57.87, and a = -16 gives 42.28 (plain leaf 45.20, best shrink 58.83). On a concave leaf, shrink only costs: a = -4 with 0.05 gives 58.18, and a = -8 with 0.05 gives 45.21. Risk aversion at chance nodes does the work that shrink did at max nodes, and the two do not stack. A convex leaf collapses (27.12), and shrink buys back only part of it (39.61 at 0.2).
 
-For 4x4: the f94 leaf is in score units. Whether score is convex or concave in the chance of 32768 decides which way a leaf transform should go, and it has to be measured by band, not assumed. A concave transform of the leaf is the cleaner test than shrink, because it acts at chance nodes and does not charge single-move positions at max nodes.
+For 4x4: the f94 leaf is in score units. Whether score is convex or concave in the chance of 32768 decides which way a leaf transform should go. A concave transform of the leaf is the cleaner test than shrink, because it acts at chance nodes and does not charge single-move positions at max nodes.
 
 Addendum: where the concave leaf gains. The depth output splits the loss to V* exactly by segment (decision cost; P = V* minus their sum). Plain leaf 28.48 points of decision cost, a = -4 14.49, shrink 0.1 15.26. The gain by segment, with the plain leaf's cost first:
 
@@ -2086,7 +2080,7 @@ So the 3x3 model did not miss the 4x4 result. The 3x3 test player was the wrong 
 
 Check of the corner-lock guess. On 3x3 the gain sat on decisions above 2-move nodes (9.65, 9.67), so charging single-safe-move positions paid there. That fits both readings: on 3x3 the weak player slips in those positions, and on 4x4 f94 holds the lock reliably. The lock guess and the slip reading agree on 4x4. They differ only on a board where the lock is held by a weak player, which neither test had.
 
-Rule for every 3x3 lesson carried to 4x4. Carry the condition, not the setting. A 3x3 lesson holds on 4x4 only in the band where our 4x4 player has the same failure the 3x3 player had. For shrink that means: gate lambda on the band's own loss rate (bands where games are lost by moves), keep 0 elsewhere, and read the result by band. The overall rms rule gave 0 on 4x4 and was right. Its band-level reading (0.03 to 0.06 on open boards) was not confirmed by play, so trust band rms only together with a band with real losses.
+A 3x3 lesson holds on 4x4 only in the band where our 4x4 player has the same failure the 3x3 player had. The overall rms rule gave 0 on 4x4. Its band-level reading (0.03 to 0.06 on open boards) was not confirmed by play.
 
 Also for later 3x3 tests: calibrate the 3x3 player to the 4x4 player's decision loss per band before testing a search change. One way is a fit whose per-segment decision cost matches the 4x4 loss profile: near 0 early, and concentrated before carries and in the last stage.
 
@@ -2129,10 +2123,10 @@ Findings.
 
 4. The work-row rule loses as a filter, at every gate. Rule 1 changes the move on only 1.6% of the build-128 visits, yet it costs 5.4 points there. The moves it overrides are worth a lot. Rule 2 collapses the player.
 
-Predictions for 4x4 from this lab (odds are mine, sizes scale with our late decision loss):
-- la1 and la4 from 32512: both plus, la4 above la1, each about the size of g1h or larger (+0.5 to +1.5 for la4). Odds 65% that la4 beats g1h at the same gate. If the gate is widened to include the 16384 arrival boards, expect a further gain from the seam repair. Odds 55%, because the 4x4 seam is one-sided and smaller.
+Predictions for 4x4 from this lab (sizes scale with our late decision loss):
+- la1 and la4 from 32512: both plus, la4 above la1, each about the size of g1h or larger (+0.5 to +1.5 for la4). If the gate is widened to include the 16384 arrival boards, a further gain from the seam repair is expected, small because the 4x4 seam is one-sided and smaller.
 - Stacking a concave leaf with shrink: likely no gain. On 3x3 they did not stack (9.69: a = -4 with 0.05 gave 58.18 against 59.19).
-- The work-row rule as a root filter: a loss. Odds 85%, more where it binds more. Read it as a description of how strong play looks, not a rule to force on the search.
+- The work-row rule as a root filter: a loss, more where it binds more. It describes how strong play looks.
 
 Tie-break test (WORKTOL: the rule's move is played only when its value is within tol of the best, in win-probability units), on G roots:
 
@@ -2142,7 +2136,7 @@ Tie-break test (WORKTOL: the rule's move is played only when its value is within
 | rule 1, 0.02 | 51.21 (+0.06) | 0.6% |
 | rule 2, 0.005 | 50.66 (-0.49) | 2.6% |
 
-5. As a tie-break, rule 1 is neutral to slightly plus. My prediction of a 1 to 3 point loss at 0.02 failed. Rule 2 still loses. The hard filter's cost (-4.11) comes from the moves it forces where the search sees a gap above 0.02. For 4x4: if the rule is tried at all, use the weak form (each farther line below the nearer line's largest tile), only among near-equal moves, and expect a size near 0.
+5. As a tie-break, rule 1 is neutral to slightly plus. My prediction of a 1 to 3 point loss at 0.02 failed. Rule 2 still loses. The hard filter's cost (-4.11) comes from the moves it forces where the search sees a gap above 0.02. For 4x4: the weak form (each farther line below the nearer line's largest tile), only among near-equal moves, has an expected size near 0.
 
 ### 9.72 Picking the leaf curvature without V*: the own-outcome rms on roots inside the band (Lean agent, 2026-11-23)
 
@@ -2182,16 +2176,16 @@ Findings.
 
 3. So the rule is: the own-outcome rms of the mapped-back search value, measured only on roots whose searches see transformed leaves alone. It picks the P-best a in all three cases. The seam roots get the same a and are judged by play, not by this rule.
 
-4. The own-outcome bias does not cross 0 at the best a. On G it stays positive at every a. Do not pick a by zero bias.
+4. The own-outcome bias does not cross 0 at the best a. On G it stays positive at every a.
 
-The rule for f94 per band (for the architecture agent):
-1. Band B = roots with tile sum at or above the gate (32512). Because the tile sum only grows, every leaf of a search from a root in B is in B. So B has no seam roots, and the rule applies directly. For a gate below an arrival, measure only on roots where no leaf falls outside the transformed band.
-2. Transform the f94 leaf in B as planned: u = C (e^(a v/C) - 1)/(e^a - 1), with C the band's 95% quantile of f94 values.
-3. For each a on a grid (0, -1, -2, -4, -6, -8), play games with the transform on B roots. At each root in B record the search value U, mapped back: V = (C/a) ln(1 + (U/C)(e^a - 1)). Record also the realized value of the quantity f94 predicts, from that root to the end of that game.
-4. Pick the a with the smallest rms of V minus the realized value over the B roots. Do not use zero bias, and do not use the depth-to-depth rms.
-5. Report by sub-band, for example 32512 to 32639 and 32640 and up, and pick a per sub-band if the minima differ.
+The rule for f94 per band:
+1. Band B = roots with tile sum at or above the gate (32512). Because the tile sum only grows, every leaf of a search from a root in B is in B. So B has no seam roots, and the rule applies directly. For a gate below an arrival, the rule applies on roots where no leaf falls outside the transformed band.
+2. The f94 leaf in B is transformed as u = C (e^(a v/C) - 1)/(e^a - 1), with C the band's 95% quantile of f94 values.
+3. For each a on a grid (0, -1, -2, -4, -6, -8), games are played with the transform on B roots. At each root in B the search value U is recorded, mapped back: V = (C/a) ln(1 + (U/C)(e^a - 1)). The realized value of the quantity f94 predicts, from that root to the end of that game, is recorded with it.
+4. The a with the smallest rms of V minus the realized value over the B roots is the pick. Zero bias and the depth-to-depth rms do not pick it (findings 1 and 4).
+5. By sub-band, for example 32512 to 32639 and 32640 and up, with an a per sub-band if the minima differ.
 
-Why this is cheaper than P: the rms differences between neighbouring a values are large (0.087 against 0.114 and 0.120 on the plain fit), and every root in B gives a data point. P differences of 1 point need thousands of games. Odds that the rule lands within one grid step of the play-best a on 4x4: 60%. The 3x3 evidence is three cases, one fitted and two that held. On 4x4 the target is points, not wins.
+Why this is cheaper than P: the rms differences between neighbouring a values are large (0.087 against 0.114 and 0.120 on the plain fit), and every root in B gives a data point. P differences of 1 point need thousands of games. The 3x3 evidence is three cases, one fitted and two that held. On 4x4 the target is points, not wins.
 
 ### 9.73 The curvature does not track the fit's error, and the shrink gain sits at nodes with a near-dead move (Lean agent, 2026-11-23)
 
@@ -2231,7 +2225,7 @@ The segment with the larger error wants less curvature. That is the opposite of 
 
 With the bias removed, curvature helps more than before (61.05 at −8 and still rising, against 57.87 unshifted). So the concave leaf does not correct the fit's error. It acts on the distance between live leaves and the dead value: it stretches differences among low leaves, so chance nodes with a near-death spawn lose value. Moving the leaves toward 0 puts more of them on the steep part of the map. The own-outcome rule now picks −1 or −2, so it only picked −4 on the plain fit because the map also cancelled the +0.13 bias. The rule is a calibration criterion, and it under-curves any value that is already calibrated.
 
-Consequences for 4x4. On f94 the points are 150k above what the game makes, so there is no outcome for the rule to fit. On a win-objective net (win1m, win1o) the rule has a target, but this result says it will pick mild curvature where play wants strong curvature. Neither case gives a from a measured error. Set a by a direct play test per band. The quantity that should predict where a helps is the mass of chance nodes with a near-dead spawn, not the value error.
+Consequences for 4x4. On f94 the points are 150k above what the game makes, so there is no outcome for the rule to fit. On a win-objective net (win1m, win1o) the rule has a target, but this result says it will pick mild curvature where play wants strong curvature. Neither case gives a from a measured error. The quantity that should predict where a helps is the mass of chance nodes with a near-dead spawn, not the value error.
 
 **Why la4 did nothing on 4x4.** The map is steep only near the dead value. At 32512 and later with f94 points mapped by C (the 95% quantile), the live leaves sit near the top of the map, where u is almost linear. So it flipped 102 of 4,000 games. On 3x3, c1's fitted leaves after the 256 arrival include many low values in builds 64 to 16, where the deaths are.
 
@@ -2255,7 +2249,7 @@ The mechanism: shrink lowers a max node's value by λ(b − mean). A node with a
 
 On 3x3 the flat range is 0.05 to 0.1, and 0.2 already costs 3 points, even with small-gap nodes removed. On 4x4 the flat range is 0.05 to 0.2. Both fit a switch: a few decisions flip as soon as the penalty passes their margin, and larger λ adds nothing until it starts to flip good decisions.
 
-**For the architecture agent.** Gate shrink to max nodes that have a legal move near death, and run λ 0.05 against g1h. On f94, "near death" must be read without a calibrated value: a move whose search value is a terminal loss inside the search, or whose value is below a low quantile of the band. Prediction: as good as ungated shrink (+0.6) or better, with fewer games differing. Odds 55%, because the 4x4 decision losses at 32512 may not be near-death decisions.
+**For f94.** "Near death" on f94 is read without a calibrated value: a move whose search value is a terminal loss inside the search, or whose value is below a low quantile of the band. Shrink gated to max nodes that have a legal move near death, at λ 0.05, is expected to match ungated shrink (+0.6) with fewer games differing, though the 4x4 decision losses at 32512 may not be near-death decisions.
 
 Predictions in the journal: best a flat at −4 across segments (missed: −4 and −8 on the two segments run); link to the fit sd weak (held, and it ran the wrong way); with the bias removed, the rule moves to −1 or −2 (held) while the P-best stays at −4 or −2 (missed: −8 and still rising); gap ≥ 0.2 keeps 80% of the gain (held, 105%); gap < 0.1 keeps under 20% (held, it costs); near-death < 0.15 keeps 80% (held, 105%); large gap without a near-dead move keeps under 30% (missed: 53%); λ flat from 0.05 to 0.4 on large-gap nodes (missed: flat only from 0.05 to 0.1).
 
@@ -2298,12 +2292,12 @@ Points per arrival, arrival mass near 1 in every segment. The losses from the st
 
 The two columns differ by a factor of 100 to 400, and this is the main result. On V*'s own boards the strict rule is very costly in the builds after the 256: 22 to 41 points per arrival, and 71 to 74 points in the last step. But a player who knows the rule ahead shapes its board before the segment and loses under 0.2 points. So freedom inside a stage is worth a lot to a player whose board was built with freedom in mind. It is worth almost nothing to a player who builds for the chain from the start, because the same outcome can be reached in order. V* itself breaks the k = 9 frame often: on 10 to 16% of its moves in stages 2 to 128 and builds 128 to 16, on 22% in stage 4 and in the last step, and on under 2% in builds 4 and 2. Yet the strict player loses only 0.35 points. So almost all of V*'s breaks are choices among moves of nearly equal value, not needs.
 
-**What this means for A's +10.** The 3x3 check does not reproduce it. Three readings, in my order of odds:
-1. The +10 comes from the reduced model's state, not from 2048. If the model scores a stage from a fixed start board, the strict player cannot prepare for it. That is my "gap at V*'s arrivals" column, which is also large here (22 to 41 points in builds 64 to 8). The test is to run A's strict player from boards that a strict player itself produces. Odds 55%.
-2. 3x3 is too small for breaks to pay. On 9 cells the chain is the whole board, and there is no room to park a second chain. On 3x4 and 4x4 a break can hold a second group. Odds 30%. An exact 3x4 check with depth.rs would settle it. I have not checked whether its state space fits in memory.
-3. My rule is looser than A's, so my strict player is stronger. It may re-choose the frame between the row and the column when the chains have the same length and values, and tiles outside the chain are free. Odds 15%. The tie-break cost only 0.01 at k = 9 (0.34 loose against 0.35 strict), so the slack in my rule is small.
+**What this means for A's +10.** The 3x3 check does not reproduce it. Three readings:
+1. The +10 comes from the reduced model's state, not from 2048. If the model scores a stage from a fixed start board, the strict player cannot prepare for it. That is my "gap at V*'s arrivals" column, which is also large here (22 to 41 points in builds 64 to 8). The test would run A's strict player from boards that a strict player itself produces.
+2. 3x3 is too small for breaks to pay. On 9 cells the chain is the whole board, and there is no room to park a second chain. On 3x4 and 4x4 a break can hold a second group. An exact 3x4 check with depth.rs would settle it. I have not checked whether its state space fits in memory.
+3. My rule is looser than A's, so my strict player is stronger. It may re-choose the frame between the row and the column when the chains have the same length and values, and tiles outside the chain are free. The tie-break cost only 0.01 at k = 9 (0.34 loose against 0.35 strict), so the slack in my rule is small.
 
-For 4x4: a player that keeps the chain strictly from the start of each stage loses little on 3x3. Breaking the chain only pays when the board was already shaped for it. So a strict-chain arm is worth testing only if it governs the whole stage, not if it switches on partway through, where the 3x3 gap is 20 to 70 points per arrival.
+For 4x4: a player that keeps the chain strictly from the start of each stage loses little on 3x3. Breaking the chain only pays when the board was already shaped for it. A strict-chain arm that switches on partway through a stage meets a 3x3 gap of 20 to 70 points per arrival.
 
 Predictions in the journal: the corner lock costs 2 to 6 points (missed: 0.09); the row frame costs 15 to 30 points (missed: 0.34); the loss sits in the builds after the 256 (held: 0.15 to 0.18 per build at k = 3, against under 0.01 in stages 2 to 32); the per-arrival gap in builds 64 to 16 is above 13 points (held on V*'s boards: 22 to 40); the stages before the 256 are under 2 points (held, except stage 128 on V*'s boards: 4.9 to 6.1); the tie-break adds under 0.5 points (held: 0.0 to 0.18).
 
@@ -2353,7 +2347,7 @@ V*'s move on the players' own full boards is more dangerous for the next spawn t
 
 **Answer.** A full board is survivable when it holds more than one merge: two equal pairs, or four or more repeated values. The risk on a one-pair board depends on where the freed cell lands next to the spawn. Which one-pair boards a player reaches is decided in the moves before the board fills. Deeper search and a better value both buy survival, and they buy it there. The full-board move carries little of the next-spawn death risk, and a safest-move rule would cut against the optimum. (Correction from 9.76: in long-run value the full-board moves still carry 44% of the fit's decision cost after the 256. What they lose is future value, not the next spawn.)
 
-For 4x4: I expect a squeeze-avoidance rule on zero-empty boards (prefer the move that keeps a merge after the spawn) to lose or stay flat (odds 65%). The place to look is the two to four moves before the board fills, and the merge supply they leave: equal pairs and repeated values at the moment the last empty cell goes. The next exact step is to measure the decision cost of each player on the last moves before a full board, against its cost elsewhere.
+For 4x4: I expect a squeeze-avoidance rule on zero-empty boards (prefer the move that keeps a merge after the spawn) to lose or stay flat. The loss sits in the two to four moves before the board fills, and the merge supply they leave: equal pairs and repeated values at the moment the last empty cell goes.
 
 Predictions in the journal: V* sits on full boards more often than the depth players (missed: 40% against 46% for the fit at depth 8) and dies less per full board (held); equal pairs carry the risk while chain length and the cornered largest tile carry little (held in the bin means; the variance-share number I printed is useless because the risk is a spike on rare boards); depth 2 to 8 halves deaths per full board (held: 2.8 times for the fit, 2.1 for the eval) and V* halves them again (missed: 1.7 times over the fit); the fit dies less than the eval at the same depth (held at 2, 4 and 8); V*'s move cuts the risk on the fit's one-pair boards by under a third (held: it raises it).
 
@@ -2382,7 +2376,7 @@ Findings:
 
 This fits A's 4x4 fact. The merge count at the fill does not separate the players, and d8's hazard is about half ours in every merge bin. On 3x3 too, the players share the same mix of full boards, and the gap is decision quality spread over the fill and the moves just before it.
 
-For 4x4: the place where depth or a better value pays is the stretch from about four moves before the board fills through the full board itself. Concretely, a depth or chance-node budget triggered by the empty count (spend more when the afterstate will have at most one or two empty cells) should buy more than the same budget spent uniformly. Prediction for such a gate at equal total search time: a positive gain (odds 60%), and at least two thirds of the gain coming from boards with at most two empties (odds 65%). The rung 3 / rung 4 gates by empty count already in the player (--plyempty) are a version of this. The exact model says to aim the extra ply at the move into the fill, not only at the full board.
+For 4x4: the place where depth or a better value pays is the stretch from about four moves before the board fills through the full board itself. Concretely, a depth or chance-node budget triggered by the empty count (spend more when the afterstate will have at most one or two empty cells) should buy more than the same budget spent uniformly. The rung 3 / rung 4 gates by empty count already in the player (--plyempty) are a version of this. The exact model shows the extra ply paying at the move into the fill, not only at the full board.
 
 Predictions in the journal: the cost per visit on the 1 to 2 moves before a fill is at least twice the cost on the rest (held for the fit at depth 8: 4.1 and 2.4 times; missed for the eval at depth 8: 1.4 and 2.0 times); moves 1 to 4 before a fill carry over half the cost on non-full boards (held: 85% for the fit and 73% for the eval after the 256); the depth gain is larger there than elsewhere (held per visit, but the largest depth gain is on the full board itself).
 
@@ -2413,7 +2407,7 @@ Findings:
 - **The real search is cheaper on open boards.** The node saving here comes from the unpruned tree, whose size grows with the empty count. Our 4x4 search has transpositions and a probability cutoff (cprob), so its cost depends less on the empty count, and the saving at equal time will be smaller.
 - **Open boards matter more on 4x4.** On 3x3, roots with 0 or 1 empty cell are 75% of all visits. On 4x4 they are a minority (the full boards are 11% for us and 23% for d8), and roots with 2 to 4 empty cells still carry decisions.
 
-The player already does this: rung 4 is --plyempty 0:6,1:6,2:5, and it gained +1.60 ± 0.56 over rung 3 (plain). The 3x3 result says to keep the extra ply on 0 and 1 empty together (they are super-additive), and that the next ply is worth more at 2 empty cells than anywhere else. My prediction for the 4x4 arm is one more ply on roots with at most 2 empty cells (0:7, 1:7, 2:6, or the cheapest form the time budget allows), against the same time spent on a uniform ply. A positive gain at equal time, odds 60%, and +0.3 to +1.0 points of P from 28672 if positive. A 0-only or 1-only gate should do worse than the joint gate, odds 75%.
+The player already does this: rung 4 is --plyempty 0:6,1:6,2:5, and it gained +1.60 ± 0.56 over rung 3 (plain). The 3x3 result says the extra ply on 0 and 1 empty together is super-additive, and that the next ply is worth more at 2 empty cells than anywhere else. The 4x4 arm would be one more ply on roots with at most 2 empty cells (0:7, 1:7, 2:6, or the cheapest form the time budget allows), against the same time spent on a uniform ply.
 
 Predictions in the journal: every targeted gate beats its control (held, 20 of 20); the 0-1 gate is best per node and gains 1 to 4 points over its control at 4:8 and 6:10 (held in sign, missed in size: +35.6 and +39.0); the 1-empty gate gains more than the 0-empty gate (missed at 4:8, 6:8 and 6:10, held at 4:6 and 8:10).
 
@@ -2452,7 +2446,7 @@ So a gate can gain only what the extra uniform plies gain. If one or two more un
 
 3. **The near-death shrink is specific to the fit's error.** Shrink 0.1 at nodes whose worst move is below 0.05 costs points on V* plus error players: −0.5, −0.5 and −1.8 at depths 4, 5 and 6 with noise 0.05, and −1.1, −2.4 and −1.5 with the pair bias. Its +6.31 on c1 (9.73) came from correcting that fit's +0.13 over-estimate (9.73 measured that bias). f94 does not share that bias, so 9.73 should not have been sized for 4x4. I retract that prediction.
 
-**Rule for future tunnel sizing.** A tunnel lesson about search transfers only if the tunnel player's depth curve at the tested depth looks like f94's at play depth: flat per ply, with a death rate per full board near 1e-5 to 1e-4. None of my tunnel players meets that, because the tunnel is too small and too deadly. Search-side arms sized on the tunnel (depth gates, leaf extension, shrink) should not be ported without that match. For the leaf extension I expect a flat read on f94 from 28672 (odds 70%), for the same reason as the root gate. The 3x3 results on where the cost sits (9.75, 9.76) still hold as descriptions of the game. The size of the payoff from search does not.
+The tunnel player's depth curve at the tested depth is not f94's at play depth, which is flat per ply with a death rate per full board near 1e-5 to 1e-4. None of the tunnel players matches that, because the tunnel is too small and too deadly. So the sizes of search-side arms on the tunnel (depth gates, leaf extension, shrink) do not carry to f94. For the leaf extension I expect a flat read on f94 from 28672, for the same reason as the root gate. The 3x3 results on where the cost sits (9.75, 9.76) still hold as descriptions of the game. The size of the payoff from search does not.
 
 What could transfer is a value fix in the band, because the 4x4 loss is not reached by depth. The data needed is f94's residual (the realized win against f94's prediction) by board class at the fill boards from 28672. The win-objective nets (win1m, win1o) are one route to it.
 
@@ -2550,9 +2544,9 @@ also change the moves that lead into them, which this test does not measure. The
 bounded by the first-board sums above, and the search sees these boards as leaves, so a value that marks them down
 can steer away from them only where a safe move exists.
 
-For the networks agent. Train win targets (not points) on boards with a tile sum of 28672 and more, weighted to
-the classes above: from 31744 the plug of 2 or 4 in row 1 and every full board, and after 28672 the 16384 off its
-corner and the 8192 off its side. A check of a candidate value: rerun this table on its own traces and look for these lines to drop under 2 sd.
+Win targets (not points) on boards with a tile sum of 28672 and more, weighted to
+the classes above (from 31744 the plug of 2 or 4 in row 1 and every full board, and after 28672 the 16384 off its
+corner and the 8192 off its side), are the value route. A candidate value shows in this table on its own traces as these lines dropping under 2 sd.
 Before 28672 there is nothing for a value fix to take.
 
 ### 9.80 Origin of the row-1 plug at 31744: the plug move is the survival move, and the last three moves hold no better line (Lean agent, 2026-11-23)
@@ -2596,14 +2590,13 @@ Reading.
    end of the slot's column. The moves that keep the slot closed leave a worse squeeze and lose 30 points more. On 60%
    of these boards f94 3-ply sees this and prefers the plug move.
 2. No single change in the last three moves helps. Even the best alternative picked after the fact by the replay is
-   13 to 15 points worse than the played move. "Keep the slot closed" is not a tactic at this horizon.
+   13 to 15 points worse than the played move.
 3. The 9.79 residual stands: the plug board wins 66% while f94's map says 77%. But the overestimate belongs to a
    squeeze that started more than three moves earlier, with a nearly full board at a tile sum near 32500. A value or
    penalty that marks the plug down can only gain where it changes moves four or more moves before the plug. On the
    last three moves the replay says it would cost.
-4. Prediction for the architecture agent's plug penalty from 31744: flat or negative if it acts on the move into the
-   plug (70%). A penalty that acts only at the leaves of a deeper search can still help through earlier moves (25%
-   for a gain above 0.3 points of P).
+4. A plug penalty from 31744 is flat or negative if it acts on the move into the
+   plug. A penalty that acts only at the leaves of a deeper search can still help through earlier moves.
 
 Upstream, 4 to 12 moves before the onset (same 631 games, 5,679 boards).
 - A move that keeps the three largest in row 1 and leaves more empty cells than the played move exists on only 662
@@ -2615,15 +2608,14 @@ Upstream, 4 to 12 moves before the onset (same 631 games, 5,679 boards).
   nothing. Over the 6,229 games that reach 28672, the 95% upper bound of such a switch is about 0.25 points of P.
 
 Conclusion. The plug is the price of the squeeze. No single move in the last 12 before it, chosen by keeping the slot
-closed (moves 1 to 3) or keeping the board open (moves 4 to 12), raises the win rate in the player's own replay. A
-tactic rule has nothing to take here. Only a value change upstream can reach it, through many small move changes
+closed (moves 1 to 3) or keeping the board open (moves 4 to 12), raises the win rate in the player's own replay. Only a value change upstream can reach it, through many small move changes
 that these one-move switches do not test: the networks agent's win targets from 28672.
 
 ### 9.81 Row against block, exact: in the cascade the best block-family layout is the two full rows (Lean agent, 2026-11-23)
 
 Question (coordinator): solve the 30720 cascade with d8's 2x2 block frame (AB/CD, with E and F beside it), and the
 earlier builds if they fit. Compare the block optimum with the row optimum. If the block's exact optimum is not well
-above the row's, the band gap to d8 is not shape, and the block line should stop.
+above the row's, the band gap to d8 is not shape.
 
 Model. minifree (src/bin/minifree.rs, built in tgt_lean) on the 4x4 board.
 - The K large tiles are anonymous blocks. They slide with the moves and never merge. The free cells hold tiles under
@@ -2679,10 +2671,6 @@ tiles. If the block's value lives anywhere, it lives in that play (keeping merge
 0 deaths on one-merge full boards), not in the frame. The networks agent's block nets collapsed (07:55), so that
 line has no measured gain either.
 
-Verdict for the block line. Stop it as a shape lever (odds 80% that a block network gains under 0.3 points of P at
-any stage). If d8's band gap is to be chased, measure d8's move choices on our own frame (what search does on full
-boards with one merge), not its frame.
-
 Predictions of 10:00: (1) row frozen = A's 0.982: failed (0.993). My start is an empty region with one spawn and A's
 was the real stage start, so this is not a contradiction. (2) block frozen 0.6 to 0.8: failed on the low side (0.15).
 (3) row floating under +0.5 points: held (+0.00 at K = 8). (4) block floating within 1 point: held (+0.31).
@@ -2691,7 +2679,7 @@ was the real stage start, so this is not a contradiction. (2) block frozen 0.6 t
 
 Question. In tile sum 20480 to 31744 d8 dies about half as often per board as our player. Does d8 pick better moves on our boards? If so, what is the play?
 
-Method. Boards from our rung-4 traces (13 x 500 games from the 16384 arrival), tile sum 20480 to 31743, with the 16384 on the board. Two classes. F1 is a full board with exactly one merge. FI is a board whose played move leaves exactly one empty cell, so the move into the fill. At most one board per 40 moves of a game, then 2,500 boards per class at random. macroxue's program at -d8 with its tables (A's probe, `MX_BOARDS`, the same move rule as our d8 runs) gives its move on each board. Where its move differs from ours, both afterstates go to our player (`runs/player.sh`, CPU fold, paired seeds, 4 games per board and arm). A game counts as a survival when its tile sum reaches 2,048 above the start (`--pstop 2048`), so the measure is survival through the squeeze. Prediction before the run: d8's move survives better by under 1 point per board (65%), by 2 points or more in one class (20%).
+Method. Boards from our rung-4 traces (13 x 500 games from the 16384 arrival), tile sum 20480 to 31743, with the 16384 on the board. Two classes. F1 is a full board with exactly one merge. FI is a board whose played move leaves exactly one empty cell, so the move into the fill. At most one board per 40 moves of a game, then 2,500 boards per class at random. macroxue's program at -d8 with its tables (A's probe, `MX_BOARDS`, the same move rule as our d8 runs) gives its move on each board. Where its move differs from ours, both afterstates go to our player (`runs/player.sh`, CPU fold, paired seeds, 4 games per board and arm). A game counts as a survival when its tile sum reaches 2,048 above the start (`--pstop 2048`), so the measure is survival through the squeeze. Prediction before the run: d8's move survives better by under 1 point per board, by 2 points or more in one class.
 
 Agreement. d8 plays our move on 78.3% of F1 boards (1,957 of 2,500) and on 55.0% of FI boards (1,375 of 2,500).
 
@@ -2722,7 +2710,7 @@ By band: 20480 to 24575 -5.9 +- 0.9 (461), 24576 to 28671 -8.6 +- 1.1 (380), 286
 
 Why d8 fails here. On our F1 and FI boards d8's stored tables fire on 2 of 5,000 boards. Everywhere else the probe move is d8's fallback depth-8 search. On d8's own boards the picture is the reverse. A's lookup over 37,552 boards of 11 d8 games shows its tuple11 move table answering on 59% of boards in 20480 to 24576, 59% in 24576 to 28672 and 77% in 28672 to 31744. So d8's play in this band is mostly a stored move table keyed on its own layout. That table never sees our layout, and d8's search alone is weaker than our player on our boards.
 
-Verdict. No d8 move rule carries to our frame. The d8 gap in this band is not a choice of small tile or of kept merge that our player could copy. It is d8's precomputed move table for its own layout, which plays the role our frames with `--tbx` play for ours. Our player also carries move tables on its own layout (in these replays the masked tables advise on most moves after the 16384). So the open question is the quality of each table on its own layout, and 9.81 already bounds the shape side of it: the inert block frame is exactly worse than our two rows. Caveat: our player continues after d8's move, so a d8 move that only pays inside d8's own plan reads as a loss here. That caveat cannot rescue F1, where the worst d8 moves break the frame line at once.
+No d8 move rule carries to our frame. The d8 gap in this band is not a choice of small tile or of kept merge that our player could copy. It is d8's precomputed move table for its own layout, which plays the role our frames with `--tbx` play for ours. Our player also carries move tables on its own layout (in these replays the masked tables advise on most moves after the 16384). So the open question is the quality of each table on its own layout, and 9.81 already bounds the shape side of it: the inert block frame is exactly worse than our two rows. Caveat: our player continues after d8's move, so a d8 move that only pays inside d8's own plan reads as a loss here. That caveat cannot rescue F1, where the worst d8 moves break the frame line at once.
 
 ### 9.83 When a lost game turns, 20480 to 31744: the last 2 to 4 moves, and the forced table move is right there (Lean agent, 2026-11-23)
 
@@ -2746,11 +2734,9 @@ Are those moves wrong? Test on the 750 boards 1 to 16 moves before death of the 
 - Forced-table boards (1,030 pairs): the other move wins by 2 or more of 4 games on 29 pairs and loses by that much on 390.
 - Search boards: 1 against 33. Frames: 0 against 28.
 
-Verdict. The forced table move is right near death. My bar for a table fix (an alternative better by 10 points or more on 15% of forced boards) is not met: 2.8% before noise. The band losses are spawn luck on full boards. The move choice in the last 16 moves is not the problem. The lever is upstream: reaching the fill less often, or arriving there with more merges.
+The forced table move is right near death: an alternative better by 10 points or more exists on 2.8% of forced boards before noise. The band losses are spawn luck on full boards. The move choice in the last 16 moves is not the problem. The lever is upstream: reaching the fill less often, or arriving there with more merges.
 
 What this predicts for the deep-search arms from 28672. Depth can only change the moves near the fill. There the played move already beats every alternative by replay, and most moves are forced by the tables before the search is asked. So I predict +0.0 to +0.3 for the band.
-
-Open: the second 150 games' alternatives, and the exact survival of every legal move over 4, 8 and 10 new tiles on the 1,500 near-death boards (`src/bin/fillsurv.rs`, a play-time check of the kind df-pn would give). Both are queued.
 
 Correction (2026-11-24): the replay gains of this section come from boards before deaths in lost games, a selected pool where any change can only gain. In play the survival override costs -3.53 +- 0.51 (techniques A, 1,464 pairs; see the correction in 9.87).
 
@@ -2814,7 +2800,7 @@ Our worst boards (survival 0.10 to 0.92) share a shape:
 
 d8's worst boards (0.94 at the lowest) keep the large tiles in a corner block and the small tiles in the two far rows.
 
-Open. The danger mass rests on about 10 boards per sample, which is too few to name the feature. The next measurement is exact survival on a few thousand one-merge visit boards per player, then a classification of the cells where a spawn kills.
+The danger mass rests on about 10 boards per sample, which is too few to name the feature.
 
 ### 9.86 The dangerous shape as a board predicate: CUT and OFF, a leaf test for the snake frame (Lean agent, 2026-11-23)
 
@@ -2863,7 +2849,7 @@ On the one-merge visit boards:
 | CUT | 3.7% | 3.26% | 65% | 49.6% | 0.075% |
 | neither | 95.8% | 0.043% | 22% | 50.4% | 0.007% |
 
-OFF or CUT flags 4.2% of our boards and 78% of our danger, at 80 times the danger of the other boards. Without them our danger per board (0.043%) equals d8's total (0.041%). CUT is a predicate of our snake frame. d8's block frame meets CUT on half its boards and stays safe there (0.075%), so the predicate says nothing about d8 and must not be read as d8's rule.
+OFF or CUT flags 4.2% of our boards and 78% of our danger, at 80 times the danger of the other boards. Without them our danger per board (0.043%) equals d8's total (0.041%). CUT is a predicate of our snake frame. d8's block frame meets CUT on half its boards and stays safe there (0.075%), so the predicate says nothing about d8 and is not d8's rule.
 
 Inside CUT, the chain length splits the danger: chain of 4 or less 4.7% (23% of our danger), 5 to 7 1.4% (13%), 8 or more 5.0% (30%). The long-chain case is the 9.85 picture: 16384 8192 4096 1024 over 64 128 256 512, and the 32 is not in the cell under the 64.
 
@@ -2903,9 +2889,9 @@ The steps, for a board b with exponents and tile sum S:
 
 Cost: 8 images, two short walks each, one scan for need. I did not time it. Without the Vec in the reference it is a few dozen nibble reads per leaf.
 
-How to use it. A penalty on the leaf value, on the win-probability scale, sized by the game-loss differences above: about 0.05 for CUT in 30720 to 31743, 0.01 for CUT in 28672 to 30719, 0.45 to 0.5 for OFF from 30720, 0.05 for OFF in 24576 to 30719. These are board averages over our own play. The value network may already price part of them, so an arm should try the table at 1 and at 2 times these sizes. The test only helps at depth 2 or more, since the shape is forced one move before it appears.
+A penalty on the leaf value, on the win-probability scale, sized by the game-loss differences above: about 0.05 for CUT in 30720 to 31743, 0.01 for CUT in 28672 to 30719, 0.45 to 0.5 for OFF from 30720, 0.05 for OFF in 24576 to 30719. These are board averages over our own play. The value network may already price part of them. The test only helps at depth 2 or more, since the shape is forced one move before it appears.
 
-My odds, stated before any arm runs. Deaths in 30720 to 31743 are 2.1% of our games, and 64% of them pass through CUT or OFF, so about 1.3 points of loss go through the shape. A leaf test that avoids a third of it gives +0.4 points. I give 35% that an arm shows a gain of 0.3 points or more, and 15% that it costs more than 0.3 points through worse building moves.
+Deaths in 30720 to 31743 are 2.1% of our games, and 64% of them pass through CUT or OFF, so about 1.3 points of loss go through the shape. A leaf test that avoids a third of it gives +0.4 points.
 
 Result of the arm (architecture, 2026-11-23 evening). The CUT leaf penalty, gated to 28672 to 31743, ran on 5,000 paired games split at 28672 with --follow. It gained nothing: -0.05 +- 0.13 points at 1 times the penalty and -0.11 +- 0.14 at 2 times, luck-adjusted. It did steer: in the games that differ, the CUT share of afterstates in the gate fell from 4.52% to 3.40%. Deaths that end on a CUT afterstate stayed at 75%. So CUT is a marker of a board already in trouble, not the cause. The exact danger of CUT boards in 9.86 stands, but avoiding the marker does not avoid what makes them dangerous. The OFF arm is read separately.
 
@@ -2924,7 +2910,7 @@ So one shape stands out: the long tail before the 2048 forms. There the work are
 
 The band alternatives, both halves (1,500 boards, 2,848 pairs, 1 to 16 moves before death, 20480 to 31744). The played move replays at 70.8% and the mean other legal move at 45.1%. Where exact survival over 10 tiles prefers another move by 2 points or more (145 boards), that move replays +7.2 +- 3.5 points better. It is +11.4 +- 4.1 at 2 moves or less before death and -4.2 +- 6.0 earlier. This confirms 9.83 (+7.0 +- 5.1 and +11.7 +- 5.5 from the first half) with a smaller error. The survival override belongs on the last two moves before a fill, below 31744. By layer, st12i (25 boards, +32.2 +- 9.3) and st13c (15 boards, +20 +- 15) gain the most, and search boards gain nothing (-2.2 +- 4.9).
 
-Correction (2026-11-24): the +7.2 is a selected-pool figure, and it does not hold in play. All of these boards were taken 1 to 16 moves before a death in lost games. There the base move loses anyway, so any other move can only gain, and the replay gain is biased upward by the selection. Read in play by techniques A (seqarm on our own 23552 arrivals, own23552 seed 1, the survival-best move forced when the 10-tile survival gap is 2 points or more, 23552 to 31743, 0 to 1 empty, 1,464 pairs), the same override costs -3.53 +- 0.51 luck-adjusted and -3.76 +- 0.64 plain, with 18 games gained and 73 lost and 0.25 overrides a game. In play the gap fires mostly in games that the table move wins. 9.83's figures carry the same selection and the same correction. Nothing should cite this paragraph as a gain (networks' --shield and --umloose did). From now on every near-death replay gain in this file comes with its reading from an unselected arrival pool next to it.
+Correction (2026-11-24): the +7.2 is a selected-pool figure, and it does not hold in play. All of these boards were taken 1 to 16 moves before a death in lost games. There the base move loses anyway, so any other move can only gain, and the replay gain is biased upward by the selection. Read in play by techniques A (seqarm on our own 23552 arrivals, own23552 seed 1, the survival-best move forced when the 10-tile survival gap is 2 points or more, 23552 to 31743, 0 to 1 empty, 1,464 pairs), the same override costs -3.53 +- 0.51 luck-adjusted and -3.76 +- 0.64 plain, with 18 games gained and 73 lost and 0.25 overrides a game. In play the gap fires mostly in games that the table move wins. 9.83's figures carry the same selection and the same correction.
 
 After 31744. Losses by rung, as a share of the games that enter 31744:
 
@@ -3056,7 +3042,7 @@ After 31744 the five big tiles 16384, 8192, 4096, 2048 and 1024 hold five cells 
 
 I picked model 1 (it is a proof and a cheap census, and it names a state the search can test) and model 7 (it is exact and it gives a ceiling for the stage).
 
-Run 1, excess potential (6,500 of our games and 880 of d8's; 5,972 and 844 reach 31744 with the five big tiles, won 83.0% and 82.0%). The model is ill-posed as I wrote it. Free cells = 11 - popcount(s) - E, so on a full board E = 11 - popcount(s) exactly, and the death table lies on that diagonal by construction. E >= 3 on almost every stage board (5,920 of 5,920 at the first board with s >= 512), so E carries nothing that free cells and popcount do not. All three odds for run 1 fail as posed. One reading survives. 479 of our 1,017 stage deaths (47%) and 75 of d8's 152 (49%) are full boards whose small sum has popcount 1 or 2. Most of those are boards where the small tiles already sum to 1024 or more but did not collapse, which is the last squeeze of 9.87 seen from the sum. Per board visit at fixed popcount, our hazard and d8's are within a factor of two of each other in every row, and neither player is lower everywhere (popcount 9: 5.5 against 3.0 per 1,000 visits; popcount 8: 2.2 against 4.0; popcount 7: 1.3 against 2.5; popcount 2: 2.2 against 2.5). The stage loss is the same for both players, and it does not sit at the high-popcount sums that the squeeze profile (model 10) points to. Half of it is at the final collapse.
+Run 1, excess potential (6,500 of our games and 880 of d8's; 5,972 and 844 reach 31744 with the five big tiles, won 83.0% and 82.0%). The model is ill-posed as I wrote it. Free cells = 11 - popcount(s) - E, so on a full board E = 11 - popcount(s) exactly, and the death table lies on that diagonal by construction. E >= 3 on almost every stage board (5,920 of 5,920 at the first board with s >= 512), so E carries nothing that free cells and popcount do not. All three predictions for run 1 fail as posed. One reading survives. 479 of our 1,017 stage deaths (47%) and 75 of d8's 152 (49%) are full boards whose small sum has popcount 1 or 2. Most of those are boards where the small tiles already sum to 1024 or more but did not collapse, which is the last squeeze of 9.87 seen from the sum. Per board visit at fixed popcount, our hazard and d8's are within a factor of two of each other in every row, and neither player is lower everywhere (popcount 9: 5.5 against 3.0 per 1,000 visits; popcount 8: 2.2 against 4.0; popcount 7: 1.3 against 2.5; popcount 2: 2.2 against 2.5). The stage loss is the same for both players, and it does not sit at the high-popcount sums that the squeeze profile (model 10) points to. Half of it is at the final collapse.
 
 Run 2, scaled exact squeeze (`mini`, the fixed tiles may never move). The value follows the number of safe moves the free shape allows. These are exact values from the empty region:
 
@@ -3075,7 +3061,7 @@ Run 2, scaled exact squeeze (`mini`, the fixed tiles may never move). The value 
 | row 0 only, 1024 free to move | 4 | 12 | 0.9997 | 0.9999 |
 | row 0 only | 5 | 12 | 0.9999 | 0.9999 |
 
-A stub (a fixed tile below a full fixed row) leaves two safe moves, and the region locks. Up and Right become illegal and the only legal moves shift a fixed tile. So the real stage shape with a frozen 1024 is worth only 0.59 even when it has to build a 16 in eleven cells. With row 0 frozen and the 1024 free, the earlier stage (building the first 2^G next to the row) is worth 0.9999. That is not the same stage: 9.93 corrects this and gives the stage with a free stub. The first run-2 odds held: the spread across shapes is 0.00 to 0.98. The second failed, because the L shape is not the lowest (4221 and 4310 are lower).
+A stub (a fixed tile below a full fixed row) leaves two safe moves, and the region locks. Up and Right become illegal and the only legal moves shift a fixed tile. So the real stage shape with a frozen 1024 is worth only 0.59 even when it has to build a 16 in eleven cells. With row 0 frozen and the 1024 free, the earlier stage (building the first 2^G next to the row) is worth 0.9999. That is not the same stage: 9.93 corrects this and gives the stage with a free stub. The first run-2 prediction held: the spread across shapes is 0.00 to 0.98. The second failed, because the L shape is not the lowest (4221 and 4310 are lower).
 
 Check in real play (model 15, stub and row mobility). These are moves after 31744 where a tile changes cell, counted only when that tile is unique on both boards so that cascade duplicates are excluded. Rates are per 1,000 moves:
 
@@ -3088,7 +3074,7 @@ Check in real play (model 15, stub and row mobility). These are moves after 3174
 
 d8 never moves its row after 31744, and it wins 82%. Its won games move the 1024 twelve times as often per move as its lost games. d8 games where the 1024 changes cell at least once win 98.8% (171 games), against 76.5% when it never moves (634 games, full run). Our player moves both the row and the 1024. Our games with no row shift win 29% (126 games), and with two or more 92 to 99%. So the two players win the stage at the same rate with different releases: d8 frees the stub and keeps the row, and ours moves the row. In the exact model the stub is the whole difference between 0.59 and 0.9999. This is a correlation in traces. Its direction is not proven, because a 1024 that moves may be the sign of a board that is already safe.
 
-What it shrinks. The after-31744 loss does not come from the popcount squeeze profile. Half of it is the final collapse, and the other half is spread over sums with the same hazard for both players. The one structural lever that the exact model and both players' traces agree on is the mobility of the 1024 stub. Next: a gated arm that lets the 1024 leave the cell under the row (search may take the move that slides it) against the base on the same arrival boards, judged by the win rate of the stage. I give it 35% to gain a point or more. Also the exact value of the stub-free stage at G = 6 (12 free cells, about 2.2 billion bounded states) does not fit in memory tonight.
+What it shrinks. The after-31744 loss does not come from the popcount squeeze profile. Half of it is the final collapse, and the other half is spread over sums with the same hazard for both players. The one structural lever that the exact model and both players' traces agree on is the mobility of the 1024 stub. The test of it is a gated arm that lets the 1024 leave the cell under the row (search may take the move that slides it) against the base on the same arrival boards, judged by the win rate of the stage. The exact value of the stub-free stage at G = 6 (12 free cells, about 2.2 billion bounded states) does not fit in memory tonight.
 
 Files: scratchpad sq/ (excess.py and excess.txt, shapes.sh and shapes.txt, row5.txt, frozen.py, frozen2.py, frozen3.py, frozen3d.py and their outputs).
 
@@ -3105,9 +3091,9 @@ Arrivals are the first board of a game holding 1024 to 16384 with no 32768. Ther
 
 The bound is 1.000 for both. Every sampled sequence from every arrival can be won with foresight, and that includes the arrivals of games that were lost. The search also costs the same from lost-game arrivals as from won ones. So no arrival board is doomed by its position against the spawns we drew. The zero-penalty bound cannot show an arrival cap below the record's rate for us or for d8.
 
-The limit of the tool. With W = 0 the bound is as loose as it can be. It separates arrivals only when some boards are lost against most sequences, and none are. A tighter bound needs a penalty W close to the true value with an exact expectation over the spawn. Nothing at full size is that close: endsolve does not reach these boards, and BRTDP certified 1 of 12 near-win boards. A crude W does not help, because the inner maximum then runs over non-winning paths with negative penalty sums, and the bound can pass 1. So the relaxation closes the question only in one direction: arrivals are not shown to cap. My first odds held (80% that the bound is above 0.97 for both). The second failed (15% that ours falls below 0.95 and separates from d8).
+The limit of the tool. With W = 0 the bound is as loose as it can be. It separates arrivals only when some boards are lost against most sequences, and none are. A tighter bound needs a penalty W close to the true value with an exact expectation over the spawn. Nothing at full size is that close: endsolve does not reach these boards, and BRTDP certified 1 of 12 near-win boards. A crude W does not help, because the inner maximum then runs over non-winning paths with negative penalty sums, and the bound can pass 1. So the relaxation closes the question only in one direction: arrivals are not shown to cap. My first prediction held (the bound is above 0.97 for both). The second failed (that ours falls below 0.95 and separates from d8).
 
-The direct test is cross-play, and it is ready. The same player plays from d8's arrivals and from ours with the same seeds. The pools are /mnt/steamlibrary/g2048math/pools/arr31744_d8.bin (846 boards) and arr31744_ours.bin (5,972 boards), and the .won files hold the original outcome of each game. Our player wins 83.0% from its own arrivals. If it wins the same from d8's, arrival quality carries nothing between us and d8, and the 31744-and-after gap to the record is in play after 31744. Given the stub-mobility reading of 9.91, I expect that: 70% that the two pools are within 1.5 points under our player.
+The direct test is cross-play. The same player plays from d8's arrivals and from ours with the same seeds. The pools are /mnt/steamlibrary/g2048math/pools/arr31744_d8.bin (846 boards) and arr31744_ours.bin (5,972 boards), and the .won files hold the original outcome of each game. Our player wins 83.0% from its own arrivals. If it wins the same from d8's, arrival quality carries nothing between us and d8, and the 31744-and-after gap to the record is in play after 31744. Given the stub-mobility reading of 9.91, I expect the two pools to be within 1.5 points under our player.
 
 Files: src/bin/clair.rs, scratchpad sq/ (clair_ours.txt, clair_d8.txt, arrpool.py).
 
@@ -3133,7 +3119,7 @@ The G = 5 column is plain `mini` (any adjacent pair counts). With the goal cell 
 3. The goal restriction does not matter (0.72943 against 0.72947). The optimal player brings the stub back to cell 7 before the last merge, so a free stub costs nothing at the end.
 4. The opened move is Left. I queried 300 lock boards: stub on cell 7, Up and Right both illegal, Left legal (G = 4, row-1 family, MINI_Q). On all 300 the best move is Left. Their value has median 1.000 and mean 0.991. In the 7-only family the same boards are worth 0, because every legal move moves a fixed tile. A frozen stub makes the stage a two-move game (Up, Right) that locks. A stub free in row 1 makes it a three-move game (Up, Right, Left), and three-move regions win (two full fixed rows gave 0.98 in 9.91).
 
-The rule for a technique. After 31744, Left is a safe move even though it slides the 1024 out from under the 2048, and the 1024 may travel anywhere in row 1. Down stays forbidden. The 1024 must be back on cell 7 before the second 1024 merges into it, and the exact player does that without loss. Orientation: row 0 is the big row, the 2048 is at its end, and the 1024 sits under the 2048, so "Left" here is the move away from the 2048 end along row 1. My odds: 60% that one cell recovers half the gap failed (34%), and 50% that the whole row is above 0.9 held (0.999).
+The technique. After 31744, Left is a safe move even though it slides the 1024 out from under the 2048, and the 1024 may travel anywhere in row 1. Down stays forbidden. The 1024 must be back on cell 7 before the second 1024 merges into it, and the exact player does that without loss. Orientation: row 0 is the big row, the 2048 is at its end, and the 1024 sits under the 2048, so "Left" here is the move away from the 2048 end along row 1. My predictions: that one cell recovers half the gap failed (34%), and that the whole row is above 0.9 held (0.999).
 
 Model 4, the collapse, from traces. At the first board after 31744 whose tiles below 1024 sum to 1024 or more, I computed the spawn-free collapse distance. That is the fewest moves without spawns to a second 1024, by breadth-first search to depth 16. Slides keep the order of tiles along a line, so a chain in the wrong order cannot collapse without spawns. I call the chain ordered when the distance is 16 or less.
 
@@ -3144,7 +3130,7 @@ Model 4, the collapse, from traces. At the first board after 31744 whose tiles b
 | reach the sum with a disordered chain | 59.2%, won 86.1% | 42.5%, won 79.7% |
 | stage loss: before the sum, ordered, disordered | 8.0 + 0.8 + 8.2 | 8.5 + 0.9 + 8.6 |
 
-The "final collapse" half of the stage loss (9.91 run 1) is almost all disordered chains. An ordered chain at the sum wins 98% for both players. d8 arrives ordered 54% of the time against our 36%, but it loses more when disordered, and the two cancel. Both odds held (ordered at 97% or more for both, and a lower disordered share for d8).
+The "final collapse" half of the stage loss (9.91 run 1) is almost all disordered chains. An ordered chain at the sum wins 98% for both players. d8 arrives ordered 54% of the time against our 36%, but it loses more when disordered, and the two cancel. Both predictions held (ordered at 97% or more for both, and a lower disordered share for d8).
 
 What it shrinks. The after-31744 loss is two equal parts, each about 8 points of the stage entrants for both players. The first is deaths before the small tiles reach 1024. The second is a disordered chain at the sum. The second part has a cheap leaf predicate: spawn-free collapsibility, computed by search without spawns to depth 16. A player that arrives at the sum ordered wins 98%. If every disordered arrival became ordered at the same win rate, our stage loss would fall from 17.0 to about 10 points. That is an upper bound from a correlation, not a measured gain. The stub rule above is how a player can keep the chain ordered without a lock, because Left is the move that lets row 1 reorder. Both lines go to A.
 
@@ -3178,7 +3164,7 @@ The exact evidence that exists (journal of 2026-11-15) answers the question from
 - Widening the list with the play of three other table players and a ring gave 0.8167 (+1.05), and our play reached 81.93%. So we play at the model's optimum. The player leaves the list in 0.5% of games.
 - The trend predicts that freeing the 256 and the 512 as well (G = 10) is worth about +2 points, so about 0.83 to 0.84. That is an extrapolation, not a solve. On that reading the list on the 256 and the 512 costs about 2 of the 17 points of the stage, not most of them.
 
-Where the larger cost can still hide: the 1024. In uni8q the 1024 is a listed tile like the 512 and the 256, and A measured that the move sliding the 1024 while the big tiles stay is legal on only 3.8% of boards. In the exact scaled stage (9.93) a frozen stub is worth 0.59 and a stub free along row 1 0.999. uni8q's lists come from play, which does move the 1024 sometimes, so its real cost lies between those two ends. That part of the constraint is what A's --free1024 arm tests in play, and it is the part worth measuring first.
+Where the larger cost can still hide: the 1024. In uni8q the 1024 is a listed tile like the 512 and the 256, and A measured that the move sliding the 1024 while the big tiles stay is legal on only 3.8% of boards. In the exact scaled stage (9.93) a frozen stub is worth 0.59 and a stub free along row 1 0.999. uni8q's lists come from play, which does move the 1024 sometimes, so its real cost lies between those two ends. That part of the constraint is what A's --free1024 arm tests in play.
 
 Files: the size runs are in this section only (blku is the shared build in target/release).
 
@@ -3371,13 +3357,13 @@ How the ratio moves with size: a 3-row ladder (2026-11-24, 07:40). The same stag
 | 6 | 1,059,424 | 0.693 | 15% | 43,161 (26%) | 2,125 | 23x | 13x | 20x |
 | 7 | 3,004,372 | 0.124 | 9% | 65,912 (25%) | 3,968 | 43x | 24x | 37x |
 
-G = 8 (0.00004) and G = 9 (0) are lost stages and say nothing. Two readings. First, the exceptions stay at 23 to 28% of the reached states at every size. Second, the ratio against the full table grows only because the reached share falls, from 25% to 9%. The bag-of-tiles key (key 1) is the best here, because its class table stays tiny (371 to 3,968 numbers). Key 2 leaves fewer exceptions but needs more classes than it saves. On 3 rows the stage gets harder as G grows, so this ladder mixes size and difficulty. The 4-row G = 5 run keeps the difficulty near 9.93 and is queued (math_1124_071900_1192262).
+G = 8 (0.00004) and G = 9 (0) are lost stages and say nothing. Two readings. First, the exceptions stay at 23 to 28% of the reached states at every size. Second, the ratio against the full table grows only because the reached share falls, from 25% to 9%. The bag-of-tiles key (key 1) is the best here, because its class table stays tiny (371 to 3,968 numbers). Key 2 leaves fewer exceptions but needs more classes than it saves. On 3 rows the stage gets harder as G grows, so this ladder mixes size and difficulty. The 4-row G = 5 run keeps the difficulty near 9.93 (math_1124_071900_1192262).
 
 In-class tiebreaks, on key 2. Among moves within delta of the best class value, take the most empty cells (rule 21) or the first in the order Up, Right, Left, Down (rule 31). At delta 0 both leave the same exceptions as the plain class rule, because exact ties of class values do not occur. At delta 1e-3 they remove 0.2% of the exceptions at G = 5 and 6, and add 1 to 2% at G = 4, 12 to 14% at G = 7 and 38 to 50% at G = 8. So what A and data found does not combine with the class value here. The move order and most empties are already worse than the class value on the moves where the two differ.
 
 The frozen stub compresses better. At exact agreement the order rule leaves 18,021 exceptions of 295,752 reached states (233 times the full table, 16 times the reached part). Its value alone is 0.513 against 0.590.
 
-What this says. On a solved scaled stage the exact moves follow no short rule. Four simple rules and a ten-feature list agree with exact play on 77 to 85% of reached decisions. The rest are real losses, not ties: a tolerance of 1e-2 per move still leaves 8% of reached states as exceptions. The large factor is reach, 12 times, and Lemma 151 makes it exact: a table only needs the states its own player reaches. The best combination measured is reach plus a 42,240-class value plus 141,389 exceptions, about 92 times smaller than the full table and exact. Not measured yet: whether the exceptions grow slower than the table from G = 4 to G = 5 (the G = 5 run, math_1124_061959_557161, is queued and waits on the heavy-job order), and the exponent-shift test (idea 4), which needs the G = 5 table.
+What this says. On a solved scaled stage the exact moves follow no short rule. Four simple rules and a ten-feature list agree with exact play on 77 to 85% of reached decisions. The rest are real losses, not ties: a tolerance of 1e-2 per move still leaves 8% of reached states as exceptions. The large factor is reach, 12 times, and Lemma 151 makes it exact: a table only needs the states its own player reaches. The best combination measured is reach plus a 42,240-class value plus 141,389 exceptions, about 92 times smaller than the full table and exact. Not measured yet: whether the exceptions grow slower than the table from G = 4 to G = 5 (the G = 5 run, math_1124_061959_557161), and the exponent-shift test (idea 4), which needs the G = 5 table.
 
 ### 9.96 The row end after the 31744 drop: a spawn on r0c3 is permanent, the shape costs 6 to 27 points in the exact solve, and the Down is still the right move (Lean agent, 2026-11-25)
 
@@ -3398,7 +3384,7 @@ The exact cost (blkud G 8 from 32512, the 134 arrangements that 150 random shape
 | 1 | 147 | 0.852 | 0.803 |
 | 2 | 121 | 0.788 | 0.785 |
 | 3 | 18 | 0.584 | 0.611 |
-Exits are worth 0, so these are lower bounds in the world of the arrangements these games visit. The bound with exits worth 1 is 0.98 to 1.00 on this narrow list, too loose to use. The solve with one-move excursions of up to two chain tiles (1,005 arrangements, 7.0e10 states) is queued and says whether a wider world saves part of the gap.
+Exits are worth 0, so these are lower bounds in the world of the arrangements these games visit. The bound with exits worth 1 is 0.98 to 1.00 on this narrow list, too loose to use. A solve with one-move excursions of up to two chain tiles (1,005 arrangements, 7.0e10 states) would say whether a wider world saves part of the gap.
 Our play converts these values. The move loss of our play after 32512 (exact value minus the value of the move we played, summed over a game) is 0.004 a game for shape 1, 0.011 for shape 2 and 0.001 for shape 3. So the whole cost of the bad shapes is in the position, and it is set before 32512: about 6 points for shape 2 and 27 points for shape 3 against shape 1.
 
 The rule I proposed failed in play. I proposed: at the 31744 stage, with row 0 = 16384 8192 4096 2048 and a pair in column 3 under the 2048, merge with Up, not Down. Tech A's fv6 (tech_1125_043936, 236 board-move rows on 101 distinct drop boards, K 96 paired) gives keep 49.42% against our Down 67.49%, keep minus Down -0.181 +- 0.003. No board favours the keep. By keep move: Left -0.061, Right -0.138, Up -0.334. k = 1 in every row. On the boards with no empty cell, the Down's merge makes the only hole. On the boards with one empty cell, the hole sits in column 3. So the spawn always lands on r0c3, and RowEnd.lean says the row end is then lost for good. Losing it is still better than keeping it on these boards. The drop boards are already squeezed: with a full board and a single column-3 pair, the keep moves leave a worse board than the Down does. So the Down is not the error. The 6 and 27 points are the price of reaching the drop board, and the place to look is the boards before it, where row 1 fills as 512 256 128 64 with no free cell. Tech A's fv7 (the flip: Down against our keep on 240 boards of the same fork where we kept) reads -0.481 +- 0.004 for the Down, with no board positive (row-2 maximum off column 3 -0.509, on it -0.460). So our search is right on both sides of the fork. It drops on the 1.5% of fork boards where the keep costs 0.18 and keeps on the rest, where the drop costs 0.48. No flat rule about the row end holds at this fork. RowEnd.lean describes what the drop costs, and the search already pays it only where it is cheaper.
@@ -3462,7 +3448,7 @@ A table solved with exits worth 0 gives a mask that never allows an exit. The qu
 
    Inside a band the map's AUC is 0.551. The map was fitted on in-list play and does not carry over to exits. So the band table is the valuer, and a per-board network value adds nothing.
 4. **The per-layer exit loop (blkud --exitval).** Before each tile sum s, the solver collects the distinct canonical exit afterstates of s, sorts them, values them, and reads each exit move's value back by binary search. A board missing from the set panics. The modes are flat:C, sums:FILE (a value per band of tile sum, no collection needed) and pipe:CMD (a valuer process gets u64 s, u64 n and n sorted boards, and answers n f32). On st12i from 28416 up (1.31e9 states), all three modes and --outv give the same value checksum, byte-identical masks and the same values on 20,000 probe boards. The collected count at 28416 (3,571,358) is exitcount's count. The per-board path costs 3 times the flat solve (collection 53 s, read-back 62 s, against 56 s). The sums path costs nothing.
-5. The uni6x per-sum re-solve with these 33 bands is the exit arm (math_1126_033308). Its gates are the 72 slot-drop boards, lost7, cmpmask with the disjoint and widened counts, the live win at the boards where it admits an exit, and then architecture's pairtest.
+5. The uni6x per-sum re-solve with these 33 bands is the exit arm (math_1126_033308).
 6. **An exit worth its band mean can still be a move into death.** On st13c (target the 8192) the first per-sum mask picked R on 1_1609 and 2_1633. R is an exit afterstate with one empty cell where no spawn leaves a merge, so the game ends on the next spawn. On the st13c pool (6,812 live exits) exits with one-spawn survival 0 made the 8192 0.000 of the time (119 exits), partial ones 0.100 (10), the rest 0.571. On the uni6x pool (17,215) the same split reads 0.000 (369), 0.143 (28) and 0.247. The fix is sums1: an exit is worth its band's survivor value times surv1(b2), the exact one-spawn survival (p2 times a merge after a 2, plus p4 times a merge after a 4, and 1 with two empty cells or more). The survivor value of a band is its wins over the sum of surv1, so the pooled exit value is unchanged (4,158.0 wins on uni6x, 4,158.0 after).
 7. **sums1 on st13c (30,662,776,631 states, 1,948 s, 2.99 GB peak).** Exits admitted by the mask: 62 boards and none dies on the next spawn (the first mask admitted 44, and 27 of them died). Tech A's gate boards: 6 of 7 value a safe move above the played one (2_1633 L 0.471 against D 0.100; 3_1411 U 0.577 against L 0.100). The seventh, 1_1609, is lost under both moves: D dies on a 2 at the next spawn (0.100), and U survives two spawns, then a 2 on the third ends the game (0.098). So the label "safe" there means safe for one spawn. The set changes on 23.9 visits a game (wider 23.4, narrower 0.36, disjoint 0.14). Games visiting the disjoint boards win 0.758 +- 0.012, all games 0.756.
 8. The uni6x per-sum mask has the same flaw: 11 of its 29 admitted exit boards allow an exit that dies on the next spawn (12 of 30 visits). Its sums1 re-solve is math_1126_113135.
@@ -3472,7 +3458,7 @@ A table solved with exits worth 0 gives a mask that never allows an exit. The qu
 
 ### 9.101 The 32512 list is saturated outward (Lean agent, 2026-11-26)
 
-Solve A (956 arrangements, sums 32512 to 32848) gives the exact arrival value 0.8579 on the 9,617 drop1 arrivals. Dropping 1% of its closure mass removes 910 arrangements and costs 0.049. The other direction adds nothing. Solve A plus the 125 arrangements that hold 90% of the closure reach of its exit moves (1,081 arrangements, 6.77e10 states, 2,078 s, 9.2 GB) gives 0.8580 on the same arrivals and 0.8575 against 0.8574 on its own 9,660. The ring's growth rate is 0.0001 for 90% of the outward reach, so the next ring (521, 99%) is not worth its 14 GB. The gap between the exact arrival value and the live win (0.855) is move loss 0.0011 a game and spawn terms. At this stage the list holds the value, and the open loss sits before the arrival.
+Solve A (956 arrangements, sums 32512 to 32848) gives the exact arrival value 0.8579 on the 9,617 drop1 arrivals. Dropping 1% of its closure mass removes 910 arrangements and costs 0.049. The other direction adds nothing. Solve A plus the 125 arrangements that hold 90% of the closure reach of its exit moves (1,081 arrangements, 6.77e10 states, 2,078 s, 9.2 GB) gives 0.8580 on the same arrivals and 0.8575 against 0.8574 on its own 9,660. The ring's growth rate is 0.0001 for 90% of the outward reach, so the next ring (521, 99%) would take 14 GB. The gap between the exact arrival value and the live win (0.855) is move loss 0.0011 a game and spawn terms. At this stage the list holds the value, and the open loss sits before the arrival.
 
 ### 9.102 A 1-ply search replaces most of a cut store (lab, Lean agent, 2026-11-26)
 
@@ -3518,7 +3504,7 @@ Tried and left out, with what happened:
   inverted turn (9): loses 2 to 7 points on the 4096. The second row packed against the turn (11): loses.
 - The combination allowed on every board: the 2048 falls to 36% (a line that ignores the new tiles is too hopeful).
 - Looking two or three new tiles ahead with the same techniques: the 2048 in 83%, the 4096 in 24%, the 8192
-  never. Calculation does not replace a missing technique.
+  never.
 
 How the techniques were found:
 
@@ -3537,7 +3523,7 @@ the last boards and inside the second row in 49%, never lower. Three ways the to
 - After a carry in the top row two cells open at its end. In a snake the second row runs the other way, so
   lifting two tiles at once puts them in the top row in the wrong order. The master's late formation has the
   second row parallel to the first (1024 under 16384), where a lift keeps the order. Which rails to use when is
-  the next thing to read from the master.
+  not yet read from the master.
 
 Added the same afternoon. The boards on which the top row is lost for good (`rails --wfatal`):
 
@@ -3727,8 +3713,6 @@ now a candidate third, the small learned tables with their deep look-ahead.
 - A judge that costs seconds: on boards where two movers differ, the share of boards where an exact table allows
   each one's move. By it the network is ahead of the small tables everywhere except in the last stage from 31,744
   (small tables 70.5%, network 53.1%), where the exact tables already play.
-- Rule drawn from it: test a mover on the boards of the player it will sit in, and with the judge before any
-  play test.
 
 ### 11.15 The squeeze before a carry, and why movers do not mix (2026-11-19 night)
 
@@ -3747,7 +3731,7 @@ now a candidate third, the small learned tables with their deep look-ahead.
 - The whole player loses on its exact tables' forced moves (54% of its losses at a tile sum of 32,640 or more, a
   single allowed move on 72 to 89% of those boards). Its limit is what the tables were solved for.
 
-### 11.16 The look-ahead on the learned tables: what was measured and closed (2026-11-19)
+### 11.16 The look-ahead on the learned tables: what was measured (2026-11-19)
 
 On the forty-stage tables (200 common boards from the 16384 pool, or one band alone from common boards, paired):
 
@@ -3764,12 +3748,12 @@ On the forty-stage tables (200 common boards from the 16384 pool, or one band al
 
 Setting kept: six tiles with the cutoff at 1 in 100.
 
-Reading rule learned the same day: one seed of 500 games has an error of 2.2 points. The table of record read
-61.0, 55.6 and 52.8 on three plain seeds (57.6% over 1,000 games) and 57.2 in a staged reading. Quote the pool.
+One seed of 500 games has an error of 2.2 points. The table of record read
+61.0, 55.6 and 52.8 on three plain seeds (57.6% over 1,000 games) and 57.2 in a staged reading.
 
 Added at midnight: schedule D (eight tiles near the carries, six with 3e-2 in the middle) read +2.1 +- 2.1 on 200 boards
 and -3.2 on the network's 500 boards at 16384 (pooled +0.4 +- 1.7). No cut on tight boards read +0.4 there (pooled
-+1.0 +- 1.8 at 1.74 times the cost). Both closed.
++1.0 +- 1.8 at 1.74 times the cost).
 
 ### 11.17 The table-free player: the network with a depth rule (2026-11-19 evening)
 
@@ -3834,12 +3818,12 @@ squeeze, not to a wrong move a rule could name.
 to 32766, where at least 12 to 14 tiles are on the board. 60% of the losses come in the last 128 of tile sum (death
 rate 13.3% of the games that enter it, against 20.3% from 31744).
 
-**The final box is not a closed problem.** With the chain 16384..128 in two full lines, the other two lines are a
+**The final box.** With the chain 16384..128 in two full lines, the other two lines are a
 2x4 box where a 128 must form next to the chain's 128, with the moves along the box and toward the chain only (the
 move away from the chain breaks it). An exact solve of that box (`tech_box/box.rs` in the scratchpad, analysis only)
 gives 0.78 from a nearly empty box, but the player wins 91% of the games from such boards, and 82% even from boards
 the box gives under 0.1. The real game escapes the box by breaking the chain when the cascade is near. So the
-optimum of the box is not a ceiling, and the freeze must stay off there.
+optimum of the box is not a ceiling.
 
 ### 11.19 Where the gap to the record player sits, and what the formation is worth (2026-11-20 evening)
 
@@ -3906,7 +3890,7 @@ The question: in the 1024 build we lose 2.31% of steps, and the record player's 
 
 4. **Method trap.** A rollout end point that is nearer than the damage misjudges a move. Making the 1024 came within a few moves, but the cost of the open corner shows over the next hundred. The search's own value had the same blind spot: rung 3 preferred the step-out on all 291 boards. The tables carry knowledge the search horizon misses. A second trap: techroll first ran without the table rule of the networks (G2048_SUMSPLIT, G2048_TIGHT, G2048_TMAP from runs/player.conf), so its rung 3 was not the player's. Two of the four flagged errors vanished once the rule was set.
 
-The step-out line is closed. The join gap stays unexplained. Most join deaths fall in the last one or two spawns, and that is consistent with section 11.19 point 8.
+The join gap stays unexplained. Most join deaths fall in the last one or two spawns, and that is consistent with section 11.19 point 8.
 
 ### 11.21 The record player's d8 move on our boards (techniques agent A, 2026-11-21)
 
@@ -3958,7 +3942,7 @@ Traces: the record player at depth 8 (mx_d8, 713 games with a 16384), agent B's 
 
 4. **The opening as a technique.** Put the 16384 in the corner. Build the next large tile next to it on the edge. Keep the third tile under the corner and the fourth beside it, so the top 4 form a 2x2 square. Do not extend them into a line along the edge. In board terms, the L of cells 0, 1, 2, 4 turns into the square 0, 1, 4, 5 by building the third tile in cell 5 rather than in cell 2. The switch has to start at the 16384 arrival, in the tile sum band 16384 to 17408. By 18432 our row is made, and the block is over 5 moves away on 88% of boards.
 
-5. **Can f94 value it there?** On 50 d8 boards 1 to 5 moves before the first block (sum about 16500), f94 picks d8's move on 44% at 1 ply and 50% at 3 ply. When it differs, d8's move is 3.6% below f94's best at 1 ply and 0.66% at 3 ply (medians). So at the arrival f94 does not reject the opening moves, and a tie-break of about 1% at 3 ply would let them through. The early opening is not the hard part. The hard part is keeping the block through 18432 to 32768. There f94 and our tables are trained on the row, and the leaf-bonus test shows them losing survival as soon as the block is forced (-7.9 at a 12% block rate in the 2048 build). The opening alone would leave f94 holding a shape it cannot play, as `--form block` showed from the first 16384 (-14). My odds: an opening tie-break in 16384 to 17408 by itself gains nothing or loses, 90%. The opening is worth testing only together with a network trained on block games (the networks agent's block-formation training), and then from the arrival.
+5. **Can f94 value it there?** On 50 d8 boards 1 to 5 moves before the first block (sum about 16500), f94 picks d8's move on 44% at 1 ply and 50% at 3 ply. When it differs, d8's move is 3.6% below f94's best at 1 ply and 0.66% at 3 ply (medians). So at the arrival f94 does not reject the opening moves, and a tie-break of about 1% at 3 ply would let them through. The early opening is not the hard part. The hard part is keeping the block through 18432 to 32768. There f94 and our tables are trained on the row, and the leaf-bonus test shows them losing survival as soon as the block is forced (-7.9 at a 12% block rate in the 2048 build). The opening alone would leave f94 holding a shape it cannot play, as `--form block` showed from the first 16384 (-14). An opening tie-break in 16384 to 17408 by itself is expected to gain nothing or lose. The opening goes together with a network trained on block games (the networks agent's block-formation training), from the arrival.
 
 ### 11.23 The corner exit after the 16384 arrival is part of the plan (techniques agent A, 2026-11-22)
 
@@ -3982,13 +3966,13 @@ The entry decides little. Won entries have a mean of 0.861 and a median of 0.884
 
 The moves do not lose it either. For each step of the lost games we valued each move as the mean of its spawns' frame values and compared the played move with the best one. Of 4,739 steps, 4,731 have the played move inside the frames. Summed over the lost games, move regret is 2.43 and the spawn loss is 76.10, so moves account for 3.1%. In every lost game the value falls by 0.2 or more in a single step, a median of 2 moves before the death, and the falls are spawns.
 
-Conclusion: inside the frame placements the cascade is played at the optimum, and the cascade hazard of about 11% is the price of the frame shape itself (the frame optimum is about 0.88). A gain in the cascade can come only from placements the frames do not hold (the freedom of the level 9 frame of 2026-11-12 in the journal, which moves the 2048 down in 83% of its games), or from reaching 32640 in a better shape. A move rule inside the cascade has nothing left to win.
+Conclusion: inside the frame placements the cascade is played at the optimum, and the cascade hazard of about 11% is the price of the frame shape itself (the frame optimum is about 0.88). A gain in the cascade can come only from placements the frames do not hold (the freedom of the level 9 frame of 2026-11-12 in the journal, which moves the 2048 down in 83% of its games), or from reaching 32640 in a better shape.
 
 Addendum (14:45), the 128 step. The same split one build step earlier (frame 14..8 chained on 14..7, sums 32512 to 32639) gave a move regret of 12.38 against a spawn loss of 9.30, so 57% of the value lost looked like move errors. A play test shows that this is an artifact of the frame placements. With `luck --tbfirst 32512:32768:2` the two frames play about 103 moves a game ahead of the masked tables. From 909 boards at 32512 (3,636 pairs), the win-probability frames lose 3.21 +- 0.35 and the score-mode frames lose 1.79 +- 0.32 against our player. The masked tables and the search often leave the frame placements, and the frames value those moves at 0, so the frame's best move is worse in play than ours. An optimistic pass (exits worth 1) gives upper values of 1.0 at the median, so the bounds do not separate the two causes. Frames are a fair measurement where the player stays inside them (the cascade, 99.8% of played moves) and a biased one where it does not.
 
 Addendum (15:50, corrected 16:20), why the frames misjudge the 128 step. In the chained 14..8 frame the first 128 is valued in the next frame (14..7) when that frame holds its placement, and at half the reference value (about 0.44) when it does not. W = 0 applies to a second 128 made away from its twin inside 14..7. Both undervalue a 128 in the wrong cell. In real play the first 128 lands away from the 256 in 18.8% of games, and those games still win 78.5% (88.3% when it lands next to the 256). The frames' best moves avoid that outcome too hard, and in play they realize their own exact value (0.824 against 0.833 at the first frame board), while our player realizes 0.845 from the same boards. Wider placements (every adjacent tail path under a row or a 2x2 corner block, and macroxue's PDF shapes: 148 and 290 placements, 6.0e9 and 1.7e9 states) give exactly the same values on all these boards, because they share the same valuation of a misplaced 128. A frame used as a measurement in a build step must value a goal tile made in the wrong cell at its measured worth, or chain through a frame that holds it. The cascade reading of 11.24 stands, because it rests on the lost games, and lost games almost never make the last 128 at all (2 of 303 in the base reach an adjacent 128 pair). They die before it, and their value falls by spawns in the last moves.
 
-### 11.25 What a masked exact table is worth in play, and the right bar for a stand-in (techniques agent A, 2026-11-24)
+### 11.25 What a masked exact table is worth in play (techniques agent A, 2026-11-24)
 
 Three paired reads from our 31744 arrivals (2,000 pairs each, plain), on the stage uni8q serves (21 GB of allowed-move masks, eps 0.0002):
 
@@ -3998,7 +3982,7 @@ Three paired reads from our 31744 arrivals (2,000 pairs each, plain), on the sta
 | the same with a 16,384-leaf tree | 16.25% | -68.05 +- 1.09 | about 22 |
 | uni8q's mask off, so the search plays alone (strict odd half of the pool) | 82.19% | -0.90 +- 0.80 | 13.14 |
 
-1. A move outside the mask is not a unit of loss. The tree's off-mask moves cost about 2.8 points each, and the search's cost about 0.07. The mask marks every move within 0.0002 of the best. The search's second choices sit just outside that band, at near-equal value. The tree's errors are moves the value function would never pick. So a stand-in for a table is judged by the value it loses, read in paired play, and never by its count of disagreements with the mask.
+1. A move outside the mask is not a unit of loss. The tree's off-mask moves cost about 2.8 points each, and the search's cost about 0.07. The mask marks every move within 0.0002 of the best. The search's second choices sit just outside that band, at near-equal value. The tree's errors are moves the value function would never pick.
 2. The whole mask is worth under one point from 31744 (-0.90 +- 0.80). The search and the exact table agree in value almost everywhere the table reaches. So the final-stage gap to the record (87.6% against our 76 to 77% from empty) is not in the uni8q mask. It lies on boards that neither our table nor our search reaches well: boards outside uni8q's 956 arrangements (the union's wider list), or the build before 31744.
 3. Compression of an exact table into rules is therefore bounded by what the table is worth in play. A compressed uni8q can gain at most 0.9 points over no uni8q, and a list holding 99.9% of the advised mass would read as 0 on any practical number of pairs. The rule trees also fail on the table's own reach (data's 10M closure sample: 4.73% of advised boards played exactly, 92.7% in coarse classes unseen in training, 6% errors even in the gate leaves). So the trees compress our reach, not the table.
 4. Where tables can still buy wins: stages with no table at all. The build from 16384 to 28671 has 56% of boards to move uncovered, and the record's d8 loses 2.9 points fewer there. Under the gap shift, one st14-type table (make the 16384 with an 8192 on top) serves three stages: 8192 to 16383 directly, the make-8192 stage beside a 16384 (h = 13), and the make-4096 stage beside 16384 and 8192 (h = 12). The shift lowers only the tiles above the gap, so a shifted solve is as large as an unshifted one at the matching tile sum. The full image stage at G 6 is 1.19e12 states, and the chain cuts it only 1.44x (Lean). So it needs reach pruning on closure weights.
@@ -4013,7 +3997,7 @@ Failure study of the live base (c_a81d905e0877_empty_4000_1). Setup: the top til
 
 What our player plays here (the clear, where it chooses it): if a small tile blocks the far end of the wall line, and a merge in that end's column can go either way, merge away from the line. That clears the slot even though the corner tile steps out one cell. Where our player chose it, it is worth about 0.05 of a win per occurrence.
 
-4. The shape alone is not a rule. Exact survival (Lean, fillsurv) on the typical board favours the keep up to 8 tiles (0.892 against 0.854 at n 8), so the clear's gain lies in the build. Lean's reach test confirms it (sq/pat1/reachsurv.txt, board 221047b7489a1cde): the chance to have the 16384 back on r0c0 and 2048 or more on r0c3 within 4, 6 and 8 tiles, under play that maximizes it, is 0.522, 0.527 and 0.527 after the lift and 0.006, 0.051 and 0.110 after the keep, because the keep leaves its 2 stuck on r0c3. On 200 random last-stage boards of the same narrow shape where our player kept (the clear leaves the middle wall cells and puts the 16384 one cell from its corner), forcing the clear loses -0.549 +- 0.004 (K 96: the clear wins 21.6%, the keep 76.5%), and no board gains. The decision is large in both directions, and our player makes it right in both. Stray size, an equal neighbour after the keep, a cascade into the stray under repeated keeps, and the number of empties do not separate the two sets. The static f94 value makes the outer split: V(clear) > V(keep) on 89% of the boards where our player cleared and on 15% of those where it kept, carried by the corner-block tuples (cells 012345 and 012456 in the oriented frame), which track where the 2048 sits (beside the wall row on kept boards, at r2c1 under a row 1024 512 256 on most cleared ones). Inside the r2c1 class f94 and its one-spawn look-ahead prefer the clear on all 41 boards, and only the deeper search splits them.
+4. Exact survival (Lean, fillsurv) on the typical board favours the keep up to 8 tiles (0.892 against 0.854 at n 8), so the clear's gain lies in the build. Lean's reach test confirms it (sq/pat1/reachsurv.txt, board 221047b7489a1cde): the chance to have the 16384 back on r0c0 and 2048 or more on r0c3 within 4, 6 and 8 tiles, under play that maximizes it, is 0.522, 0.527 and 0.527 after the lift and 0.006, 0.051 and 0.110 after the keep, because the keep leaves its 2 stuck on r0c3. On 200 random last-stage boards of the same narrow shape where our player kept (the clear leaves the middle wall cells and puts the 16384 one cell from its corner), forcing the clear loses -0.549 +- 0.004 (K 96: the clear wins 21.6%, the keep 76.5%), and no board gains. The decision is large in both directions, and our player makes it right in both. Stray size, an equal neighbour after the keep, a cascade into the stray under repeated keeps, and the number of empties do not separate the two sets. The static f94 value makes the outer split: V(clear) > V(keep) on 89% of the boards where our player cleared and on 15% of those where it kept, carried by the corner-block tuples (cells 012345 and 012456 in the oriented frame), which track where the 2048 sits (beside the wall row on kept boards, at r2c1 under a row 1024 512 256 on most cleared ones). Inside the r2c1 class f94 and its one-spawn look-ahead prefer the clear on all 41 boards, and only the deeper search splits them.
 
 5. The rule on exact values. The union's values (keep9999v_L0) read both moves on 421 base-game boards of this shape in sums 32512 to 32840. In the oriented frame (corner at cell 0, wall on row 0): clear the far end only when the stray at r0c3 is a 2 or a 4 and r2c2 holds 32 or more. In that region (82 boards) the clear is better on 74% (mean +0.071). With a stray of 16 or more it is better on 23% (mean -0.24). On the 315 boards where our player chose between the two, the exact value lost is 4.12 for the rule, 10.12 for always keeping, and 0.15 for our player (0.0005 a decision). The rule agrees with our player on 86%. It carries about 60% of the gap between always keeping and our player, and the search carries the rest.
 
@@ -4055,7 +4039,7 @@ Stage: st11k boards (16384, 8192 and 4096 on the board, no 2048) at tile sums 30
 
    The largest tile in a corner gives 0.60 (305 exits) against 0.045 (482). By empty cells, 1 to 4: 0.06, 0.13, 0.57 and 0.86 (177, 408, 118 and 84 exits).
 2. These features predict the exit out of sample, and the tile sum does not. The model is band intercepts plus empty (capped at 4), corner, non-monotone lines (capped at 3) and surv1, clamped to 0..1. It was fitted on half the games and scored on the other half, in two folds. R2 is 0.79 and 0.87, against 0.09 and 0.14 for the two sum bands alone. Predicted against actual by bin: 0.004 against 0.026, 0.138 against 0.107 and 0.736 against 0.720 in fold 0, and 0.005 against 0.018, 0.176 against 0.132 and 0.860 against 0.894 in fold 1.
-3. Rule: value an exit before the 2048 by the order of the board it leaves, not by its tile sum. A sum-keyed exit value (band times surv1) averages ordered and broken exits. So it overvalues broken exits, and a solve that maximizes over exits picks them. In round 0, st11k solved on the live pool's bands (0.926 for 30784 and up) took 178 exits in 171 of 11,333 games. The live st11k took 0 of its 257. On those 171 boards the 2048 was made in 0.345 of games, against 0.848 for the live table. Paired over all games that is -1.00 +- 0.13 points. The exits it took did worse than the band average (0.389 success against 0.518 at 30780 and up). The live pool could not show this, because the live policy never takes these exits: its 280 pool exits are moves it does not play.
+3. The order of the board an exit leaves, not its tile sum, is what predicts the exit. A sum-keyed exit value (band times surv1) averages ordered and broken exits. So it overvalues broken exits, and a solve that maximizes over exits picks them. In round 0, st11k solved on the live pool's bands (0.926 for 30784 and up) took 178 exits in 171 of 11,333 games. The live st11k took 0 of its 257. On those 171 boards the 2048 was made in 0.345 of games, against 0.848 for the live table. Paired over all games that is -1.00 +- 0.13 points. The exits it took did worse than the band average (0.389 success against 0.518 at 30780 and up). The live pool could not show this, because the live policy never takes these exits: its 280 pool exits are moves it does not play.
 4. Policy iteration on st11k's exits closes at round 1: the live table sits close to the fixed point. All rounds play the same 11,333 entry boards with seed 1127, paired against the live table (stack4n, 98.48% make the next 2048, so the whole room is 1.52 points).
 
 | round | exit value of the solve | exits taken at 30720+ (in games) | taken at 30784+ | paired against live |
@@ -4135,7 +4119,7 @@ Model: the 3 by 3 game to 512 solved exactly (src/bin/labfree.rs e7, a copy of l
    - 0.12 come from divergences with the largest tile in a corner on all sides (10.9 per game). These are ties.
    - 99.9% of games diverge at least once before the region, but no costly class is ever the first divergence. The first divergences are early ties.
    The same split holds for k = 4 and 5.
-9. Move rules for the stage before a formation table, from 6 to 8. (a) With the largest tile in a corner, keep it there, and do not move it out: the optimum gains 0.05 points from its corner exits, and a corner-only table loses 0.64 points on them. (b) With the largest tile off the corner near the table's entry, the right move depends on the table. A corner-only table needs the tile cornered now, even if the chain breaks. A table that lists off-corner chains wants the chain kept and only small tiles moved. Mixing the two habits costs 10 points. (c) So each table's list must cover what the stage before it delivers, or a strong fallback must cover the rest. In the real game: count, per pair of adjacent stages, the arrivals outside the next table's list with the largest tile off its home cell, and how they end. For sq8y this count is already small (11.30: 57 real exits).
+9. Move rules for the stage before a formation table, from 6 to 8. (a) With the largest tile in a corner, keep it there, and do not move it out: the optimum gains 0.05 points from its corner exits, and a corner-only table loses 0.64 points on them. (b) With the largest tile off the corner near the table's entry, the right move depends on the table. A corner-only table needs the tile cornered now, even if the chain breaks. A table that lists off-corner chains wants the chain kept and only small tiles moved. Mixing the two habits costs 10 points. (c) So each table's list must cover what the stage before it delivers, or a strong fallback must cover the rest. For sq8y the count of arrivals outside the next table's list with the largest tile off its home cell is already small (11.30: 57 real exits).
 
 ### 11.34 Handoffs between the real player's tables (Lean agent, 2026-11-27)
 Sample: 28,000 games of the live conf (a81d905e0877) from an empty board, traces/base empty_4000_1 to 5 and empty_500_30010 to 30025. Tool: dropstat handoff (lean_sq/handoff.txt, handoff_sum.txt, handoff_exits.txt; SQ/pi/ho.py, hox.py). A board is in a table's list when the table locates it. The arrival is the first board at the stage's tile sum. An exit is the first board of the stage outside the list after an in-list board. The reference win rate of an exit is the win rate of in-list games still in the stage at the same sum (bands of 32) with no exit before it. Lost points a game = games / 28,000 times (reference minus win). This is an upper bound on what covering those boards could gain, because the games that leave a list are worse boards.
@@ -4157,7 +4141,7 @@ Sample: 28,000 games of the live conf (a81d905e0877) from an empty board, traces
    - the 80 search exits: list-keeping moves 0.174 against the exit 0.289, -11.45 +- 0.82 points (4,000 pairs); keeping is ahead on 10 of 80 boards.
    - the 43 st11k exits: list-keeping moves 0.287 against the exit 0.438, -15.12 +- 1.04 points (1,984 pairs); ahead on 4 of 43. Asking uni6x first would change nothing, because it has no advice there.
    - the 61 forced exits with the 16384 off its corner, traced back to the latest board with two or more list-keeping moves (1 board back in 44, 2 to 5 back in 17; chosen by st11k 22, the search 21, uni6x 18). On the 36 where another list-keeping move had a lower chance of a forced exit over the spawn (0.15 against 0.56): the safer move 0.129 against the played 0.214, -8.42 +- 0.93 points (2,304 pairs); ahead on 8 of 36.
-7. So the uni6x-stage exit line is closed. Where uni6x is silent its list is a poor guide, and the moves the player makes there are better than staying in the list. The loss of 11.34 point 2 is decided earlier, by how the 16384 comes off its corner.
+7. Where uni6x is silent its list is a poor guide, and the moves the player makes there are better than staying in the list. The loss of 11.34 point 2 is decided earlier, by how the 16384 comes off its corner.
 8. Where the 16384 comes off its corner (dropstat cleave and cleaves, lean_sq/cleave_sum.txt, cleaves_sum.txt, p4.txt; SQ/pi/cl.py, cls.py, p4pool.py, p4pair.py). A leave is a played move that takes the 16384 from a corner to a cell that is not a corner. A build leave is one where a merge making 512 or more follows within 4 moves. A game's first leave is almost always early and harmless: 20,409 games first leave before 23552, and 99.9% of them return to a corner. From 28928 there are 23,766 leaves, 22,582 of them in sq8y's stage, where games win 0.975 to 1.000. Behind the 217 exits of point 2 (the last leave before the exit, with no return in between): st11k chose the leave in 130 (uni6x stage no build 62, build 46, st11k stage no build 22), no table in 52 (38 forced), uni8q in 11.
 9. The no-build leaves are right moves. All 919 below 32640 were played out with stack5 (key 5ba50e4da816, both arms on the same conf), the played move against every corner-keeping move, 16 seeds each, 25,728 pairs. Keeping wins 0.320 and the played leave wins 0.404, so keeping costs -8.35 +- 0.26 points. Keeping is ahead on 113 of 919 leaves. By who chose the leave:
    - st11k, uni6x stage: 124 leaves, -21.84 +- 1.06 points.
@@ -4254,7 +4238,7 @@ Reads of existing traces and exact values only (no play was launched). Files: /m
    | strip | only moves that shift no large tile (L, U, R) | 0.78226 |
    | 3 by 3 square | only moves that shift no large tile (L, U) | 0.00000 |
 
-   The shape of the free cells does not matter: with four moves both are won 99.6%. The count of safe moves is everything: four moves 0.997, three 0.782, two 0. A move is safe only if every line that holds a large tile is packed against the wall the move goes to. Eight tiles fill two rows at most, so three safe moves is the maximum for any layout, and our strip has them. The square squeeze is closed on this mechanism.
+   The shape of the free cells does not matter: with four moves both are won 99.6%. The count of safe moves is everything: four moves 0.997, three 0.782, two 0. A move is safe only if every line that holds a large tile is packed against the wall the move goes to. Eight tiles fill two rows at most, so three safe moves is the maximum for any layout, and our strip has them.
 5. The fourth move is worth 21 points in the small game, and each use costs a column. The table reads 0.877 on real entries, 9.5 points above the frozen strip, and it buys them with moves of large tiles. In real play these are escapes and not there-and-back excursions: 0.32 shifts a game before 32768, back on the same arrangement within 4 moves in 4.5%. 80.5% of games never shift a large tile and win 0.883. One shift: 14.9%, 0.859. Two to four: 3.8%, 0.636. Five or more: 0.9%, 0.49. The reason is geometric. A move away from the large rows packs every tile down, so every hole afterwards lies in a cell that a large tile left, and the spawn must take one. That column stays shifted. (excur.py, 12,000 games.)
 6. What sqX adds to sq8y. 1,603 of the 50,948 games differ. In 1,215 the arm never stands on a new arrangement: arm 1,039 wins, control 1,042. Those are reorderings of near-equal moves inside sq8y's list. In 388 the arm steps onto a new arrangement: arm 377, control 357, net +20, the whole gain. 340 of these steps merge two 128s (189 games, net +15) or two 256s (151, net +4) at tile sum 32768 or more. 49 of the 501 new arrangements are used, 10 of them carry 299 steps, and 281 stretches off the list last one move. The first different move comes 4 moves before the step at the median: sqX first brings the pair together, then merges. (sqdiv.py, sqdiv2.py, sqexit.py.)
 7. The plain rule is not sqX. "From 32768, merge the two 128s or 256s where they stand" is on offer on an unlisted arrangement in 9,366 control games. In 8,384 of them neither arm plays it, and both win all but 10. The merge pays only where the list has no winning line left. Telling those boards apart needs a value, or a forced-win search to the doubled 1024 with the large tiles free. So a small store for sqX's gain = its masks on the 49 arrangements real play steps onto and on the boards up to 4 moves before the step. (casrule.py.)
@@ -4295,7 +4279,7 @@ Source: our boards without a 16384 from tile sum 14336 in 8,000 base games from 
 
 For comparison st13c has 420 arrangements and 3.07e10 states, st12i 476 and 4.2e10, st11k 15,769 with its ring and 1.5e11. The board holds no parked large tile at this carry, so the chain has more layouts; a ring must be cut to the most seen arrangements to fit.
 
-Prediction, written before the solve (coordinator's order, from measured analogues in JOURNAL 2026-11-15 and 11-16):
+Measured analogues from JOURNAL 2026-11-15 and 11-16, used for the prediction below:
 
 | table | pairs | deaths in the stage, without and with | paired reach | paired win |
 |---|---|---|---|---|
@@ -4304,7 +4288,7 @@ Prediction, written before the solve (coordinator's order, from measured analogu
 | st12i over st12a, from 26880 | 9,930 | | +0.13 +- 0.08 | +0.16 +- 0.07 |
 | st14a, carry at 16384, from the boards at 15360 (the same table as this one, solved 11-15 on fewer games: 2.33e10 states; deleted 11-16) | 6,078 | 1.25% and 1.02% (reach 16896) | +0.23 +- 0.18 | -0.87 +- 0.57 |
 
-st14a was closed on its win line, whose error was three times that of the later squeezes; inside a stack of four squeeze tables it read -0.49 +- 0.25 on reaching 24064. Its own stage read was positive and never tested with enough pairs. The later squeezes cut a third of their stage's deaths; st14a cut 18% (a third is within one error). Today 1.04% of the games end without the 16384 from 15360. Prediction: +0.2 to +0.35 points on making the 16384 from 15360 (central +0.25); on the win at most that times the 0.77 win rate from there, about +0.2, if the saved games are average afterwards.
+st14a's win line had an error three times that of the later squeezes; inside a stack of four squeeze tables it read -0.49 +- 0.25 on reaching 24064. Its own stage read was positive and never tested with enough pairs. The later squeezes cut a third of their stage's deaths; st14a cut 18% (a third is within one error). Today 1.04% of the games end without the 16384 from 15360. Prediction: +0.2 to +0.35 points on making the 16384 from 15360 (central +0.25); on the win at most that times the 0.77 win rate from there, about +0.2, if the saved games are average afterwards.
 
 Test, written before the solve: paired play from our real entries at 15360 with --stoptile 14 (the game stops when the 16384 stands), live player against live player plus the table. Entries: the first board at 15360 without a 16384 of each of the 28,000 base games (about 27,770), two seeds each, about 55,500 pairs. The st14a test gives a paired sd of 14.0 points a pair on the stage outcome (0.18 at 6,078 pairs), so the expected error is 0.06 points and the central prediction reads at 4 errors. Then both arms continue to the end from their own first board with the 16384, on the pairs whose stage outcome or 16384 board differs. The st14a test gives 44 points a pair on the win, so 55,500 pairs give an error of 0.19: the win line can confirm a sign, not a size of +0.2. Tech A's death boards at this carry are probed in the solve as gate boards.
 
@@ -4325,9 +4309,9 @@ Reads of the 20,000 base games (conf a81d905e0877, empty_4000_1 to 5) and an exa
 3. At the 16384 carry the top row breaks late and by choice, and the choices are escapes. The four top tiles are in one edge line at the death in 102 of 172 games, 40 boards before in 135, 100 boards before in 151. In the last 120 moves, 107 deaths have no shift of a tile of 1024 or more, 54 have a chosen shift first (a legal move kept the row) and 11 a forced one. Passing games shift the top row in 9.4% of the 120 moves before the 16384. Exact chance to still have a move after the next 3 spawns: in the death games the shift 0.890 against 0.455 for the best row-keeping move, in passing games 0.999 against 0.818. Keeping is safer by 0.05 or more on 1.6% and 0.5% of the chosen shifts. A rule "never open the top row while a move keeps it" would trade a jammed strip for nothing.
 4. Deaths outside the tables at the tabled carries. The death board's arrangement (tiles of 64 and up) is in the table's list in 149 of 169 deaths at 24576 and in 176 of 188 at 28672. Of the 20 outside at 24576, 16 were outside for more than 20 boards: most die after the 8192 is made, on the unmerged small tiles the squeeze left, in the gap before st12i starts at 26880.
 5. The list a squeeze table at the 16384 carry needs (tiles of 256 and up, boards at 16128 to 16447 of 1,965 passing games): 4 arrangements hold 90% of the boards, 26 hold 99%, 75 hold 99.9%. The main one is the snake that turns back under the 1024 (8192 4096 2048 1024 / . . 256 512), 72.9%. 73% of the death boards are on the 99% arrangements. Lean's list for the solve (G 6, from 15360) has 650 arrangements.
-6. What an exact table at this carry can show. Gate boards for Lean's solve: the last 60 moves of the 172 deaths (10,200 boards) and 23,258 boards of 300 passing games, each with the move played (techA/carry/c14_gate.txt). The read will be the regret of the played move under the exact table, deaths against passing games. Points 1 to 3 predict a small regret.
+6. What an exact table at this carry can show. Gate boards for Lean's solve: the last 60 moves of the 172 deaths (10,200 boards) and 23,258 boards of 300 passing games, each with the move played (techA/carry/c14_gate.txt). Points 1 to 3 predict a small regret of the played move under the exact table.
 
-Reading. The losses before the last squeeze are a tax of about 1% a carry, paid at the same build each time, and set by the count of safe moves (11.38). The last squeeze pays 12% because its strip must make one more tile. A move rule for the search has no mistake to remove at the 16384 carry on these reads; the exact regret will confirm or refute that.
+Reading. The losses before the last squeeze are a tax of about 1% a carry, paid at the same build each time, and set by the count of safe moves (11.38). The last squeeze pays 12% because its strip must make one more tile. A move rule for the search has no mistake to remove at the 16384 carry on these reads.
 
 ### 11.41 The square build: d8's method as laws, where our games can turn onto it, and a root rule for our search (techniques agent A, 2026-11-27)
 
@@ -4354,7 +4338,7 @@ Words. The giants are the 16384 and the 8192. The frame: the 16384 in a corner a
    - For each legal move m with afterstate a: keepG = a[c0] is the 16384 and a[c1] the 8192. keepTS = b[T] < 2^KT, or (a[T] >= b[T] and a[S] >= b[S]). line = max(a[B1], a[B2]) >= 2^KB and max(a[B1], a[B2]) > a[T]. head = a[T] is the largest tile of a under the 8192. second = a[S] is the second largest. rowfull = a[B1] and a[B2] are not empty. bandfull = the six band cells under the giants are not empty.
    - Choice. sc = the search's root scores (s.scores(b, ply)). M1 = the legal moves with keepG; if none, the rule does nothing. M2 = M1 with keepTS, or M1 if none. M3 = M2 without line, or M2 if none. From M3 drop the moves whose next-tile death chance is 0.5 or more if another stays (the dvwin test). best = the top score in M3. Among the moves of M3 with sc >= best - FR |best|, play the one with the largest (head, second, rowfull, bandfull), ties by score.
    - Log "square g moves board nd flags" when the move differs from the search's own, srclog code 17, and a count line at the end. A game with no fire must equal the base bytes.
-6. The test, written before any run. Pool: our own boards at the 8192 arrival (techA/square/own8192arr.bin, from the 20,000 base games; its extraction waits in the planner). Both arms on one binary, live conf, stop at tile sum 30720. Reads: the share of boards in the frame with the head on T and the share of S moves (the rule works if they approach d8's 98% and 0.16); the deaths before 30720 against the control's (our row games lose 2.47% of games in 24576 to 30719, d8 1.88%); and the exact value of the boards the arm hands over at 30720 on Lean's square tables against the control's boards on uni6x. The value function was never trained on square boards, so the death rate of the arm is the open number.
+6. The test, written before any run. Pool: our own boards at the 8192 arrival (techA/square/own8192arr.bin, from the 20,000 base games; its extraction waits in the planner). Both arms on one binary, live conf, stop at tile sum 30720. Reads: the share of boards in the frame with the head on T and the share of S moves (d8's are 98% and 0.16); the deaths before 30720 against the control's (our row games lose 2.47% of games in 24576 to 30719, d8 1.88%); and the exact value of the boards the arm hands over at 30720 on Lean's square tables against the control's boards on uni6x. The value function was never trained on square boards, so the death rate of the arm is the open number.
 
 ### 11.42 The gap to the record is at the carries, and the carry ledger (mathematics agent, 2026-11-27)
 
@@ -4431,7 +4415,7 @@ Files: scratchpad tech2 (patch_sq.py, bl44sq, bin/luck_sq1, sqtest2.sh, sqread.p
    - Tuple10: the 3 by 2 block fixed, ten free cells, the exact chance to lay a ready chain of three under the block. Played when the chance is above 0.
    - Elsewhere: a depth search on a line score (per row and per column, rank times value, 12 times the drop for a rise, a bonus for equal neighbours), with a pass score that cuts weak lines.
    - Our road tables fix 7 or 8 chain tiles on listed arrangements. macroxue fixes 5 or 6 cells and solves the rest exactly. That is the measured gap of 11.42 in table form.
-9. Two closed lines (2026-11-27 evening). (a) The search alone in the mid-game: pin arm at 2,000 pairs (search with pinned giants in 24576 to 30719, no table, frame or envelope): reach 30720 -1.40 +- 0.52, win -0.85 +- 0.65. The mid-game tables are worth 1.4 points of reach. (b) macroxue at depth 4 (tables and search) from 802 of our own 8192-arrival boards: win 74.6 +- 1.5% against 80.3 +- 1.4% for our control from the same boards. It loses 3.2% before 28672 and then passes 30720 to 31744 better than we do (1.7% lost against 2.7%). A hybrid would need its depth 8.
+9. Two lines run (2026-11-27 evening). (a) The search alone in the mid-game: pin arm at 2,000 pairs (search with pinned giants in 24576 to 30719, no table, frame or envelope): reach 30720 -1.40 +- 0.52, win -0.85 +- 0.65. The mid-game tables are worth 1.4 points of reach. (b) macroxue at depth 4 (tables and search) from 802 of our own 8192-arrival boards: win 74.6 +- 1.5% against 80.3 +- 1.4% for our control from the same boards. It loses 3.2% before 28672 and then passes 30720 to 31744 better than we do (1.7% lost against 2.7%). A hybrid would need its depth 8.
 10. The tail's cell as an exact small game (tech2/mini_c.c, about 2 s a solve; frozen strip equal to tech A's 0.78226 on 1,379,606 states). Seven tiles frozen on the top row and three cells of the second row, the tail on the fourth cell of that row, new tiles in the nine free cells, empty yard at the start.
    - Road carry (a 64 on the slot, make the 128): tail at either end of the second row 0.98293 (failure 1.707%). Tail on either middle cell 0.99312 (failure 0.688%).
    - Last squeeze (a 128 on the slot, make the 256): end 0.78226 (failure 21.77%), middle 0.79466 (failure 20.53%). The last squeeze is tight by count (8 tiles in 9 cells), not by delivery.

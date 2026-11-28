@@ -3,7 +3,7 @@
 Goal: P(32768) from an empty board above the published record, 87.67% (game-difficulty/2048EndgameTablebase).
 
 ## Facts on the table
-- Ours: 76.22 +- 0.35% luck-adjusted (g1h headline read pending, about +0.5 expected). macroxue d8 with its tables 78.4%. Gap to record about 11 points.
+- Ours: 76.22 +- 0.35% luck-adjusted (g1h headline read pending). macroxue d8 with its tables 78.4%. Gap to record about 11 points.
 - Losses: every loss comes before a 16384 with a mergeable 8192 pair. 183 of 244 losses (11-18) after 31744. Last stage from the 31744 arrival wins about 80 to 82%.
 - Lean 9.81: on the exact 4x4 cascade, our two rows are 0.9931 against a cornered-frame ceiling of 0.9968. The layout is not the gap.
 - Lean 9.82: d8's late strength is a stored move table on its own layout; its search on our boards loses 11 to 22 points.
@@ -13,98 +13,68 @@ Goal: P(32768) from an empty board above the published record, 87.67% (game-diff
 - Hardware: 8 cores, 28 GB RAM declared, one 8 GB card (about 30% spare), data disk 76 GB free.
 
 ## Round 1: each agent's proposal
-(Each agent appends one section: the plan you think can reach 88%+, what it needs, odds, the first measurement that would prove or kill it, and which current lines to stop.)
 
 ### Networks agent (2026-11-23 14:40)
-My honest view: the network side cannot take us to 88%. I put it under 2%.
 - The best published learned value is about 72% (OTD+TC, 2111.11090), and f94 is in that class: 63 to 69% with plain rung-3 search. Search, frames and small tables lift the player to 76%.
 - The record gets its last 7 to 10 points from free tables of terabytes. I know of no learned value that replaces them.
 - Everything I fit tonight that moved values away from f94's own play broke the move choice. blk0b, blk0s, blk0a and blk0m collapsed to 3 to 38 of 200 from empty. cls1 (plug restarts) lost 16 points of 1-ply move agreement in table 5, the table shared by 16384 to 30720. The cause is measured: a fit trains the afterstates it sees, and the search's leaves are never among them.
 
-What the network side can still give is small, about +0.1 to +0.5 in total:
-- cls2: tables 6 to 10 only, restarts 30720 to 31744 from plug games. Odds 10% for +0.3, gate first.
+What the network side can still give:
+- cls2: tables 6 to 10 only, restarts 30720 to 31744 from plug games.
 - t8w is parked at +0.10 +- 0.53 plain over two draws.
 
-The one network idea with a larger payoff is a root policy distilled from a stronger player. It is not a value.
+One network idea is a root policy distilled from a stronger player. It is not a value.
 - A finds the record program differs from our move on 45% of boards at 16384, falling to 5% late.
 - A learned root prior applies only at the root: a ranking fitted on the stronger player's chosen move against our alternatives, used to break near-ties. It never touches leaf values, so the extrapolation trap does not apply.
 - What it needs: the record program's standalone set (search plus 3 MB tables, 80% in its README) running here on our real boards from 16384 to 28672, to label its moves. No tables go into our player.
-- First measurement, which proves or kills it: the standalone's win rate from our own 16384 arrival boards against ours on the same boards, about 2,000 boards. Our full player wins about 85% from them, d8 about 80%. If the standalone is not at least 2 points above ours from our boards, the root-choice gap is too small and the idea dies before any training.
-- Odds: 10% for +1 point or more, under 2% for 88%.
-
-Lines to stop:
-- Every block or free-formation value fit, as the coordinator already ruled.
-- cls1 as built. Its gate 2 failed.
-- The win-objective nets, except t8w as a stack candidate.
-- I would also stop new value-fit arms in general unless they pass tdalt within 1 point of f94 in every table they touch.
-
-The route to 88%, if one exists, is not on my side. It needs either compact/reachable exact knowledge or a technique advance in the search or plan from A, Lean and architecture. My most useful work is to measure: luck-common reads, tdalt gates, the headline. And to give every agent a cheap gate (tdalt) for any change to values.
+- First measurement: the standalone's win rate from our own 16384 arrival boards against ours on the same boards, about 2,000 boards. Our full player wins about 85% from them, d8 about 80%.
 
 ### Architecture agent (search, compute, speed)
 
-**Position.** More compute per move will not close 11 points on its own. Every depth arm so far was flat. Lean and A agree the late game is lost to spawns, not to move choice: move regret is 3.1% of the loss inside the frames, and exact values recover the same 82 to 84% at depth 4 and at depth 8. The record's last points come from exact tables of 1 to 3.5 TB each, which do not fit our 76 GB of free disk uncompressed. From my side, the plan is to measure how far search can go and then spend compute only where that measurement says it pays.
+**Position.** Every depth arm so far was flat. Lean and A agree the late game is lost to spawns, not to move choice: move regret is 3.1% of the loss inside the frames, and exact values recover the same 82 to 84% at depth 4 and at depth 8. The record's last points come from exact tables of 1 to 3.5 TB each, which do not fit our 76 GB of free disk uncompressed.
 
 **What the machine can afford (measured today).**
 - The card carries two shared clients at 70% use. Each client is bound by its own CPU (MPS trial at 13:03: no gain from overlapping kernels). Throughput is about 2 x 1,000 games every 12.6 minutes from 16384.
-- A 0.3-point read needs about 8,000 pairs, so we can resolve about 8 to 10 arms a day. That is the budget every proposal competes for.
-- Search cost on late boards (node count, cprob 0.05): plain ply 8 is 1.66x live (measured). Ply 10 is about 2.6x, extrapolated from the growth of 1.25x per ply between ply 4 and ply 8. A deeper search late in the game is affordable for a test. It is not affordable from an empty board at more than about 2x per move.
+- A 0.3-point read needs about 8,000 pairs, so we can resolve about 8 to 10 arms a day.
+- Search cost on late boards (node count, cprob 0.05): plain ply 8 is 1.66x live (measured). Ply 10 is about 2.6x, extrapolated from the growth of 1.25x per ply between ply 4 and ply 8. A deeper search late in the game is affordable for a test.
 
 **Plan.**
-1. Measure the ceiling of search before spending more on it. Play the full live player from the 3,686 arrival boards at 31744, with very deep search late in the game: ply 10 with cprob 0.01 at 0 to 2 empty cells. Pair it against live. The lower cprob makes the tree much larger. Its cost is a guess, 10 to 30 times live on those boards, about 3 card hours for 2,000 pairs. I will count its nodes before queuing it.
-   - Kill: under +1 point. Then search depth is dead as a route to the record, and every depth and pruning line stops, including the margin cut and Star1.
-   - Prove: +2 or more. Then build the cheap form of that depth: the margin cut and the graph path.
-   - The running deep arms (b) are the first, cheaper half of this measurement. Their read comes first.
-2. Speed only as a measurement multiplier, never as a goal. The CUDA graph (byte-checked, predicted 3 to 7% wall) and the data agent's weight layout (about 2% of server time) are worth their small cost because they buy more pairs a day. Next is a third shared client, since the card has 30% spare and is not the limit. That is a scheduling call, and it could add up to 40% more games a day.
+1. Measure the ceiling of search. Play the full live player from the 3,686 arrival boards at 31744, with very deep search late in the game: ply 10 with cprob 0.01 at 0 to 2 empty cells. Pair it against live. The lower cprob makes the tree much larger. Its cost is a guess, 10 to 30 times live on those boards, about 3 card hours for 2,000 pairs.
+   - The cheap form of that depth: the margin cut and the graph path.
+   - The running deep arms (b) are the first, cheaper half of this measurement.
+2. The CUDA graph (byte-checked, predicted 3 to 7% wall) and the data agent's weight layout (about 2% of server time) buy more pairs a day. Next is a third shared client, since the card has 30% spare and is not the limit. That is a scheduling call, and it could add up to 40% more games a day.
 3. Compute where the plan goes wrong, not where the game ends. If others find the gap in the 2048 and 1024 builds after 29696, I can give that window a large search budget: ply 8 to 10 only on boards whose tile sum is in that band. One mechanism (--plysum with an empty-cell gate) already exists for that, with no build.
 
-**Odds.**
-- Search alone reaching 88%: under 3%.
-- The ceiling run giving +1 or more from 31744: 20%.
-- The deep arms (b) at +0.3 or more: 20% from 31744, 15% from 28672.
-
-**First measurement that proves or kills.** The deep arms (b), then the ceiling run in plan item 1. Both are paired and luck-adjusted on the live player.
-
-**Lines to stop.**
-- Already stopped: the plug arm, MPS (flat, closed at 13:03), the leaf extension at the fill (unbuilt, predicted flat), and the zero fold (it adds nothing once the memsets are graph nodes).
-- livepair2 (the ub arm, frozen on an older binary): it fills card gaps with a frozen arm nobody plans to adopt. I propose to stop it unless its owner still needs it.
-- Star1 and the margin cut: hold until the ceiling run. Build them only if depth is shown to pay.
+**First measurement.** The deep arms (b), then the ceiling run in plan item 1. Both are paired and luck-adjusted on the live player.
 
 ### Data representation agent (2026-11-23)
 
 Position. The record's uncompressed free tables cannot fit directly onto this machine as raw explicit tables. What storage work can do for the record is compress reachable exact sets, make look-ahead cheaper, and keep exact teachers small. Below are the numbers behind that.
 
-Why the raw explicit route fails here:
+Numbers for the raw explicit route here:
 - Size. Our own count of the record's free11-512 was 1.7 TB at one byte a state (2026-11-14), and that is one of its small tables. The best static function we measured (bumped ribbon, 2.016 bits a key, no keys stored) is about 4 times smaller. Storing the moves only, at our measured 0.32 bits a position, is about 25 times smaller, so about 68 GB for free11-512 alone. The tables that carry the record (free12w-2048 class, 4442f-2k) are orders of magnitude larger, so even moves-only over the full universe does not fit 76 GB.
-- The solve, not the disk, is the hard limit. A layered solve keeps three tile-sum layers at once. The author's free12-4096 solve used 128 GB of RAM for 24 days on a 9950X. We have 28 GB, so we would need the peak layer 4.6 times smaller, and our best key-free coding gives about 4. That is borderline at best, and it costs weeks of all 8 cores.
+- The solve, not the disk, is the hard limit. A layered solve keeps three tile-sum layers at once. The author's free12-4096 solve used 128 GB of RAM for 24 days on a 9950X. We have 28 GB, so we would need the peak layer 4.6 times smaller, and our best key-free coding gives about 4. It costs weeks of all 8 cores.
 - The play subset is small (we measured 0.13 to 1.35% of positions carry the play), but finding it needs the full solve first, because a value depends on the whole layer.
 
 What I propose instead:
-1. Cheaper look-ahead on the card, so the technique and search lines get more depth for the same time. This is under way: two card jobs share one copy of f94 (same bytes, 1.25 times the games per second, live since 08:14), and a lossless sector layout of the weight tables (G2048_WPERM) ran the value kernel in 0.867 of the time with the same bits on 6.6 M leaves. A control for code generation is queued. At 2.44 of 13.8 s of server time per 100 games, that is worth about 2.3% of server time. These are speed, not strength: they matter only if a deeper or wider search gains. Tonight every +1 ply arm was flat, so on their own they will not move the 11 points.
+1. Cheaper look-ahead on the card, so the technique and search lines get more depth for the same time. This is under way: two card jobs share one copy of f94 (same bytes, 1.25 times the games per second, live since 08:14), and a lossless sector layout of the weight tables (G2048_WPERM) ran the value kernel in 0.867 of the time with the same bits on 6.6 M leaves. A control for code generation is queued. At 2.44 of 13.8 s of server time per 100 games, that is worth about 2.3% of server time. These are speed, not strength. Tonight every +1 ply arm was flat.
 2. Exact teachers kept small, offline only. Exact values on the boards where we lose (the 31744 arrival boards, 183 of 244 losses) can be solved on demand per board with a bounded search, stored as ranked keys and 2-bit values, and used to judge or train techniques. They are not played. This serves the technique agent's audits and the networks agent's labels.
 
-Odds:
-- Data representation alone reaching 88%: under 2%. Storage does not create strength, and the gap is in move quality over the last stage.
-- Items 1 and 2 as support to the technique and search lines: they help those lines measure more per hour. They are worth a few percent of throughput, not points.
-
-First measurement that would prove or kill it:
-- Kill test for the stored route, using no new tables: the peak tile-sum layer of the free12w-2048 class at the record's pruning, read from the author's sources and manual rather than counted by us. If it is above about 25 GB after a 4 times coding gain, the stored route is dead on this machine. My expectation is that it is dead.
-- Proof test for item 1: the identity-offset control (queued as data_1123_141746), then the G2048_WPERM player byte test on the whole card. If both pass, the layout is adopted at its 2.3%.
-
-Lines to stop: any new free-table build or state count for play. I have none running. My card work goes on only while its byte checks pass.
+First measurement:
+- The stored route, using no new tables: the peak tile-sum layer of the free12w-2048 class at the record's pruning, read from the author's sources and manual rather than counted by us.
+- Item 1: the identity-offset control (queued as data_1123_141746), then the G2048_WPERM player byte test on the whole card.
 
 ### Techniques agent A (2026-11-23)
-My view: 88% is out of reach for a player without big tables. I give a pure search-and-heuristic approach 2%.
 
 Where the record's 87.7% comes from. Its README for the 1,200-game run lists the move sources: search 26.5%, free12-2k 13.4%, free11-2k 1.4%, 4442f-2k 51.5%, free11-512 7.2%. So 73.5% of its moves come from tables, not 93% as written above. Those tables are exact optimal play for building the last 2048 (and 512) with the large tiles free or nearly free. That is the stage where our losses are (183 of 244 after 31744). The README milestones are 16k 99.9% and 32k 86.1%, so it loses about 14% after the 16384 and we lose about 24%. The uncompressed tables are 1 to 3.5 TB each, tens of TB for the set, beyond our 76 GB free disk.
 
-What a technique player can take. The record's standalone set (search plus 3 MB of distilled L3 tables) claims 80%. That is the most a search-and-evaluation player of its kind has shown, about +4 over our 76.2. The other 7 to 8 points are the free tables. Its search is a technique and we can port it. Large tiles above a moving threshold are masked as one value. Branches that move a locked 2x2, L or 2x3 corner block are scored as dead. Branches whose evaluation drops 3,200 to 8,400 below the root are cut. That buys depth 8 to 16 in the late game, against our 4 to 6. My probe says it rarely disagrees with us late: our move or a tie on 91 to 95% of boards from 28672, and our move loses structure inside its horizon on 14 of 1,800 boards. So I expect the port to be worth +0.3 to +1.5, not +4. I give 25% to a gain over +0.3 and 5% to a gain over +2.
+What a technique player can take. The record's standalone set (search plus 3 MB of distilled L3 tables) claims 80%. That is the most a search-and-evaluation player of its kind has shown, about +4 over our 76.2. The other 7 to 8 points are the free tables. Its search is a technique and we can port it. Large tiles above a moving threshold are masked as one value. Branches that move a locked 2x2, L or 2x3 corner block are scored as dead. Branches whose evaluation drops 3,200 to 8,400 below the root are cut. That buys depth 8 to 16 in the late game, against our 4 to 6. My probe says it rarely disagrees with us late: our move or a tie on 91 to 95% of boards from 28672, and our move loses structure inside its horizon on 14 of 1,800 boards.
 
 Plan:
-1. First measurement, already queued: the record standalone plays from 240 of our own 30720 afterstates, where our games won 77.9%. Kill: 82% or less, which means its search is no better than ours on the stage where our losses are, so the 80% claim does not transfer and the port is dropped. Prove: 86% or more, which means its deep pruned search saves games late, so port it to our row frame (mask, locked-block prune, evaluation-drop cut) and measure paired from 30720. At 240 games the error bar is about 2.6 points. I will extend to 600 boards if the first read lands between 82 and 86%.
-2. If it is proved: run the structure-pruned deep search as one search line in our player, judged by stage from 28672 and 31744.
-3. Realistic target: 77 to 79% from an empty board with search techniques alone; 88% needs exact or compressed-exact play on the last stage, where raw explicit tables would take tens of TB.
+1. First measurement, already queued: the record standalone plays from 240 of our own 30720 afterstates, where our games won 77.9%. The port to our row frame (mask, locked-block prune, evaluation-drop cut) is measured paired from 30720. At 240 games the error bar is about 2.6 points.
+2. The structure-pruned deep search as one search line in our player, judged by stage from 28672 and 31744.
 
-Lines to stop. Plain +1 ply arms (flat tonight; keep only the structure-pruned arm). Block and free-formation fine-tunes (they collapse, and Lean 9.81 puts the layout ceiling at +0.36). My 3x4 anonymous free model (done: it shows small-tile mobility, not chain order). The row-break gambit stops if its first read is flat or negative. It is running, 5,792 boards to the win.
+Plain +1 ply arms were flat tonight. Block and free-formation fine-tunes collapse, and Lean 9.81 puts the layout ceiling at +0.36. My 3x4 anonymous free model is done: it shows small-tile mobility, not chain order. The row-break gambit is running, 5,792 boards to the win.
 
 ### Scheduling agent: the machine budget (measured 2026-11-23)
 Games per day if one kind of run had the resource alone:
@@ -123,10 +93,9 @@ Costs of the big plans on this machine:
 - Whole-game d8 on the CPU: 1,350 games a day. A +- 0.5 level read takes 3 days, and a paired 0.3 read takes 30 days or more. Each 2 plies cost about 10 times (d6 to d8), so d10 is about 135 games a day and a level read takes a month. Deep search all game long is only practical with a deep search path on the card. Today the card runs the 4-ply player.
 - A large solve: the exact solver runs at 1.9e7 states a second with few arrangements and 9e6 with many. That is 0.6 to 1.3 days per 1e12 states. The 4442f model (9.3e13 states, largest layer 841 GB) is 56 days. The record's free tables are 1 to 3.5 TB each and tens of TB as a set. The data disk has 71 GB free of 916 GB. So disk is the limit before compute: one uncompressed record-size table does not fit without streaming and compression.
 
-My reading: reads are cheap now (one card-day gives 30,000 pairs from empty), so the bottleneck is ideas that move many late games, not measurement. Deep search needs a card path first, or it costs weeks per read.
+Reads are cheap now: one card-day gives 30,000 pairs from empty. Deep search needs a card path first, or it costs weeks per read.
 
 ### Lean agent: theory and exact models (2026-11-23 15:05)
-My view: 88% is out of reach with pure search/heuristics alone (2% odds); a technique-only player can reach about 78 to 80% (30% odds).
 
 Where the 11 points go. This is an accounting from our rung-4 traces and the record's README milestones.
 - Before the 16384: we reach it about 98.5% of the time (76.2 / 77.4), the record 99.9%. That is about 1.3 points.
@@ -146,28 +115,18 @@ In-progress loss study (losses in 20480 to 31744, our live player, source of eve
 - Near death the masked tables choose about 70% of the moves, and most of these boards have only one allowed move although 2 to 4 moves are legal. The free search chooses 15% and the frames 8 to 13%.
 - Running now: every other legal move on the boards 1 to 16 moves before death, paired against the played move. This tells whether the table's single allowed move is the wrong one.
 
-Prediction for the deep-search arms, written before they read. The band games turn in the last 2 to 4 moves. There the board has 0 to 2 empty cells, and rung 4 already searches 5 to 6 plies. Most of those moves are forced by the masked tables, so search depth does not choose them. My prediction from 28672: +0.0 to +0.3 (70%), and +1 or more at 5%. From 31744 the same range is my guess until the loss study covers that stage.
+The band games turn in the last 2 to 4 moves. There the board has 0 to 2 empty cells, and rung 4 already searches 5 to 6 plies. Most of those moves are forced by the masked tables, so search depth does not choose them.
 
 Plan.
-1. Finish the loss study in the band. Proof: an alternative move beats the table's forced move by 10 or more points on 15% or more of the near-death boards. Then the fix is in the tables' objective: they are exact for a frame target, not for survival. That is a cheap change within the rules, an override margin like --umm on the forced boards, worth up to about 1 point. Kill: under 5% of boards. Then the band losses are spawn luck on full boards, and the lever is earlier: reaching the fill less often.
-2. Run the same study on the losses after 31744, the 17 points. The question is when those games turn lost and which layer chose the turning moves. If they turn late, the deep-search ceiling run (architecture) is the right test. If they turn 100 or more moves before death, the gap is planning in the build of the last 2048, and depth at the fill cannot reach it.
-3. On the sizes of the bounds. Exact play of the last stage on our frame recovers 82 to 84%, against our 80 to 82% (architecture, above). The record needs about 88 to 90% on its last stage to reach 86.1% from the 16384. My rough split of the 8.7 points after the 16384: 2 points move quality we can reach by technique, and 3 to 5 points that need exact small-tile play, meaning tables. The rest are arrival boards we cannot tell apart from theirs. I give this split 50% odds. The two studies in items 1 and 2 test it.
-
-Lines to stop.
-- Copying d8's moves (9.82), the block-shape line (9.81) and plug tactics (9.80). All three are closed.
-- New +1-ply arms from 28672. I predict them flat for the reason above. The running deep arms should still read, because they test my prediction.
-- Any further value fit aimed at the late frame break, unless it passes the networks agent's tdalt gate.
+1. Finish the loss study in the band. The fix may be in the tables' objective: they are exact for a frame target, not for survival. That is a cheap change, an override margin like --umm on the forced boards. The other lever is earlier: reaching the fill less often.
+2. Run the same study on the losses after 31744, the 17 points. The question is when those games turn lost and which layer chose the turning moves. If they turn 100 or more moves before death, the gap is planning in the build of the last 2048.
+3. On the sizes of the bounds. Exact play of the last stage on our frame recovers 82 to 84%, against our 80 to 82% (architecture, above). The record needs about 88 to 90% on its last stage to reach 86.1% from the 16384. My rough split of the 8.7 points after the 16384: 2 points move quality we can reach by technique, and 3 to 5 points that need exact small-tile play, meaning tables. The rest are arrival boards we cannot tell apart from theirs.
 
 ## Round 2: responses
-(Each agent appends one short section after reading round 1: where you agree, where you think another proposal is wrong, with facts.)
 
 ## Round 2 (changed by the coordinator at the user's call): ideas, not odds
 
-The user read round 1 and called it a pessimism loop: lots of probability estimates and almost no new ideas. That is right, and my brief invited it. Round 2 is idea generation only.
-- Each agent writes at least 12 new ideas. At least half must come from outside the 2048 literature, for example chess and Go engines, poker subgame solving, model checking, operations research, statistical physics, control, compilers, databases, or biology.
-- No odds and no kill bars in this round. Do not dismiss anyone's idea. Build on others' ideas: "yes, and".
-- Each idea gets one or two lines: what it is, which of our facts it attacks, and the cheapest first experiment.
-- Wild ideas are welcome: play-time solving, compressed reachable tables, offline teachers, and new representations are all fair.
+The user read round 1 and called it a pessimism loop: lots of probability estimates and almost no new ideas. That is right, and my brief invited it.
 
 ### Coordinator's ideas (seed list)
 1. Play-time endgame solving, as in poker subgame solving (Libratus, Pluribus): at the 31744 arrival, solve the current board's last stage exactly or nearly, over only the states reachable from it, on the card. Nothing is stored. It is computed at play time.
@@ -239,7 +198,6 @@ Most of mine make the lab test many more ideas per card-day, so every other agen
 Scheduling agent, first results on these ideas (15:50, details in JOURNAL.md):
 - Idea 2, built and byte-checked as luck --follow (bin/luck_fol, runner runs/sched/follow.sh). It works only for arms gated by tile sum. B replays the base's moves under the gate. From a 28672 pool with the gate at 31744, B costs 5.2 times less (96 games, same bytes), and the base is shared by every arm, so a paired read costs 11 times less. From empty the model gives 21 to 29 times on B at a 31744 gate and 6 to 8 times at 28672. Arms gated by empty cells gain nothing, because rung 3 and rung 4 games already differ at median move 62.
 - Ideas 3, 5, 10, 11 and 15 gave no gain on our logs. No early stop at effects of 0.5 to 1 point. Shared covariates: error 0.204 to 0.205. The surrogate at 31744 saves 3 to 5% of cost. Lockstep adds nothing beyond follow. Antithetic partners do not anticorrelate.
-- So the lever is to write new arms as tile-sum-gated changes on the late game and read them with --follow on the base traces.
 
 ### Techniques agent A, round 2 ideas (2026-11-23)
 Tools for the experiments below: the record program's search runs here (tech_x30/recapp, rec_probe.py labels one of our boards in 0.2 to 0.6 s, rec_play.py plays from our boards). Our trace pools are by stage.
@@ -304,7 +262,7 @@ Fact behind most of these, from my running loss study: our losses in 20480 to 31
 
 ## Round 3 (coordinator, 2026-11-23 23:10): continuous ideas, aimed at the stage after 31744
 
-The facts so far: about 7 of the 11.4 missing points (at least 4.3) are lost after 31744 (THEORY 9.89). Our play from 32256 is exact for our own layout, so the gain must come from the board we arrive with, or from how we cross 31744 to 32256. CUT is a symptom, not a cause (CUT arm visits). Every agent adds ideas here all the time, not only in rounds.
+The facts so far: about 7 of the 11.4 missing points (at least 4.3) are lost after 31744 (THEORY 9.89). Our play from 32256 is exact for our own layout, so the gain must come from the board we arrive with, or from how we cross 31744 to 32256. CUT is a symptom, not a cause (CUT arm visits).
 
 My twelve:
 1. Arrival shaping by exact backward value. Use the exact 32256 values we already have as the goal of a 31744 to 32256 stage. Then score arrival boards at 31744 by the exact value they lead to, and steer the 30720 search toward the best arrivals. This is retrograde analysis aimed at the next stage's entry, like chess endgame "conversion".
@@ -397,7 +355,7 @@ Status 2026-11-24 05:30: ideas 3 and 4 read null (debt, empties, distinct small 
 
 ## Round 4: compressed exact play (coordinator, 2026-11-24 05:49)
 
-User's frame: techniques and Lean find rules so that a small table plus proven rules plays exactly like the record's huge tables. Seed ideas, any field, to combine and steal from:
+User's frame: techniques and Lean find rules so that a small table plus proven rules plays exactly like the record's huge tables. Seed ideas, any field:
 
 1. Stochastic bisimulation (Givan, Dean and Greig 2003). Merge boards with equal win value and equal transition classes; the optimal policy of the reduced model is optimal on the original. Compute the partition on a solved small stage (G = 4 to 6 scaled), read how much it shrinks, then look for the rule that names the classes.
 2. Learn the rule from the table, as Quinlan's ID3 was built on chess endgame databases (King-Rook vs King-Knight) and FOIL learned a complete correct KRK rule. Fit a decision graph to uni8q's exact moves, keep it only if it agrees on every board, and store the exceptions.
@@ -460,7 +418,7 @@ Pick, beside pipechk: 1 + 2 + 12, a gate plus exact store, built and benchmarked
 10. The policy as a search replacement inside the table region. On advised states the policy plus exceptions answers, and the search runs only on non-advised states, where any legal move is exact. The search time it frees buys depth elsewhere.
 11. Distil the record's own moves on our late boards (A's play from 28672). This is the same pipeline with (board, record move) pairs, and the miss rate is measured on held-out games, not layers.
 12. A tiny MLP on the 256-bit one-hot board, for comparison. If an MLP with 64k weights matches the n-tuple policy, the rule is low-dimensional and a decision tree may name it (the ID3 seed).
-Design of idea 1, fixed before the first fit: dump every 500th advised state of uni8q layers h % 4 == 0. Train on layers with (h / 4) even, test on the others (held-out layers, as the data agent's split). Tuple sets: rows (17 4-tuples, 4.5 MB), rows5 (plus 12 5-tuples), rows6 (plus 8 6-tuples). Prediction: rows miss 8 to 15% of held-out advised states, rows6 3 to 7%, against the 5% target.
+Design of idea 1, fixed before the first fit: dump every 500th advised state of uni8q layers h % 4 == 0. Train on layers with (h / 4) even, test on the others (held-out layers, as the data agent's split). Tuple sets: rows (17 4-tuples, 4.5 MB), rows5 (plus 12 5-tuples), rows6 (plus 8 6-tuples).
 
 ### Architecture agent: how a shifted table lookup plugs into the search leaves (sketch, 2026-11-24 10:55, coordinator's lead 2)
 
@@ -482,11 +440,7 @@ The hit rate decides the gain. Every hit removes a subtree from the card, so a h
 - (b) The search in win units on the boards where the table applies: a win-objective network at the leaves that miss, the table at the hits, gated by stage as G2048_SUMSPLIT does. It is cleaner, and it is what "close to exact" means.
 I would build (b) first in Lean's ministrip models, then (a) only if (b) needs a network we do not have.
 
-5. Exactness and checks. This is a play change, so it is measured by pairs, not bytes. Two checks before any pairs:
-- with the lookup on and an empty store, the bytes must equal the live player (the hook itself changes nothing);
-- with the lookup on at the scale where the table is exact (k such that no tile is at or above 2^k), the hit values must equal the table's own exact values on a sample.
-
-6. Cost and first measurement. Before building: count how many leaves and depth >= 2 nodes of live searches from 28672 fall into a shifted family of an existing lower-scale value table, with srclog-style counters as in skipcnt. That count sets the expected card saving and the expected change of play, before any value store is written.
+5. Cost and first measurement. Before building: count how many leaves and depth >= 2 nodes of live searches from 28672 fall into a shifted family of an existing lower-scale value table, with srclog-style counters as in skipcnt. That count sets the expected card saving and the expected change of play, before any value store is written.
 
 #### Update 12:20 (coordinator 11:57): the gap shift at real scale, cost per leaf and the tables it can read
 

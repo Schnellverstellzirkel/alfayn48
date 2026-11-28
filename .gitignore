@@ -24,7 +24,6 @@ __pycache__/
 /lit/*.txt
 # planner runtime state and logs
 /runs/q/
-/runs/research_pulse
 *.log
 *.err
 *.pid

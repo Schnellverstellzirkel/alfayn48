@@ -2,7 +2,7 @@
 
 Level: 71.76% from an empty board, flat since 2026-11-12. Record: 87.67%.
 Nothing here was tested tonight. The user asked for thinking only. Every size and gain below is an estimate
-until a count or a run confirms it. Odds are my own.
+until a count or a run confirms it.
 
 ## What I got wrong, in one page
 
@@ -47,15 +47,14 @@ Two exact tables with free large tiles, solved by streaming on this machine, plu
   loses about 11%.
 - T3 = hand-over tables: after a target is made, two labelled tiles must meet. A few 1e10 positions.
 
-Odds, as estimates: T2 alone adds 2 points or more: 55%. T1 alone adds 3 points or more: 50%.
-Both with T3 reach 78%: 45%. Reach 82%: 25%. Work: two to three weeks of code and machine time.
+Work: two to three weeks of code and machine time.
 No new hardware. The first step costs minutes of CPU: exact counts per layer (idea 21) and the 2422 table
 with its mirror images (idea 7).
 
 ## A. Exact tables: which ones, where they play (1 to 15)
 
 1. T1 as above. One table serves six stretches of the game because large tiles are anonymous (Relabel.lean).
-2. T2 as above. Smaller than T1 and aimed at the largest single loss. Build it first.
+2. T2 as above. Smaller than T1 and aimed at the largest single loss.
 3. T3: label only the two tiles that must merge next and the partner after them. About 2.4e10 positions.
 4. Dispatcher: use the least constrained table that holds the board. Outside every table the network plays.
 5. Dry-run chain before the large solves: free7-32, free8-64, free9-128. Minutes each. They test the code
@@ -196,13 +195,6 @@ with its mirror images (idea 7).
 96. Squeeze values of small regions: exact chance to build 2^k in a region with j spare cells, for all regions
     of up to ten cells. It says why 2422 beats 442 and which formation to aim for.
 97. Classification of formations by the number of directions that never displace a large tile.
-
-## H. Method (98 to 100)
-
-98. A line is closed only with the assumption that closed it written down, and one cheaper design that would
-    reopen it. The 1.7 TB count failed this rule.
-99. A contradiction with a published number is an open problem. It is never closed by a guess.
-100. Before any statistic on a stage, read 20 of its lost games board by board and write what happened.
 
 ## Added on 2026-11-15 (after the first night of exact solving)
 
