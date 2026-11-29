@@ -4,7 +4,11 @@
 #ifndef TS
 #define TS 6
 #endif
+#ifdef HASHBITS
+#define T6 (1ull << HASHBITS)
+#else
 #define T6 (1ull << (4 * TS))   // 16^TS entries per tuple
+#endif
 
 __device__ __forceinline__ u64 flip_h(u64 b) {
     return ((b & 0x000F000F000F000FULL) << 12) | ((b & 0x00F000F000F000F0ULL) << 4) |
@@ -25,7 +29,10 @@ __device__ __forceinline__ void idx4(u64 x, u32 *o) {
         u32 i = 0;
         #pragma unroll
         for (int j = 0; j < TS; j++) i |= (u32)((x >> (4 * pats[p * TS + j])) & 0xF) << (4 * j);
-#ifdef IDXMASK
+#ifdef HASHBITS
+        u32 h = (i * 2654435761u) ^ (i >> 11);
+        o[p] = h & ((1u << HASHBITS) - 1u);
+#elif defined(IDXMASK)
         o[p] = i & IDXMASK;   // diagnostic only (G2048_CDEF): every lookup lands in a few rows, so the run shows the speed without cache misses
 #else
         o[p] = i;

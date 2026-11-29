@@ -21,13 +21,13 @@ fn line_table(len: usize, g: usize, rev: bool) -> Vec<u32> {
 
 pub struct Blk {
     pub rows: usize, pub g: usize, pub n: usize, pub nl: usize, pub m: usize,
-    rl: Vec<u32>, rr: Vec<u32>, cu: Vec<u32>, cd: Vec<u32>, colmask: [u64; 4],
+    pub rl: Vec<u32>, pub rr: Vec<u32>, cu: Vec<u32>, cd: Vec<u32>, colmask: [u64; 4],
     pub lidx: Vec<u32>, pub bm: Vec<u64>, pub fm: Vec<u64>, pub masks: Vec<u32>,
     /// per chunk of four tiles: half-sum of a pattern (u16::MAX = not a content), index in its class, the classes
-    hs: Vec<Vec<u16>>, idx: Vec<Vec<u32>>, lists: Vec<Vec<Vec<u16>>>,
+    pub hs: Vec<Vec<u16>>, pub idx: Vec<Vec<u32>>, pub lists: Vec<Vec<Vec<u16>>>,
     /// t[j][r] = number of contents of the chunks 0..=j with half-sum r; pre[j][r * w[j] + v] = number of those whose
     /// chunk j has a half-sum below v
-    t: Vec<Vec<u64>>, pre: Vec<Vec<u64>>, w: Vec<usize>, pub hmax: usize,
+    pub t: Vec<Vec<u64>>, pub pre: Vec<Vec<u64>>, pub w: Vec<usize>, pub hmax: usize,
     /// per set of block cells: the symmetry that turns it onto its listed layout (0 without --sym)
     pub symof: Vec<u8>,
     /// home condition of the win (empty = none): for each of the 8 turns, (the cells of the blocks, the cells where the
@@ -37,21 +37,48 @@ pub struct Blk {
 
 impl Blk {
     pub fn new(rows: usize, g: usize, k: usize, only: Option<Vec<u32>>, usesym: bool) -> Blk {
-        assert!(rows >= 2 && rows <= 4 && g >= 3 && g <= 9);
+        assert!(rows >= 2 && rows <= 4 && g >= 3 && g <= 11);
         let nc = 4 * rows; let n = nc - k; let m = (n + 3) / 4; let top = hv(g - 1);
         let nib = |x: u32| -> u64 { let mut o = 0u64; for c in 0..nc { if x >> c & 1 == 1 { o |= X << (4 * c); } } o };
         let allm: Vec<u32> = (0u32..1 << nc).filter(|x| x.count_ones() as usize == k).collect();
         let mut symof = vec![0u8; 1 << nc]; let mut repof: Vec<u32> = Vec::new();
-        if usesym { assert!(rows == 4 && only.is_none());
+        let masks: Vec<u32> = if usesym {
+            assert!(rows == 4);
             for t in 0..1000u64 { let b = t.wrapping_mul(0x9E3779B97F4A7C15) ^ (t << 37); for s in 0..8 { assert!(fsym(b, s) == sym(b, s)); } }
             repof = vec![u32::MAX; 1 << nc];
-            for &x in &allm { let (mut best, mut bs) = (u32::MAX, 0);
-                for s in 0..8 { let t = sym(nib(x), s); let mk = unsafe { _pext_u64(t & (t >> 1) & (t >> 2) & (t >> 3), LOW) } as u32; if mk < best { best = mk; bs = s; } }
-                repof[x as usize] = best; symof[x as usize] = bs as u8; } }
-        let masks: Vec<u32> = match only { Some(o) => { assert!(o.iter().all(|x| x.count_ones() as usize == k)); o }
-            None => if usesym { allm.iter().copied().filter(|&x| repof[x as usize] == x).collect() } else { allm.clone() } }; let nl = masks.len();
+            let allowed: Vec<u32> = match only {
+                Some(ref o) => { assert!(o.iter().all(|x| x.count_ones() as usize == k)); o.clone() }
+                None => allm.clone(),
+            };
+            let mut in_allowed = vec![false; 1 << nc];
+            for &x in &allowed { in_allowed[x as usize] = true; }
+            for &x in &allowed {
+                let (mut best, mut bs) = (x, 0usize);
+                for s in 0..8 {
+                    let t = sym(nib(x), s);
+                    let mk = unsafe { _pext_u64(t & (t >> 1) & (t >> 2) & (t >> 3), LOW) } as u32;
+                    if in_allowed[mk as usize] && mk < best { best = mk; bs = s; }
+                }
+                repof[x as usize] = best;
+                symof[x as usize] = bs as u8;
+            }
+            let mut mlist: Vec<u32> = allowed.iter().copied().filter(|&x| repof[x as usize] == x).collect();
+            mlist.sort_unstable();
+            mlist.dedup();
+            mlist
+        } else {
+            match only {
+                Some(o) => { assert!(o.iter().all(|x| x.count_ones() as usize == k)); o }
+                None => allm.clone(),
+            }
+        };
+        let nl = masks.len();
         let mut lidx = vec![u32::MAX; 1 << nc]; for (i, &x) in masks.iter().enumerate() { lidx[x as usize] = i as u32; }
-        if usesym { for &x in &allm { lidx[x as usize] = lidx[repof[x as usize] as usize]; } }
+        if usesym {
+            for x in 0..(1 << nc) {
+                if repof[x] != u32::MAX { lidx[x] = lidx[repof[x] as usize]; }
+            }
+        }
         let all = if nc == 16 { u64::MAX } else { (1u64 << (4 * nc)) - 1 };
         let bm: Vec<u64> = masks.iter().map(|&x| nib(x)).collect(); let fm: Vec<u64> = bm.iter().map(|&b| all & !b).collect();
         let mut colmask = [0u64; 4]; for c in 0..4 { for r in 0..rows { colmask[c] |= X << (4 * (4 * r + c)); } }

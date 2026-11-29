@@ -22,6 +22,7 @@ pub struct Cuda {
     module_load: unsafe extern "C" fn(*mut *mut c_void, *const c_void) -> CuResult,
     get_function: unsafe extern "C" fn(*mut *mut c_void, *mut c_void, *const c_char) -> CuResult,
     mem_alloc: unsafe extern "C" fn(*mut DevPtr, usize) -> CuResult,
+    mem_alloc_managed: unsafe extern "C" fn(*mut DevPtr, usize, c_uint) -> CuResult,
     mem_free: unsafe extern "C" fn(DevPtr) -> CuResult,
     htod: unsafe extern "C" fn(DevPtr, *const c_void, usize) -> CuResult,
     dtoh: unsafe extern "C" fn(*mut c_void, DevPtr, usize) -> CuResult,
@@ -84,6 +85,7 @@ impl Cuda {
                 module_load: sym!(drv, "cuModuleLoadData"),
                 get_function: sym!(drv, "cuModuleGetFunction"),
                 mem_alloc: sym!(drv, "cuMemAlloc_v2"),
+                mem_alloc_managed: sym!(drv, "cuMemAllocManaged"),
                 mem_free: sym!(drv, "cuMemFree_v2"),
                 htod: sym!(drv, "cuMemcpyHtoD_v2"),
                 dtoh: sym!(drv, "cuMemcpyDtoH_v2"),
@@ -176,6 +178,11 @@ impl Cuda {
                 if t0.elapsed().as_secs() < lim { if !said { eprintln!("cuda: no room on the card for {bytes} bytes; waiting up to {lim} s"); said = true; } std::thread::sleep(std::time::Duration::from_millis(500)); continue; } }
             if said && r == 0 { eprintln!("cuda: {bytes} bytes found room after {:.1} s", t0.elapsed().as_secs_f64()); }
             ck(r, "alloc")?; return Ok(p); }
+    }
+    pub fn alloc_managed(&self, bytes: usize) -> Result<DevPtr> {
+        let mut p = 0;
+        unsafe { ck((self.mem_alloc_managed)(&mut p, bytes.max(1), 1), "alloc_managed")?; }
+        Ok(p)
     }
     pub fn free(&self, p: DevPtr) { unsafe { (self.mem_free)(p); } }
     pub fn upload<T: Copy>(&self, p: DevPtr, data: &[T]) -> Result<()> {

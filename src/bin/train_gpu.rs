@@ -24,6 +24,7 @@ fn main() -> anyhow::Result<()> {
     // network: G2048_NET=4x6 (default) or 8x6 (TDL2048 patterns, hex cell labels row-major)
     let net = std::env::var("G2048_NET").unwrap_or("4x6".into());
     let pats: &[&str] = if net == "8x6" { &["012456", "456789", "012345", "234569", "01259a", "345678", "134567", "01489a"] }
+                        else if net == "8x5" { &["01234", "01245", "12456", "45678", "01256", "01458", "12569", "569ae"] }
                         else if net == "4x7" { &["0123456", "456789a", "0124568", "45689ad"] }
                         else { &["012345", "456789", "012456", "45689a"] };
     let ts = pats[0].len();
@@ -59,7 +60,12 @@ fn main() -> anyhow::Result<()> {
     // G2048_DOUBLE: double learning with two copies of the weights (MATH.md Lemma 12); saves their average
     let dbl = std::env::var("G2048_DOUBLE").is_ok();
     assert!(!(dbl && tc), "G2048_DOUBLE does not support TC");
-    let wlen0 = std::env::var("G2048_STAGES").ok().map(|s| s.parse::<usize>().unwrap()).unwrap_or(1) * pats.len() * 16usize.pow(ts as u32);
+    // G2048_HASHBITS=H: compress each 16^TS tuple table into 2^H entries via SplitMix multiplicative hash (L2-resident!)
+    let hashbits: Option<u32> = std::env::var("G2048_HASHBITS").ok().map(|s| s.parse().unwrap());
+    let hbdef = hashbits.map(|h| format!("-DHASHBITS={h}"));
+    if let Some(d) = &hbdef { opts.push(d); }
+    let t6_entries: usize = match hashbits { Some(h) => 1usize << h, None => 16usize.pow(ts as u32) };
+    let wlen0 = std::env::var("G2048_STAGES").ok().map(|s| s.parse::<usize>().unwrap()).unwrap_or(1) * pats.len() * t6_entries;
     let wdef = format!("-DWLEN={wlen0}ULL");
     if dbl { opts.push("-DDOUBLE"); opts.push(&wdef); }
     // G2048_SIB = m: one afterstate the player did not take gets a one-step update at m times the rate (kernels/td.cu)
@@ -185,9 +191,9 @@ fn main() -> anyhow::Result<()> {
     let tr: Vec<u16> = (0..65536u32).map(|r| r as u16 ^ t.row_right[r as usize]).collect();
     let (dtl, dtr, dsl, dsr) = (cu.alloc(131072)?, cu.alloc(131072)?, cu.alloc(262144)?, cu.alloc(262144)?);
     cu.upload(dtl, &tl)?; cu.upload(dtr, &tr)?; cu.upload(dsl, &t.score_left)?; cu.upload(dsr, &t.score_right)?;
-    let wlen_file = stages * np * 16usize.pow(ts as u32);
+    let wlen_file = stages * np * t6_entries;
     // with G2048_LATEONLY the device buffer starts at the second table, and `head` keeps the first one for the saves
-    let tlen = np * 16usize.pow(ts as u32);
+    let tlen = np * t6_entries;
     let wlen = if lateonly { wlen_file - tlen } else { wlen_file };
     let mut head: Vec<f32> = Vec::new();
     let copies = if dbl || fvi.is_some() { 2 } else { 1 };
@@ -203,7 +209,7 @@ fn main() -> anyhow::Result<()> {
         drop(fh);
         if lateonly { assert_eq!(w.len(), wlen_file, "G2048_LATEONLY needs a file with all the tables"); head = w[..tlen].to_vec(); w.drain(..tlen); }
         // a single-stage file starts every stage from the same weights
-        while w.len() < wlen { let c = w[..np << (4 * ts)].to_vec(); w.extend_from_slice(&c); }
+        while w.len() < wlen { let c = w[..tlen].to_vec(); w.extend_from_slice(&c); }
         w.truncate(wlen); if dbl { let c = w.clone(); w.extend_from_slice(&c); }
         if let Some(tp) = &fvi {
             let tb = std::fs::read(tp)?; assert_eq!(tb.len(), wlen * 4, "the teacher file must hold the same network as the student");

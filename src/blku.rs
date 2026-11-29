@@ -228,7 +228,7 @@ impl Uni {
 pub fn write_layer(dir: &str, f: usize, h: usize, mk: &[u8]) -> u64 { let sub = format!("{dir}/F{f}"); std::fs::create_dir_all(&sub).unwrap(); write_sparse_z(&sub, h, mk) }
 
 /// Reader of a table written by `blku --maskout DIR`
-pub struct UMask { pub t: Uni, zl: Vec<Vec<Option<ZLayer>>>, pub eps: f32 }
+pub struct UMask { pub t: Uni, pub zl: Vec<Vec<Option<ZLayer>>>, pub eps: f32 }
 impl UMask {
     pub fn open(dir: &str) -> UMask {
         let meta = std::fs::read_to_string(format!("{dir}/meta.txt")).unwrap(); let p: Vec<&str> = meta.split_whitespace().collect();
