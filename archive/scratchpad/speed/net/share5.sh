@@ -1,5 +1,0 @@
-#!/bin/bash
-# the full player with the shared network against the private reference of 15:40 (64 games, seed 31, same options)
-cd /home/amipo/workspace/Glass-of-water/g2048
-PLAYER_BIN=/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/net/luck_share /usr/bin/time -f "shared: %e s wall, %U s user" bash runs/player.sh 64 31 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/net/full_sh.out /mnt/steamlibrary/g2048math/pools/leaf_f94_16384.bin --luck2 weights/x19x.bin --plyempty 0:4,1:4 > /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/net/full_sh.log 2>&1
-cmp /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/net/full_cpu.out /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/net/full_sh.out && echo "same   the full player of runs/player.conf (64 games): shared against private" || echo "DIFFERENT   the full player"

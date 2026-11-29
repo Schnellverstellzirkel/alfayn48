@@ -1,5 +1,0 @@
-#!/bin/bash
-cd /home/amipo/workspace/Glass-of-water/g2048; T=$(mktemp -d -p /tmp/claude-1000)
-for A in "--v 30 --ahead 4 --pcut 1e-2" "--v 30 --ahead 5 --pcut 1e-2 --no4 3" "--v 31 --ltab /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/lsL.ltab --lshapes lines,squares,L --ahead 4 --pcut 3e-2"; do
-  /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/rails_pcut1 1 9 $A > $T/a.out 2>/dev/null; /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/rails_pcut2 1 9 $A > $T/b.out 2> $T/b.err; cmp -s $T/a.out $T/b.out && echo "same   leaf shortcut against plain recursion: $(echo $A | cut -c1-70)" || echo "DIFF   $A"; grep -a pcut $T/b.err | cut -c1-170; done; rm -rf $T
-/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/mx.sh "v30 5 tiles pcut 1e-2" 1 "--v 30 --ahead 5 --pcut 1e-2" /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/rails_pcut2

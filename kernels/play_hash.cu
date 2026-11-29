@@ -11,28 +11,8 @@ __device__ __forceinline__ u64 move_board_sc(u64 b, int dir, u32 &sc, const u16 
 }
 
 // Fused 100% GPU-Resident Zero-Divergence Stream-Compacted Adaptive Expectimax Player
-// for L2-Resident Hashed 8x6 (__half weights) + optional GPU-Resident Compact Exact Endgame Table!
+// for L2-Resident Hashed / Dense / INT16+Outlier 8x6 + GPU-Resident Exact Endgame Tables!
 
-#ifdef EXACT5
-#define T6 (1ull << 20)
-#define NP 8
-#define TS 5
-__constant__ int pats[NP * TS] = {
-    0,1,2,3,4,   0,1,2,4,5,   1,2,4,5,6,   4,5,6,7,8,
-    0,1,2,5,6,   0,1,4,5,8,   1,2,5,6,9,   5,6,9,10,14
-};
-#elif defined(NET4)
-#ifndef HASHBITS
-#define HASHBITS 20
-#endif
-#define T6 (1ull << HASHBITS)
-#define HMASK ((1u << HASHBITS) - 1u)
-#define NP 4
-#define TS 6
-__constant__ int pats[NP * TS] = {
-    0,1,2,3,4,5,   4,5,6,7,8,9,   0,1,2,4,5,6,   4,5,6,8,9,10
-};
-#else
 #ifndef HASHBITS
 #define HASHBITS 20
 #endif
@@ -45,7 +25,6 @@ __constant__ int pats[NP * TS] = {
     0,1,2,4,5,6,   4,5,6,7,8,9,   0,1,2,3,4,5,   2,3,4,5,6,9,
     0,1,2,5,9,10,  3,4,5,6,7,8,   1,3,4,5,6,7,   0,1,4,8,9,10
 };
-#endif
 
 __device__ __forceinline__ u64 flip_h(u64 b) {
     return ((b & 0x000F000F000F000FULL) << 12) | ((b & 0x00F000F000F000F0ULL) << 4) |
@@ -298,16 +277,46 @@ struct VhtSet {
     const u32 *f10_512; u32 m_f10_512;
 };
 
+__device__ __forceinline__ u64 apply_scale_shift(u64 b, float &scale, float &bonus) {
+    scale = 1.0f; bonus = 0.0f;
+#ifdef SCALE_SHIFT
+    u32 mx = 0, present = 0;
+    #pragma unroll
+    for (int i = 0; i < 16; i++) {
+        u32 e = (u32)((b >> (4 * i)) & 0xFu);
+        if (e > mx) mx = e;
+        present |= (1u << e);
+    }
+    if (mx == 14) {
+        u32 k = 13u;
+        while (k > 1u && ((present >> k) & 1u)) k--;
+        u64 bh = 0;
+        #pragma unroll
+        for (int i = 0; i < 16; i++) {
+            u32 e = (u32)((b >> (4 * i)) & 0xFu);
+            if (e > k) e -= 1u;
+            bh |= ((u64)e << (4 * i));
+        }
+        b = bh;
+        scale = 1.15f;
+#ifdef SCALE_BONUS
+        u32 chain_extra = 13u - k;
+        if (chain_extra > 4u) chain_extra = 4u;
+        bonus = (float)chain_extra * (float)(SCALE_BONUS);
+#endif
+    }
+#endif
+    return b;
+}
+
 #ifdef INT16_OUT
-// Lossless INT16 (scale=1.0, <=0.5 pt precision!) + 2.1 MB L2-cached exact FP32 Outlier Table!
-// Layout: [OUT: 2^18 x u64 (2,097,152 bytes)] followed by [W: STAGES x NP x 2^24 x i16]
+// Lossless INT16 (scale=1.0, <=0.5 pt precision) + 2.1 MB L2-cached exact FP32 Outlier Table
 #define WTYPE short
 #define OUT_SLOTS (1u << 18)
 #define OUT_MASK  (OUT_SLOTS - 1u)
 __device__ __noinline__ float lookup_outlier(const u64 *__restrict__ OUT, int st, int p, u32 idx) {
     u32 key = (((u32)st << 27) | ((u32)p << 24) | idx) + 1u;
-    u32 h = (key * 2654435761u) ^ (key >> 16);
-    u32 slot = h & OUT_MASK;
+    u32 slot = ((key * 2654435761u) ^ (key >> 16)) & OUT_MASK;
     for (int pr = 0; pr < 64; pr++) {
         u64 e = __ldg(&OUT[(slot + pr) & OUT_MASK]);
         if ((u32)e == key) return __uint_as_float((u32)(e >> 32));
@@ -316,44 +325,13 @@ __device__ __noinline__ float lookup_outlier(const u64 *__restrict__ OUT, int st
     return 0.0f;
 }
 __device__ __noinline__ float eval_after(const short *__restrict__ W0, u64 b) {
-    float scale = 1.0f;
-    float bonus = 0.0f;
-#ifdef SCALE_SHIFT
-    {
-        u32 mx = 0, present = 0;
-        #pragma unroll
-        for (int i = 0; i < 16; i++) {
-            u32 e = (u32)((b >> (4 * i)) & 0xFu);
-            if (e > mx) mx = e;
-            present |= (1u << e);
-        }
-        if (mx == 14) {
-            u32 k = 13u;
-            while (k > 1u && ((present >> k) & 1u)) k--;
-            u64 bh = 0;
-            #pragma unroll
-            for (int i = 0; i < 16; i++) {
-                u32 e = (u32)((b >> (4 * i)) & 0xFu);
-                if (e > k) e -= 1u;
-                bh |= ((u64)e << (4 * i));
-            }
-            b = bh;
-            scale = 1.15f;
-#ifdef SCALE_BONUS
-            u32 chain_extra = 13u - k;
-            if (chain_extra > 4u) chain_extra = 4u;
-            bonus = (float)chain_extra * (float)(SCALE_BONUS);
-#endif
-        }
-    }
-#endif
+    float scale, bonus;
+    b = apply_scale_shift(b, scale, bonus);
     int st = stage_of(b);
     const u64 *OUT = (const u64 *)W0;
     const short *W = (W0 + (size_t)OUT_SLOTS * 4ULL) + (size_t)st * NP * (1ULL << 24);
-    u64 s[8];
-    syms(b, s);
-    int acc_i = 0;
-    float v_out = 0.0f;
+    u64 s[8]; syms(b, s);
+    int acc_i = 0; float v_out = 0.0f;
     #pragma unroll
     for (int k = 0; k < 8; k++) {
         u64 x = s[k];
@@ -361,15 +339,9 @@ __device__ __noinline__ float eval_after(const short *__restrict__ W0, u64 b) {
         for (int p = 0; p < NP; p++) {
             u32 idx = 0;
             #pragma unroll
-            for (int j = 0; j < TS; j++) {
-                idx |= (u32)((x >> (4 * pats[p * TS + j])) & 0xFu) << (4 * j);
-            }
+            for (int j = 0; j < TS; j++) idx |= (u32)((x >> (4 * pats[p * TS + j])) & 0xFu) << (4 * j);
             int q = (int)__ldg(&W[(size_t)p * (1ULL << 24) + idx]);
-            if (q != -32768) {
-                acc_i += q;
-            } else {
-                v_out += lookup_outlier(OUT, st, p, idx);
-            }
+            if (q != -32768) acc_i += q; else v_out += lookup_outlier(OUT, st, p, idx);
         }
     }
     return ((float)acc_i + v_out) * scale + bonus;
@@ -377,45 +349,11 @@ __device__ __noinline__ float eval_after(const short *__restrict__ W0, u64 b) {
 #elif defined(FP16_DENSE)
 #define WTYPE u16
 __device__ __noinline__ float eval_after(const u16 *__restrict__ W0, u64 b) {
-    float scale = 1.0f;
-    float bonus = 0.0f;
-#ifdef SCALE_SHIFT
-    {
-        u32 mx = 0, present = 0;
-        #pragma unroll
-        for (int i = 0; i < 16; i++) {
-            u32 e = (u32)((b >> (4 * i)) & 0xFu);
-            if (e > mx) mx = e;
-            present |= (1u << e);
-        }
-        if (mx == 14) {
-            // Contiguous Top-Chain Shift (ZERO collisions, 100% exact small tiles!):
-            // Find the highest missing exponent k < 14, and shift ONLY exponents > k down by 1!
-            // e.g. {14} -> {13}; {14,13} -> {13,12}; {14,13,12} -> {13,12,11}; {14,13,12,11} -> {13,12,11,10}!
-            u32 k = 13u;
-            while (k > 1u && ((present >> k) & 1u)) k--;
-            u64 bh = 0;
-            #pragma unroll
-            for (int i = 0; i < 16; i++) {
-                u32 e = (u32)((b >> (4 * i)) & 0xFu);
-                if (e > k) e -= 1u;
-                bh |= ((u64)e << (4 * i));
-            }
-            b = bh;
-            // Keep value monotonic across 8k+8k -> 16k AND 4k+4k->8k / 2k+2k->4k / 1k+1k->2k transitions!
-            scale = 1.15f;
-#ifdef SCALE_BONUS
-            u32 chain_extra = 13u - k;
-            if (chain_extra > 4u) chain_extra = 4u;
-            bonus = (float)chain_extra * (float)(SCALE_BONUS);
-#endif
-        }
-    }
-#endif
+    float scale, bonus;
+    b = apply_scale_shift(b, scale, bonus);
     int st = stage_of(b);
     const u16 *W = W0 + (size_t)st * NP * (1ULL << 24);
-    u64 s[8];
-    syms(b, s);
+    u64 s[8]; syms(b, s);
     float v = 0.0f;
     #pragma unroll
     for (int k = 0; k < 8; k++) {
@@ -424,47 +362,18 @@ __device__ __noinline__ float eval_after(const u16 *__restrict__ W0, u64 b) {
         for (int p = 0; p < NP; p++) {
             u32 idx = 0;
             #pragma unroll
-            for (int j = 0; j < TS; j++) {
-                idx |= (u32)((x >> (4 * pats[p * TS + j])) & 0xFu) << (4 * j);
-            }
+            for (int j = 0; j < TS; j++) idx |= (u32)((x >> (4 * pats[p * TS + j])) & 0xFu) << (4 * j);
             v += f16_to_f32(__ldg(&W[(size_t)p * (1ULL << 24) + idx]));
         }
     }
     return v * (32.0f * scale) + bonus;
-}
-#elif defined(LUT8_NET)
-typedef unsigned char u8;
-#define WTYPE u8
-__device__ __noinline__ float eval_after(const u8 *__restrict__ W0, u64 b) {
-    int st = stage_of(b);
-    const float *LUT = ((const float *)W0) + (size_t)st * NP * 256ULL;
-    const u8 *W = W0 + (size_t)STAGES * NP * 1024ULL + (size_t)st * NP * (1ULL << 24);
-    u64 s[8];
-    syms(b, s);
-    float v = 0.0f;
-    #pragma unroll
-    for (int k = 0; k < 8; k++) {
-        u64 x = s[k];
-        #pragma unroll
-        for (int p = 0; p < NP; p++) {
-            u32 idx = 0;
-            #pragma unroll
-            for (int j = 0; j < TS; j++) {
-                idx |= (u32)((x >> (4 * pats[p * TS + j])) & 0xFu) << (4 * j);
-            }
-            u8 q = __ldg(&W[(size_t)p * (1ULL << 24) + idx]);
-            v += __ldg(&LUT[(size_t)p * 256ULL + (size_t)q]);
-        }
-    }
-    return v;
 }
 #elif defined(FP32_TEST)
 #define WTYPE float
 __device__ __noinline__ float eval_after(const float *__restrict__ W0, u64 b) {
     int st = stage_of(b);
     const float *W = W0 + (size_t)st * NP * (1ULL << 24);
-    u64 s[8];
-    syms(b, s);
+    u64 s[8]; syms(b, s);
     float v = 0.0f;
     #pragma unroll
     for (int k = 0; k < 8; k++) {
@@ -473,146 +382,18 @@ __device__ __noinline__ float eval_after(const float *__restrict__ W0, u64 b) {
         for (int p = 0; p < NP; p++) {
             u32 idx = 0;
             #pragma unroll
-            for (int j = 0; j < TS; j++) {
-                idx |= (u32)((x >> (4 * pats[p * TS + j])) & 0xFu) << (4 * j);
-            }
+            for (int j = 0; j < TS; j++) idx |= (u32)((x >> (4 * pats[p * TS + j])) & 0xFu) << (4 * j);
             v += __ldg(&W[(size_t)p * (1ULL << 24) + idx]);
         }
     }
     return v;
 }
-#elif defined(Q8_NET)
-#define WTYPE u32
-__device__ __noinline__ float eval_after(const u32 *__restrict__ W0, u64 b) {
-    int st = stage_of(b);
-    const u32 *W = W0 + (size_t)st * NP * (1ULL << 19) * 10ULL;
-    u64 s[8];
-    syms(b, s);
-    float v = 0.0f;
-    #pragma unroll
-    for (int k = 0; k < 8; k++) {
-        u64 x = s[k];
-        #pragma unroll
-        for (int p = 0; p < NP; p++) {
-            u32 idx = 0;
-            #pragma unroll
-            for (int j = 0; j < TS; j++) {
-                idx |= (u32)((x >> (4 * pats[p * TS + j])) & 0xFu) << (4 * j);
-            }
-            u32 blk = idx >> 5;
-            u32 off = idx & 31u;
-            const u32 *B = W + ((size_t)p * (1ULL << 19) + (size_t)blk) * 10ULL;
-            u32 qw  = __ldg(&B[2 + (off >> 2)]);
-            u32 q   = (qw >> ((off & 3u) * 8u)) & 0xFFu;
-            if (q == 255u) {
-                v += 5000.0f;
-            } else {
-                float mn = __uint_as_float(__ldg(&B[0]));
-                float sc = __uint_as_float(__ldg(&B[1]));
-                v += mn + sc * (float)q;
-            }
-        }
-    }
-    return v;
-}
-#elif defined(Q4_NET)
-#define WTYPE u32
-__device__ __noinline__ float eval_after(const u32 *__restrict__ W0, u64 b) {
-    int st = stage_of(b);
-    const u32 *W = W0 + (size_t)st * NP * (1ULL << 20) * 3ULL;
-    u64 s[8];
-    syms(b, s);
-    float v = 0.0f;
-    #pragma unroll
-    for (int k = 0; k < 8; k++) {
-        u64 x = s[k];
-        #pragma unroll
-        for (int p = 0; p < NP; p++) {
-            u32 idx = 0;
-            #pragma unroll
-            for (int j = 0; j < TS; j++) {
-                idx |= (u32)((x >> (4 * pats[p * TS + j])) & 0xFu) << (4 * j);
-            }
-            u32 blk = idx >> 4;
-            u32 nib = idx & 15u;
-            const u32 *B = W + ((size_t)p * (1ULL << 20) + (size_t)blk) * 3ULL;
-            u32 hdr = __ldg(&B[0]);
-            u32 qw  = __ldg(&B[1 + (nib >> 3)]);
-            u32 q   = (qw >> ((nib & 7u) * 4u)) & 0xFu;
-            float mn = f16_to_f32((u16)(hdr & 0xFFFFu)) * 32.0f;
-            float sc = f16_to_f32((u16)(hdr >> 16));
-            v += mn + sc * (float)q;
-        }
-    }
-    return v;
-}
-#elif defined(SPARSE_TAGGED)
-__constant__ u32 ST_BITS[11] = {22, 14, 19, 19, 19, 21, 18, 18, 18, 18, 14};
-__constant__ u64 ST_OFF[11] = {
-    0ULL,
-    8ULL * (1ULL << 22),
-    8ULL * ((1ULL << 22) + (1ULL << 14)),
-    8ULL * ((1ULL << 22) + (1ULL << 14) + (1ULL << 19)),
-    8ULL * ((1ULL << 22) + (1ULL << 14) + 2ULL * (1ULL << 19)),
-    8ULL * ((1ULL << 22) + (1ULL << 14) + 3ULL * (1ULL << 19)),
-    8ULL * ((1ULL << 22) + (1ULL << 21) + (1ULL << 14) + 3ULL * (1ULL << 19)),
-    8ULL * ((1ULL << 22) + (1ULL << 21) + (1ULL << 14) + 3ULL * (1ULL << 19) + (1ULL << 18)),
-    8ULL * ((1ULL << 22) + (1ULL << 21) + (1ULL << 14) + 3ULL * (1ULL << 19) + 2ULL * (1ULL << 18)),
-    8ULL * ((1ULL << 22) + (1ULL << 21) + (1ULL << 14) + 3ULL * (1ULL << 19) + 3ULL * (1ULL << 18)),
-    8ULL * ((1ULL << 22) + (1ULL << 21) + (1ULL << 14) + 3ULL * (1ULL << 19) + 4ULL * (1ULL << 18))
-};
-
-__device__ __noinline__ float eval_after(const u32 *__restrict__ W0, u64 b) {
-    int st = stage_of(b);
-    const u16 *W4 = ((const u16 *)W0) + (size_t)st * NP * 65536;
-    u32 sbits = ST_BITS[st];
-    size_t n_slots = 1ULL << sbits;
-    u32 smask = (u32)(n_slots - 1);
-    const u32 *W = W0 + (size_t)STAGES * NP * 32768 + ST_OFF[st];
-    u64 s[8];
-    syms(b, s);
-    float v = 0.0f;
-    #pragma unroll
-    for (int k = 0; k < 8; k++) {
-        u64 x = s[k];
-        #pragma unroll
-        for (int p = 0; p < NP; p++) {
-            u32 idx = 0;
-            #pragma unroll
-            for (int j = 0; j < TS; j++) {
-                idx |= (u32)((x >> (4 * pats[p * TS + j])) & 0xFu) << (4 * j);
-            }
-            u32 prm = ((idx ^ (idx >> 12)) * 0x9E3779B1u) & 0x00FFFFFFu;
-            prm = ((prm ^ (prm >> 11)) * 0x85EBCA6Bu) & 0x00FFFFFFu;
-            prm = (prm ^ (prm >> 12)) & 0x00FFFFFFu;
-            u32 slot = prm & smask;
-            u32 tag = prm >> 8;
-            if (tag == 0) tag = 1u;
-            const u32 *T = W + (size_t)p * n_slots;
-            bool hit = false;
-            float wv = 0.0f;
-            #pragma unroll
-            for (int pr = 0; pr < 8; pr++) {
-                u32 e = __ldg(&T[(slot + pr) & smask]);
-                if (e == 0) break;
-                if ((e >> 16) == tag) { wv = f16_to_f32((u16)(e & 0xFFFFu)) * 32.0f; hit = true; break; }
-            }
-            if (!hit) {
-                wv = 0.0f;
-            }
-            v += wv;
-        }
-    }
-    return v;
-}
-#define WTYPE u32
 #else
 #define WTYPE u16
 __device__ __noinline__ float eval_after(const u16 *__restrict__ W0, u64 b) {
     int st = stage_of(b);
     const u16 *W = W0 + (size_t)st * NP * T6;
-    u64 s[8];
-    syms(b, s);
+    u64 s[8]; syms(b, s);
     float v = 0.0f;
     #pragma unroll
     for (int k = 0; k < 8; k++) {
@@ -621,14 +402,8 @@ __device__ __noinline__ float eval_after(const u16 *__restrict__ W0, u64 b) {
         for (int p = 0; p < NP; p++) {
             u32 idx = 0;
             #pragma unroll
-            for (int j = 0; j < TS; j++) {
-                idx |= (u32)((x >> (4 * pats[p * TS + j])) & 0xFu) << (4 * j);
-            }
-#ifdef EXACT5
-            u32 h = idx;
-#else
+            for (int j = 0; j < TS; j++) idx |= (u32)((x >> (4 * pats[p * TS + j])) & 0xFu) << (4 * j);
             u32 h = ((idx * 2654435761u) ^ (idx >> 11)) & HMASK;
-#endif
             v += f16_to_f32(__ldg(&W[(size_t)p * T6 + h]));
         }
     }
@@ -986,7 +761,9 @@ extern "C" __global__ void play_fast_and_queue(
         // Check if this board needs deep search (2-ply, 3-ply, or 4-ply) — skip on exact tablebase hit or 1 legal move!
         int depth = 0;
         if (om == 0 && n_legal >= 2) {
+#if defined(GAP_TRIG) || defined(GAP_SKIP)
             float gap = best - best2;
+#endif
             if ((ts >= 16384 && (int)ne <= d2_empty) || (ts >= 4096 && ne == 0 && d2_empty >= 0) || ts >= d2_sum) depth = 1;
 #ifdef GAP_TRIG
             if (d2_empty >= 0 && ts >= 16384 && gap < (float)(GAP_TRIG)) depth = 1;

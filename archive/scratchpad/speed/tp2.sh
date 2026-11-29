@@ -1,5 +1,0 @@
-#!/bin/bash
-cd /home/amipo/workspace/Glass-of-water/g2048; export RAYON_NUM_THREADS=1; T=/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/tp
-A="6 72 --shapes lines,squares,L,T,S --stages 11,12,13 --load /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/ft_load.bin --play 2 --target search --beta 0.3 --restart 0.5 --pool /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/ft_pool.bin"
-perf record -q -o $T/p.data /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_new6 $T/p.bin $A > /dev/null 2>&1; perf report -i $T/p.data --stdio 2>/dev/null | grep -v "^#" | grep -v "^$" | head -8 | cut -c1-130
-perf record -q -o $T/q.data /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_ref4 $T/q.bin $A > /dev/null 2>&1; perf report -i $T/q.data --stdio 2>/dev/null | grep -v "^#" | grep -v "^$" | head -6 | cut -c1-130

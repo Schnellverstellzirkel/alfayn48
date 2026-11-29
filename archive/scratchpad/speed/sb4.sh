@@ -1,3 +1,0 @@
-#!/bin/bash
-cd /home/amipo/workspace/Glass-of-water/g2048; B=lines,squares,L,T,S; P="$B;$B;$B;$B"
-for X in "" ",R6,A6,Z6,B6" ",R6,A6" ",R6,A6,Z6" ""; do /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/shapebench3 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/dump_v30_a4_min13.bin /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/layout_big.txt "$P$X" --stages 11,12,13 --roots 100 --line 20 --ahead 3 | cut -c22-60,150-200; done

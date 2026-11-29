@@ -1,2 +1,0 @@
-#!/bin/bash
-for B in rails_new10d_18 rails_new10d_20; do /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/mx.sh "lshapes lines,squares,L" 4 "--v 31 --ltab /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/lsL.ltab --lshapes lines,squares,L --ahead 3 --no4 2" /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/$B; done

@@ -1,6 +1,0 @@
-#!/bin/bash
-# the default unchanged: a table without A6 trained by the new build, read by the build before and by the new one
-T=/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/tp/a6; A="--shapes lines,squares,L,T,S --stages 5,6,7 --sums 200,400 --big L5@3,P5@3,R6@3"
-/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/tp/gputd_a6 $T/h.bin 30000 7 $A --rounds 1 --rawout $T/h.raw > $T/htrain.out 2>&1
-a=$(/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/tp/gputd_v24 $T/x.bin 0 7 $A --load $T/h.raw --ahead 2 --evalsums --eval 6 2>&1 | grep -a "eval" | sed "s/| [0-9]* s$//" | tail -1); b=$(/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/tp/gputd_a6 $T/x.bin 0 7 $A --load $T/h.raw --ahead 2 --evalsums --eval 6 2>&1 | grep -a "eval" | sed "s/| [0-9]* s$//" | tail -1)
-echo "before: $a" | cut -c1-200 > $T/6.log; [ "$a" = "$b" ] && [ -n "$a" ] && echo "same   a table without A6: the reading by the build before and by the new one" >> $T/6.log || echo "DIFF   after: $b" | cut -c1-200 >> $T/6.log

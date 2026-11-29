@@ -1,5 +1,0 @@
-#!/bin/bash
-M=/mnt/steamlibrary/g2048math
-export G2048_SUMSPLIT=24576,28672,30720,31744,32256,32512,32768 G2048_TIGHT=3 G2048_TMAP=5,5,5,6,7,8,9,10,2,3,4,6,7,8,9,10 G2048_HUGE=0
-/usr/bin/time -f "gpuluck seeds 3,4: %e s wall, %U s user" flock -s /home/amipo/workspace/evolutionSimulator/target/gpu.lock /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/gpuluck3 $M/nets/j11_ema_f94.bin 8x6 3686 3,4,5 3 --pool $M/pools/f94_3ply_31744.bin --out /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/gl4_SEED.out 2>&1 | grep -E "^luck|^gpuluck|panick|error" | sed 's/^luck | \/mnt.*games | seed/... seed/' | cut -c1-230
-for s in 3 4; do cmp /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/gl4_$s.out /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/n31_A_$s.out && echo "seed $s: the same bytes as the networks agent's n31_A_$s.out"; done

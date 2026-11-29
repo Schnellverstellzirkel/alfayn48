@@ -1,9 +1,11 @@
 //! fastplay: the look-ahead of the rule player on learned tables, as a library (speed agent, 2026-11-18).
 //! For the big network's player (src/bin/luck.rs): a second opinion on a board from the small tables read deep.
 //!
-//!     let tp = g2048::fastplay::TablePlayer::load("table.bin", "lines,squares,L,T,S", &[11, 12, 13, 14], &[24576, 28672, 30720, 31744], "layout.txt").unwrap();
-//!     let v = tp.value_ahead(board, 6, 1e-2);          // [Option<f64>; 4]: left, right, up, down; None = not a legal move
-//!     let best = tp.best(board, 6, 1e-2);              // Some((direction, value)) or None on a dead board
+//! ```ignore
+//! let tp = g2048::fastplay::TablePlayer::load("table.bin", "lines,squares,L,T,S", &[11, 12, 13, 14], &[24576, 28672, 30720, 31744], "layout.txt").unwrap();
+//! let v = tp.value_ahead(board, 6, 1e-2);
+//! let best = tp.best(board, 6, 1e-2);
+//! ```
 //!
 //! The numbers are those of `rails --v 31 --ltab TABLE --lshapes NAMES --lstages .. --lsums .. --llayout LAYOUT --ahead
 //! TILES --pcut P` for the board after each move (what `rails --eval HEX` prints as "TILES tiles ahead"): the reader

@@ -1,1 +1,0 @@
-fn main() { for ne in 1..16u32 { for p in [0.9f64, 0.1f64] { let a = (p / ne as f64) as f32; let b = 1.0f32 * p as f32 / ne as f32; if a != b { println!("ne {ne} p {p}: luck {:e} search {:e}", a, b); } } } }

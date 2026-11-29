@@ -215,3 +215,12 @@ def canonicalize_d4(grid: torch.Tensor) -> torch.Tensor:
     best_sym = keys.argmax(dim=1)  # (N,)
     idx = best_sym.view(-1, 1, 1, 1).expand(-1, 1, 4, 4)
     return syms.gather(1, idx).squeeze(1)
+
+
+def unpack_u64_to_rows(u64_int64: torch.Tensor) -> torch.Tensor:
+    """Fast GPU unpack of (B,) int64 packed 2048 boards -> (B, 4) int32 rows."""
+    r0 = (u64_int64 & 0xFFFF).to(torch.int32)
+    r1 = ((u64_int64 >> 16) & 0xFFFF).to(torch.int32)
+    r2 = ((u64_int64 >> 32) & 0xFFFF).to(torch.int32)
+    r3 = ((u64_int64 >> 48) & 0xFFFF).to(torch.int32)
+    return torch.stack([r0, r1, r2, r3], dim=-1)

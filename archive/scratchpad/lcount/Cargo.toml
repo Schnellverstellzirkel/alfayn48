@@ -1,9 +1,0 @@
-[package]
-name = "lcount"
-version = "0.1.0"
-edition = "2021"
-[dependencies]
-g2048 = { path = "/home/amipo/workspace/Glass-of-water/g2048" }
-[profile.release]
-lto = "thin"
-panic = "abort"

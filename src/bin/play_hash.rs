@@ -48,13 +48,7 @@ fn main() -> anyhow::Result<()> {
     let int16_out = hashbits == 215;
     let fp16_dense = hashbits == 216;
     let fp32_test = hashbits == 232;
-    let q8_net = hashbits == 208;
-    let q4_net = hashbits == 204;
-    let lut8_net = hashbits == 201;
-    let sparse_tagged = !int16_out && !fp16_dense && !fp32_test && !q8_net && !q4_net && !lut8_net && hashbits >= 100;
-    let real_hb = if sparse_tagged { hashbits - 100 } else { hashbits };
-    let exact5 = !int16_out && !fp16_dense && !fp32_test && !q8_net && !q4_net && !lut8_net && !sparse_tagged && hashbits == 0;
-    let hbdef = if exact5 { "-DEXACT5".to_string() } else { format!("-DHASHBITS={real_hb}") };
+    let hbdef = format!("-DHASHBITS={hashbits}");
     let stdef = format!("-DSTAGES={stages}");
     let sumsplit = std::env::var("G2048_SUMSPLIT").ok().map(|s| format!("-DSUMSPLIT={s}"));
     let tight = std::env::var("G2048_TIGHT").ok().map(|s| format!("-DTIGHT={s}"));
@@ -66,10 +60,8 @@ fn main() -> anyhow::Result<()> {
     let gapskip = std::env::var("G2048_GAP_SKIP").ok().map(|s| format!("-DGAP_SKIP={s}"));
     let riskdrop = std::env::var("G2048_RISK_DROP").ok().map(|s| format!("-DRISK_DROP={s}"));
     let noguard = std::env::var("G2048_NOGUARD").is_ok();
-    let net4 = std::env::var("G2048_NET4").is_ok();
-    let np: usize = if net4 { 4 } else { 8 };
+    let np: usize = 8;
     let mut opts: Vec<&str> = vec![&hbdef, &stdef];
-    if net4 { opts.push("-DNET4"); }
     if noguard { opts.push("-DNOGUARD"); }
     if let Some(s) = &scshift { opts.push(s); }
     if let Some(s) = &scbonus { opts.push(s); }
@@ -79,10 +71,6 @@ fn main() -> anyhow::Result<()> {
     if int16_out { opts.push("-DINT16_OUT"); }
     if fp16_dense { opts.push("-DFP16_DENSE"); }
     if fp32_test { opts.push("-DFP32_TEST"); }
-    if q8_net { opts.push("-DQ8_NET"); }
-    if q4_net { opts.push("-DQ4_NET"); }
-    if lut8_net { opts.push("-DLUT8_NET"); }
-    if sparse_tagged { opts.push("-DSPARSE_TAGGED"); }
     if let Some(s) = &sumsplit { opts.push(s); }
     if let Some(s) = &tight { opts.push(s); }
     if let Some(s) = &tmap { opts.push(s); }
@@ -173,39 +161,9 @@ fn main() -> anyhow::Result<()> {
         let d = cu.alloc(buf.len())?;
         cu.upload(d, &buf)?;
         d
-    } else if q8_net {
-        let expected_bytes = stages * 8 * (1usize << 20) * 20;
-        assert_eq!(bytes.len(), expected_bytes, "Q8_NET file size mismatch: got {}, expected {}", bytes.len(), expected_bytes);
-        println!("play_hash (Q8_0 ZERO-MISS): {wpath} | size: {:.2} MB | games={ngames} d2={d2_empty}/{d2_sum} d3={d3_empty}/{d3_sum} d4={d4_empty}/{d4_sum} pcut={p_cut}",
-            bytes.len() as f64 / 1e6);
-        let d = cu.alloc(bytes.len())?;
-        cu.upload(d, &bytes)?;
-        d
-    } else if lut8_net {
-        let expected_bytes = stages * np * (1024 + (1usize << 24));
-        assert_eq!(bytes.len(), expected_bytes, "LUT8_NET file size mismatch: got {}, expected {}", bytes.len(), expected_bytes);
-        println!("play_hash (LUT8 1B/W ZERO-MISS): {wpath} | size: {:.2} MB | games={ngames} d2={d2_empty}/{d2_sum} d3={d3_empty}/{d3_sum} d4={d4_empty}/{d4_sum} pcut={p_cut}",
-            bytes.len() as f64 / 1e6);
-        let d = cu.alloc(bytes.len())?;
-        cu.upload(d, &bytes)?;
-        d
-    } else if q4_net {
-        let expected_bytes = stages * 8 * (1usize << 20) * 12;
-        assert_eq!(bytes.len(), expected_bytes, "Q4_NET file size mismatch: got {}, expected {}", bytes.len(), expected_bytes);
-        println!("play_hash (Q4_0 ZERO-MISS): {wpath} | size: {:.2} MB | games={ngames} d2={d2_empty}/{d2_sum} d3={d3_empty}/{d3_sum} d4={d4_empty}/{d4_sum} pcut={p_cut}",
-            bytes.len() as f64 / 1e6);
-        let d = cu.alloc(bytes.len())?;
-        cu.upload(d, &bytes)?;
-        d
-    } else if sparse_tagged {
-        println!("play_hash (SPARSE_TAGGED var-cap): {wpath} | size: {:.2} MB | games={ngames} d2={d2_empty}/{d2_sum} d3={d3_empty}/{d3_sum} d4={d4_empty}/{d4_sum} pcut={p_cut}",
-            bytes.len() as f64 / 1e6);
-        let d = cu.alloc(bytes.len())?;
-        cu.upload(d, &bytes)?;
-        d
     } else {
         let n_floats = bytes.len() / 4;
-        let tlen_per_tuple = if exact5 { 1usize << 20 } else { 1usize << real_hb };
+        let tlen_per_tuple = 1usize << hashbits;
         let expected = stages * 8 * tlen_per_tuple;
         assert_eq!(n_floats, expected, "weight file size mismatch: got {n_floats}, expected {expected}");
         let mut w16: Vec<u16> = Vec::with_capacity(n_floats);

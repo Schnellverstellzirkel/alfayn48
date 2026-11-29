@@ -1,4 +1,0 @@
-#!/bin/bash
-cd /home/amipo/workspace/Glass-of-water/g2048; export RAYON_NUM_THREADS=1
-A="/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/../td/g9c.bin.r3 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/../td/layout_g9.txt /mnt/steamlibrary/g2048math/pools/f94_3ply_31744.bin --stages 11,12,13,14 --sums 24576,28672,30720,31744"
-for X in "--ahead 6 --pcut 1e-2" "--ahead 4 --pcut 1e-2" "--ahead 6 --pcut 3e-2" "--ahead 3 --pcut 1e-2" "--ahead 6 --pcut 1e-3 --first 600"; do /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/playbench1 $A $X 2>&1 | cut -c1-260 >> /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/pb1.log; done

@@ -19,11 +19,10 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from alfayn2.env_gpu import Gpu2048Tables, canonicalize_d4
+from alfayn2.env_gpu import Gpu2048Tables, canonicalize_d4, unpack_u64_to_rows
 from alfayn2.eval_suite import run_adaptive_player
 from alfayn2.ngp_net import AlfaynNGPNet, count_params
 from alfayn2.ngp_sym_net import AlfaynSymNGPNet
-from alfayn2.train_afterstate import unpack_u64_to_rows
 
 
 def main() -> None:

@@ -1,4 +1,0 @@
-#!/bin/bash
-# data agent 2026-11-24: size of a blku solve on the chain arrangements our games visit (r3 traces, tile sum 32512+), by listing threshold
-cd /home/amipo/workspace/Glass-of-water/g2048; export RAYON_NUM_THREADS=1
-for m in 200 50 20 5; do echo "== --min $m"; /usr/bin/time -f "%e s %M KB" target/release/blku 8 /mnt/steamlibrary/g2048math/traces/r3_s30009.bin,/mnt/steamlibrary/g2048math/traces/r3_s30010.bin,/mnt/steamlibrary/g2048math/traces/r3_s30011.bin,/mnt/steamlibrary/g2048math/traces/r3_s30012.bin,/mnt/steamlibrary/g2048math/traces/r3_s30013.bin,/mnt/steamlibrary/g2048math/traces/r3_s30014.bin,/mnt/steamlibrary/g2048math/traces/r3_s30015.bin,/mnt/steamlibrary/g2048math/traces/r3_s30016.bin,/mnt/steamlibrary/g2048math/traces/r3_s30017.bin --smin 32512 --min $m --dup 10 --scap 32790 --size | grep -v "^   family"; done

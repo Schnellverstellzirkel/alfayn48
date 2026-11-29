@@ -1,4 +1,0 @@
-#!/bin/bash
-cd /home/amipo/workspace/Glass-of-water/g2048
-A="--shapes lines,squares,L,T,S --stages 11,12,13,14 --sums 24576,28672,30720,31744 --big L5@3,P5@3,L5@4,P5@4,L5@5,P5@5,L5@6,P5@6,L5@7,P5@7,L5@8,P5@8"
-for G in 250 4000; do /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/gputd6 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/gt/x.bin 0 100 $A --load /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/gt/g.bin.r3 --eval $G --ahead 2 --evalpool /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/dump_v30_a4_min13.bin --evalmin 14 --evalend 15 2>&1 | grep -a "eval" | sed "s/| tile sum[^|]*//" | cut -c1-200 >> /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/gt/gt11.log; done

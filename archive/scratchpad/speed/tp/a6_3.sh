@@ -1,8 +1,0 @@
-#!/bin/bash
-# 3: the rails reader on gputd's table with its layout; 4: a table trained by tdlines with its own layout; the two layouts
-T=/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/tp/a6; A="--shapes lines,squares,L,T,S --stages 5,6,7 --sums 200,400 --big L5@3,P5@3,R6@3,A6@3,L5@4,P5@4,R6@4,A6@4"
-echo "3 shapecheck on gputd's table: $(/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/tp/shapecheck_a6 $T/g.bin lines,squares,L,T,S --stages 5,6,7 --sums 200,400 --layout $T/g_layout.txt --boards 200000 2>&1 | tail -1) | $(/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/tp/shapecheck_a6 $T/g.bin lines,squares,L,T,S --stages 5,6,7 --sums 200,400 --layout $T/g_layout.txt --boards 200000 2>&1 | grep -o 'values: [0-9]* boards differ[^|]*')" > $T/3.log
-/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/tp/tdlines_a6 $T/c.bin 2000 7 $A --layout $T/c_layout.txt > $T/ctrain.out 2>&1
-echo "4 shapecheck on the trainer's table: $(/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/tp/shapecheck_a6 $T/c.bin lines,squares,L,T,S --stages 5,6,7 --sums 200,400 --layout $T/c_layout.txt --boards 200000 2>&1 | tail -1)" >> $T/3.log
-cmp -s $T/g_layout.txt $T/c_layout.txt && echo "same   the layout written by gputd and by tdlines" >> $T/3.log || echo "DIFF   layouts: $(diff $T/g_layout.txt $T/c_layout.txt | head -3 | cut -c1-160)" >> $T/3.log
-grep "^bigshape" $T/g_layout.txt | awk '{print $2, $4, "cells stage", $6, "placements", $8}' | sort -u | tr '\n' ';' >> $T/3.log

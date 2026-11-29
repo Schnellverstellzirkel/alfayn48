@@ -1,3 +1,0 @@
-#!/bin/bash
-until grep -q "seed 3:" /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/tfl_r3c05_3.log 2>/dev/null; do sleep 20; done
-bash /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/fq.sh /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/tfl_r3c10_3.log env PLY=4 bash /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/tflight.sh r3c10 3 1000 /mnt/steamlibrary/g2048math/pools/leaf_f94_16384.bin --plyempty 0:5,1:5,2:5 --cprob 0.1

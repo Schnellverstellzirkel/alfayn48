@@ -1,4 +1,0 @@
-#!/bin/bash
-cd /home/amipo/workspace/Glass-of-water/g2048; export RAYON_NUM_THREADS=1 G2048_CUTAUDIT=1; T=/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/tp
-B="12 72 --shapes lines,squares,L,T,S --stages 11,12,13 --load /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/ft_load.bin --play 2 --target search --beta 0.3 --restart 0.5 --pool /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/ft_pool.bin"
-for P in 0.012 0.02 0.05 0.1 0.2; do /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_new18 $T/ca.bin $B --playcut $P 2>&1 > /dev/null | grep -a "cut audit" | cut -c1-260; done

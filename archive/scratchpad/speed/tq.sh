@@ -1,3 +1,0 @@
-#!/bin/bash
-cd /home/amipo/workspace/Glass-of-water/g2048
-runs/speed_check_tdplay.sh /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_ref8 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_lib12 6 2>&1 | grep -c "^same"; runs/speed_check_tdplay.sh /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_ref8 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_lib12 6 2>&1 | grep "DIFF\|ALL SAME\|DIFFERENT" | cut -c1-160

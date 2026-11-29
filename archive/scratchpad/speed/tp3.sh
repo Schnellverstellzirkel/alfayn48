@@ -1,6 +1,0 @@
-#!/bin/bash
-cd /home/amipo/workspace/Glass-of-water/g2048; export RAYON_NUM_THREADS=1; T=/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/tp
-A="6 73 --shapes lines,squares,L,T,S --stages 11,12,13 --load /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/ft_load.bin --play 2 --target search --beta 0.3 --restart 0.5 --pool /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/ft_pool.bin --eval 2 --ahead 2 --evalsums"
-/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_ref4 $T/l0.bin $A > $T/l0.log 2>&1; /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_lib5 $T/l1.bin $A > $T/l1.log 2>&1
-cmp -s $T/l0.bin $T/l1.bin && echo "same OUT bytes: the trainer as it is, with the old and with the new src/fasttd.rs (--play 2)" || echo "DIFF: the new library changes the current trainer"
-[ "$(grep -a -o -- '--eval.*moves [0-9]*' $T/l0.log)" = "$(grep -a -o -- '--eval.*moves [0-9]*' $T/l1.log)" ] && echo "same --eval line" || echo "DIFF eval line"

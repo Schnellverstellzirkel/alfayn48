@@ -1,6 +1,0 @@
-cd /home/amipo/workspace/Glass-of-water/g2048
-while kill -0 1786638 2>/dev/null; do sleep 5; done
-for a in "u45 --umm 31623" "u35 --umm 3162"; do set -- $a; n=$1; shift
-runs/qrun.sh net 2 10 --gpu 6800 --shared f94:6 -- env G2048_HUGE=0 PLAYER_CONF=/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/ls_0.conf PLAYER_BIN=/mnt/steamlibrary/g2048math/bin/luck_v22m bash runs/player.sh 1000 7 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/ld_$n.out /mnt/steamlibrary/g2048math/pools/r4w_28672_a.bin "$@" > /dev/null 2>&1
-echo "$n $* | $(grep -h overruled /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/ld_$n.log /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/ld_$n.out 2>/dev/null | head -1 | sed 's/.*game//') | $(python3 runs/luckfit.py /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/ls_0.out --pair /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/ld_$n.out | tail -1)" >> /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/ladder.txt
-done

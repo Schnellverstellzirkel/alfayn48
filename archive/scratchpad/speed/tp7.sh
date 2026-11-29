@@ -1,6 +1,0 @@
-#!/bin/bash
-cd /home/amipo/workspace/Glass-of-water/g2048; export RAYON_NUM_THREADS=1; T=/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/tp
-A="6 72 --shapes lines,squares,L,T,S --stages 11,12,13 --load /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/ft_load.bin --play 2 --target search --beta 0.3 --restart 0.5 --pool /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/ft_pool.bin"
-perf stat -e cycles,instructions,branches,branch-misses,L1-dcache-load-misses -x, -o $T/s.perf /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_new10 $T/s.bin $A > /dev/null 2>&1; awk -F, '/cycles|instr|branch|L1/{printf "%s %.3e | ", $3, $1}' $T/s.perf; echo
-perf record -q -o $T/r.data /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_new10 $T/r.bin $A > /dev/null 2>&1; perf report -i $T/r.data --stdio 2>/dev/null | grep -v "^#" | grep -v "^$" | head -5 | cut -c1-110
-perf annotate -i $T/r.data --stdio -s td_new10 "<g2048::fasttd::Bands>::fill" 2>/dev/null | grep -E "^ +[0-9]+\.[0-9]+" | sort -rn | head -14 | cut -c1-120

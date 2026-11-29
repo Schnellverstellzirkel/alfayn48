@@ -1,2 +1,0 @@
-#!/bin/bash
-for a in "7:0.01" "8:0.005"; do p=${a%%:*}; c=${a#*:}; /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/tech_run.sh /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/tech_luck5 tend640_${p}_s7 24 7 --tend 32640:$p:$c | tail -1; grep -h "plain count" /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/tech_runs/tend640_${p}_s7.log | sed "s/.*seed 7 |//"; done

@@ -1,7 +1,0 @@
-#!/bin/bash
-export RAYON_NUM_THREADS=1; T=$(mktemp -d)
-/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/speed_check_td.sh /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_ref /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_new2 200 | grep -v "^same" 
-/tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/speed_check_td.sh /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_ref /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_new2 200 > $T/log 2>&1; grep -c "^same" $T/log
-for V in "--squares --stages 11,12,13" "--squares --stages 9,10 --obj reach" "" "--squares --stages 3,5,7"; do for N in 2 3; do g=24; [ $N = 3 ] && g=4
-  /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_new1 $T/a $g 8 $V --tiles $N > /dev/null; /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/speed/td_new2 $T/b $g 8 $V --tiles $N > /dev/null; cmp -s $T/a $T/b && echo "same   --tiles $N ${V:-lines only}: plain loop and shared reads" || echo "DIFF   --tiles $N $V"; done; done
-rm -rf $T

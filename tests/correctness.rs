@@ -63,7 +63,7 @@ fn symmetries_are_the_8_grid_maps() {
 fn rand_net(net: &str, seed: u64) -> Net {
     let n = patterns(net).len() << (4 * patterns(net)[0].len());
     let mut rng = Rng(seed);
-    Net::from_weights((0..n).map(|_| (rng.below(2001) as f32 - 1000.0) * 0.01).collect(), net)
+    Net::from_weights((0..n).map(|_| (rng.below(2001) as f32 - 1000.0) * 0.01).collect::<Vec<f32>>(), net)
 }
 
 #[test]

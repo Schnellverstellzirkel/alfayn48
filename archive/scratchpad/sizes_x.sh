@@ -1,9 +1,0 @@
-#!/bin/bash
-cd /home/amipo/workspace/Glass-of-water/g2048
-sz() { echo "[$1] $(nice -n 12 taskset -c 0 timeout 1500 target/release/blku $2 --size 2>&1 | grep -E "^G =|^--ring" | cut -c1-150 | tr '\n' ' ')"; }
-sz "st12 k7" "6 /mnt/steamlibrary/g2048math/pools/trace_f94_3ply_16384.bin,/mnt/steamlibrary/g2048math/pools/trace_f94_3ply_empty.bin --smin 26880 --target 12 --scap 29184 --min 10 --dup 8 --hcap 80 --u16 --ring 488 8 --ringk 7"
-sz "st13 k7" "6 /mnt/steamlibrary/g2048math/pools/trace_f94_3ply_16384.bin,/mnt/steamlibrary/g2048math/pools/trace_f94_3ply_empty.bin --smin 23552 --target 13 --scap 25088 --min 10 --dup 9 --hcap 80 --u16 --ring 488 8 --ringk 7"
-sz "uni6 plain cap 80" "6 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/traces3.bin,/mnt/steamlibrary/g2048math/pools/trace_f94_3ply_16384.bin,/mnt/steamlibrary/g2048math/pools/trace_f94_3ply_empty.bin --smin 30720 --min 10 --dup 10 --hcap 80 --u16"
-sz "uni6 k10" "6 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/traces3.bin,/mnt/steamlibrary/g2048math/pools/trace_f94_3ply_16384.bin,/mnt/steamlibrary/g2048math/pools/trace_f94_3ply_empty.bin --smin 30720 --min 10 --dup 10 --hcap 80 --u16 --ring 3000 8 --ringk 10"
-sz "uni6 k9" "6 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/traces3.bin,/mnt/steamlibrary/g2048math/pools/trace_f94_3ply_16384.bin,/mnt/steamlibrary/g2048math/pools/trace_f94_3ply_empty.bin --smin 30720 --min 10 --dup 10 --hcap 80 --u16 --ring 3000 8 --ringk 9"
-sz "uni6 k8" "6 /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/traces3.bin,/mnt/steamlibrary/g2048math/pools/trace_f94_3ply_16384.bin,/mnt/steamlibrary/g2048math/pools/trace_f94_3ply_empty.bin --smin 30720 --min 10 --dup 10 --hcap 80 --u16 --ring 3000 8 --ringk 8"

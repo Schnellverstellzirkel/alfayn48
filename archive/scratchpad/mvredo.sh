@@ -1,3 +1,0 @@
-cd /home/amipo/workspace/Glass-of-water/g2048
-for a in "mv_boards.txt mv_out_s.txt" "ft_boards.txt ft_mv_s.txt" "h2_boards.txt h2_mv_f94_s.txt"; do set -- $a
-runs/qrun.sh net 1 8 --shared f94:6 -- env G2048_SUMSPLIT=24576,28672,30720,31744,32256,32512,32768 G2048_TIGHT=3 G2048_TMAP=5,5,5,6,7,8,9,10,2,3,4,6,7,8,9,10 /mnt/steamlibrary/g2048math/tgt_net/release/mvals /mnt/steamlibrary/g2048math/nets/j11_ema_f94.bin 8x6 1 $(cat /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/$1) > /tmp/claude-1000/-home-amipo-workspace-Glass-of-water/484e8e8f-ae65-4f43-b943-8a27764187b9/scratchpad/$2 2>&1; done
