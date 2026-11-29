@@ -1,6 +1,7 @@
 //! blk_gpu: 100% GPU-Native u16/u8 Exact Anonymous-Wall Retrograde Solver (RTX 4060).
-//! Usage: blk_gpu G K [--only LAYOUT,LAYOUT,...] [--sym] [--u8] [--maskout DIR [--maskmaxh H] [--eps E]] [--stamp TRACES_CSV OUT.ht POW2]
-use g2048::{args, blkt::*, cuda::Cuda};
+//! Usage: blk_gpu G K [--only LAYOUT,LAYOUT,...] [--sym] [--u8] [--maskout DIR [--maskmaxh H] [--eps E]] [--v8out DIR] [--stamp TRACES_CSV OUT.ht POW2]
+use anyhow::Context;
+use g2048::{anon_atlas::encode_quad_u8, args, blkt::*, cuda::Cuda};
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::io::Write;
@@ -61,6 +62,7 @@ fn main() -> anyhow::Result<()> {
     let vbytes: usize = if use_u8 { 1 } else { 2 };
     let _vmax_f: f64 = if use_u8 { 255.0 } else { 65535.0 };
     let maskout: Option<String> = a.iter().position(|s| s == "--maskout").map(|i| a[i + 1].clone());
+    let v8out: Option<String> = a.iter().position(|s| s == "--v8out").map(|i| a[i + 1].clone());
     let maskmaxh: usize = a.iter().position(|s| s == "--maskmaxh").map_or(usize::MAX, |i| a[i + 1].parse().unwrap());
     let starth_arg: Option<usize> = a.iter().position(|s| s == "--starth").map(|i| a[i + 1].parse().unwrap());
     let meps: f32 = a.iter().position(|s| s == "--eps").map_or(2e-4, |i| a[i + 1].parse().unwrap());
@@ -95,6 +97,20 @@ fn main() -> anyhow::Result<()> {
         let save_masks = only.as_ref().unwrap_or(&x.masks);
         let only_str = save_masks.iter().map(|m| format!("{m:04x}")).collect::<Vec<_>>().join(",");
         std::fs::write(format!("{dir}/meta.txt"), format!("4 {g} {k} {} {nl} {meps}\n{only_str}\n", usesym as u8))?;
+    }
+    if let Some(dir) = &v8out {
+        std::fs::create_dir_all(dir)?;
+        let only_str = match &only {
+            Some(v) => v.iter().map(|m| format!("{m:04x}")).collect::<Vec<_>>().join(","),
+            None => "all".to_string(),
+        };
+        std::fs::write(
+            format!("{dir}/meta.txt"),
+            format!(
+                "rows=4\ng={g}\nk={k}\nnl={nl}\nonly={only_str}\nusesym={}\nhmax={}\nh_start={h_start}\ncompand=quad_u8\n",
+                usesym as u8, x.hmax
+            ),
+        )?;
     }
 
     let cu = Cuda::open()?;
@@ -166,6 +182,7 @@ fn main() -> anyhow::Result<()> {
     let mut h_v1_u8 = vec![0u8; x.len(1) * nl];
     let mut h_v2_u8 = vec![0u8; x.len(2) * nl];
     let mut mk_host: Vec<u8> = if maskout.is_some() { vec![0u8; max_states] } else { Vec::new() };
+    let mut v8_u16_host: Vec<u16> = if v8out.is_some() && !use_u8 { vec![0u16; max_states] } else { Vec::new() };
 
     // Optional Zero-Disk In-VRAM Distillation (--stamp TRACES_CSV OUT.ht POW2):
     // Streams trace files, collects canonical masked boards matching (G, K, lidx), buckets by half-sum h!
@@ -286,6 +303,25 @@ fn main() -> anyhow::Result<()> {
         (None, None)
     };
 
+    let (mut v8_tx, v8_ret_rx, mut v8_handle) = if let Some(dir) = v8out.clone() {
+        let (tx, rx) = std::sync::mpsc::sync_channel::<(usize, Vec<u8>)>(1);
+        let (ret_tx, ret_rx) = std::sync::mpsc::sync_channel::<Vec<u8>>(2);
+        ret_tx.send(Vec::with_capacity(max_states)).unwrap();
+        ret_tx.send(Vec::with_capacity(max_states)).unwrap();
+        let jh = std::thread::spawn(move || -> anyhow::Result<()> {
+            for (hh, buf) in rx {
+                let path = format!("{dir}/U{hh}.bin");
+                std::fs::write(&path, &buf)
+                    .with_context(|| format!("writing {path} ({} bytes)", buf.len()))?;
+                let _ = ret_tx.send(buf);
+            }
+            Ok(())
+        });
+        (Some(tx), Some(ret_rx), Some(jh))
+    } else {
+        (None, None, None)
+    };
+
     for h in (1..=h_start).rev() {
         let len_h = x.len(h);
         if len_h == 0 {
@@ -325,6 +361,41 @@ fn main() -> anyhow::Result<()> {
             cu.download(d_mk, &mut mk_host[..st_h])?;
             let buf = mk_host[..st_h].to_vec();
             wr_tx.as_ref().unwrap().send((h, buf)).unwrap();
+        }
+
+        if v8out.is_some() {
+            if do_mk_h == 0 {
+                cu.sync()?;
+            }
+            let mut buf = match v8_ret_rx.as_ref().unwrap().recv() {
+                Ok(b) => b,
+                Err(_) => {
+                    drop(v8_tx.take());
+                    if let Some(jh) = v8_handle.take() {
+                        jh.join().map_err(|_| anyhow::anyhow!("v8out writer thread panicked"))??;
+                    }
+                    anyhow::bail!("v8out writer thread exited unexpectedly");
+                }
+            };
+            buf.resize(st_h, 0);
+            if use_u8 {
+                cu.download(d_v2, &mut buf[..st_h])?;
+            } else {
+                cu.download(d_v2, &mut v8_u16_host[..st_h])?;
+                v8_u16_host[..st_h]
+                    .par_iter()
+                    .zip(buf[..st_h].par_iter_mut())
+                    .for_each(|(&q16, dst)| {
+                        *dst = encode_quad_u8(q16 as f64 / 65535.0);
+                    });
+            }
+            if v8_tx.as_ref().unwrap().send((h, buf)).is_err() {
+                drop(v8_tx.take());
+                if let Some(jh) = v8_handle.take() {
+                    jh.join().map_err(|_| anyhow::anyhow!("v8out writer thread panicked"))??;
+                }
+                anyhow::bail!("v8out writer thread closed channel");
+            }
         }
 
         if stamp_cfg.is_some() && !stamp_buckets[h].is_empty() {
@@ -389,6 +460,10 @@ fn main() -> anyhow::Result<()> {
     cu.sync()?;
     drop(wr_tx);
     if let Some(jh) = wr_handle { jh.join().unwrap(); }
+    drop(v8_tx.take());
+    if let Some(jh) = v8_handle.take() {
+        jh.join().map_err(|_| anyhow::anyhow!("v8out writer thread panicked"))??;
+    }
     let el = t0.elapsed().as_secs_f64();
     println!("SOLVED ON GPU in {:.2}s ({:.2e} states/sec)!", el, total_states as f64 / el);
 

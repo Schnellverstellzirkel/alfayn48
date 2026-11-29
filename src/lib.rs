@@ -24,3 +24,5 @@ pub mod survive;
 pub mod fastline;
 pub mod fastplay;
 pub mod chainstore;
+pub mod anon_atlas;
+pub mod sro;

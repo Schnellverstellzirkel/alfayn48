@@ -24,9 +24,16 @@ pub struct Cuda {
     mem_alloc: unsafe extern "C" fn(*mut DevPtr, usize) -> CuResult,
     mem_alloc_managed: unsafe extern "C" fn(*mut DevPtr, usize, c_uint) -> CuResult,
     mem_free: unsafe extern "C" fn(DevPtr) -> CuResult,
+    mem_host_alloc: unsafe extern "C" fn(*mut *mut c_void, usize, c_uint) -> CuResult,
+    mem_free_host: unsafe extern "C" fn(*mut c_void) -> CuResult,
     htod: unsafe extern "C" fn(DevPtr, *const c_void, usize) -> CuResult,
     dtoh: unsafe extern "C" fn(*mut c_void, DevPtr, usize) -> CuResult,
+    htod_async: unsafe extern "C" fn(DevPtr, *const c_void, usize, *mut c_void) -> CuResult,
+    dtoh_async: unsafe extern "C" fn(*mut c_void, DevPtr, usize, *mut c_void) -> CuResult,
     memset: unsafe extern "C" fn(DevPtr, u8, usize) -> CuResult,
+    stream_create: unsafe extern "C" fn(*mut *mut c_void, c_uint) -> CuResult,
+    stream_destroy: unsafe extern "C" fn(*mut c_void) -> CuResult,
+    stream_sync: unsafe extern "C" fn(*mut c_void) -> CuResult,
     launch: unsafe extern "C" fn(*mut c_void, c_uint, c_uint, c_uint, c_uint, c_uint, c_uint, c_uint, *mut c_void,
                                  *mut *mut c_void, *mut *mut c_void) -> CuResult,
     sync: unsafe extern "C" fn() -> CuResult,
@@ -52,6 +59,26 @@ fn nvrtc_path() -> Result<PathBuf> {
 }
 
 pub struct Kernel(*mut c_void);
+pub struct Stream {
+    raw: *mut c_void,
+    destroy: unsafe extern "C" fn(*mut c_void) -> CuResult,
+    sync_fn: unsafe extern "C" fn(*mut c_void) -> CuResult,
+}
+impl Stream {
+    pub fn sync(&self) -> Result<()> {
+        unsafe { ck((self.sync_fn)(self.raw), "stream_sync") }
+    }
+}
+impl Drop for Stream {
+    fn drop(&mut self) {
+        if !self.raw.is_null() {
+            unsafe { (self.destroy)(self.raw); }
+            self.raw = std::ptr::null_mut();
+        }
+    }
+}
+unsafe impl Send for Stream {}
+unsafe impl Sync for Stream {}
 unsafe impl Send for Cuda {}
 unsafe impl Sync for Cuda {}
 
@@ -87,9 +114,16 @@ impl Cuda {
                 mem_alloc: sym!(drv, "cuMemAlloc_v2"),
                 mem_alloc_managed: sym!(drv, "cuMemAllocManaged"),
                 mem_free: sym!(drv, "cuMemFree_v2"),
+                mem_host_alloc: sym!(drv, "cuMemHostAlloc"),
+                mem_free_host: sym!(drv, "cuMemFreeHost"),
                 htod: sym!(drv, "cuMemcpyHtoD_v2"),
                 dtoh: sym!(drv, "cuMemcpyDtoH_v2"),
+                htod_async: sym!(drv, "cuMemcpyHtoDAsync_v2"),
+                dtoh_async: sym!(drv, "cuMemcpyDtoHAsync_v2"),
                 memset: sym!(drv, "cuMemsetD8_v2"),
+                stream_create: sym!(drv, "cuStreamCreate"),
+                stream_destroy: sym!(drv, "cuStreamDestroy_v2"),
+                stream_sync: sym!(drv, "cuStreamSynchronize"),
                 launch: sym!(drv, "cuLaunchKernel"),
                 sync: sym!(drv, "cuCtxSynchronize"),
                 func_attr: sym!(drv, "cuFuncGetAttribute"),
@@ -185,11 +219,36 @@ impl Cuda {
         Ok(p)
     }
     pub fn free(&self, p: DevPtr) { unsafe { (self.mem_free)(p); } }
+    pub fn alloc_pinned(&self, bytes: usize) -> Result<*mut u8> {
+        let mut p: *mut c_void = std::ptr::null_mut();
+        unsafe { ck((self.mem_host_alloc)(&mut p, bytes.max(1), 1), "cuMemHostAlloc")?; }
+        Ok(p as *mut u8)
+    }
+    pub fn free_pinned(&self, ptr: *mut u8) {
+        if !ptr.is_null() {
+            unsafe { (self.mem_free_host)(ptr as *mut c_void); }
+        }
+    }
+    pub fn create_stream(&self) -> Result<Stream> {
+        let mut raw: *mut c_void = std::ptr::null_mut();
+        unsafe { ck((self.stream_create)(&mut raw, 0), "cuStreamCreate")?; }
+        Ok(Stream { raw, destroy: self.stream_destroy, sync_fn: self.stream_sync })
+    }
     pub fn upload<T: Copy>(&self, p: DevPtr, data: &[T]) -> Result<()> {
         unsafe { ck((self.htod)(p, data.as_ptr() as *const c_void, std::mem::size_of_val(data)), "htod") }
     }
     pub fn download<T: Copy>(&self, p: DevPtr, data: &mut [T]) -> Result<()> {
         unsafe { ck((self.dtoh)(data.as_mut_ptr() as *mut c_void, p, std::mem::size_of_val(data)), "dtoh") }
+    }
+    pub fn upload_async<T: Copy>(&self, p: DevPtr, data: &[T], stream: &Stream) -> Result<()> {
+        unsafe {
+            ck((self.htod_async)(p, data.as_ptr() as *const c_void, std::mem::size_of_val(data), stream.raw), "htod_async")
+        }
+    }
+    pub fn download_async<T: Copy>(&self, p: DevPtr, data: &mut [T], stream: &Stream) -> Result<()> {
+        unsafe {
+            ck((self.dtoh_async)(data.as_mut_ptr() as *mut c_void, p, std::mem::size_of_val(data), stream.raw), "dtoh_async")
+        }
     }
     pub fn zero(&self, p: DevPtr, bytes: usize) -> Result<()> {
         unsafe { ck((self.memset)(p, 0, bytes), "memset") }
@@ -199,6 +258,12 @@ impl Cuda {
         unsafe {
             ck((self.launch)(k.0, grid, 1, 1, block, 1, 1, shared, std::ptr::null_mut(), args.as_mut_ptr(),
                              std::ptr::null_mut()), "launch")
+        }
+    }
+    pub fn launch_on(&self, k: &Kernel, grid: u32, block: u32, shared: u32, stream: &Stream, args: &mut [*mut c_void]) -> Result<()> {
+        unsafe {
+            ck((self.launch)(k.0, grid, 1, 1, block, 1, 1, shared, stream.raw, args.as_mut_ptr(),
+                             std::ptr::null_mut()), "launch_on")
         }
     }
     pub fn sync(&self) -> Result<()> { unsafe { ck((self.sync)(), "sync") } }
