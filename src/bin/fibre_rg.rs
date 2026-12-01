@@ -25,10 +25,10 @@ const RG_INVALID_OFF: u64 = u64::MAX;
 const RECORD_BYTES: usize = 12;
 const DEFAULT_ANON_DIR: &str = "/mnt/steamlibrary/alfayn_rg/anon";
 const DEFAULT_OUT_DIR: &str = "/mnt/steamlibrary/alfayn_rg/rungs";
-const MAX_MANAGED_3CH_BYTES: usize = 5_800_000_000;
-const MAX_VRAM_ALL_BYTES: usize = 5_500_000_000;
-const MAX_VRAM_A_BYTES: usize = 5_800_000_000;
-const STAGE_CAP_BYTES: usize = 128 * 1024 * 1024;
+const MAX_MANAGED_3CH_BYTES: usize = 5_000_000_000;
+const MAX_VRAM_ALL_BYTES: usize = 4_800_000_000;
+const MAX_VRAM_A_BYTES: usize = 5_100_000_000;
+const STAGE_CAP_BYTES: usize = 64 * 1024 * 1024;
 const PASS_V_CHUNK_STATES: usize = 32 * 1024 * 1024;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -513,49 +513,57 @@ struct SolveUnit {
     next_g_sum: u32,
     next_dup_mask: u32,
     save_av_h_max: Option<usize>,
+    emit_records: bool,
 }
 
 fn tier_budget_32k(k: usize, m: u32, is_zip: bool) -> (usize, usize, u32) {
     if is_zip {
+        let late = m >= 248;
         match k {
-            2 => (24, 8, 1),
-            3 => (32, 8, 1),
-            4 => (48, 12, 2),
-            5 => (64, 32, 2),
-            6 => (80, 128, 3),
-            7 => (96, 256, 3),
-            8 => (104, 512, 3),
-            _ => (104, 512, 3),
+            2 => (20, if late { 24 } else { 12 }, 1),
+            3 => (28, if late { 32 } else { 16 }, 1),
+            4 => (36, if late { 48 } else { 24 }, 2),
+            5 => (48, if late { 96 } else { 48 }, 2),
+            6 => (56, if late { 384 } else { 96 }, 2),
+            7 => (68, if late { 1280 } else { 192 }, 3),
+            8 => (76, if late { 2500 } else { 384 }, 3),
+            _ => (76, if late { 1536 } else { 512 }, 3),
         }
     } else {
         match k {
-            3 => (64, 8, 2),
+            3 => (68, 6, 2),
             4 => {
                 if m == 240 {
-                    (80, 16, 2)
+                    (74, 12, 2)
                 } else {
-                    (72, 12, 2)
+                    (70, 8, 2)
                 }
             }
             5 => {
                 if m == 248 {
-                    (96, 640, 2)
+                    (92, 384, 2)
                 } else {
-                    (88, 32, 2)
+                    (74, 24, 2)
                 }
             }
             6 => {
-                if matches!(m, 249 | 250 | 252) {
-                    (104, 512, 3)
+                if m == 252 {
+                    (108, 640, 3)
+                } else if matches!(m, 249 | 250) {
+                    (100, 512, 3)
                 } else {
-                    (96, 192, 3)
+                    (80, 96, 3)
                 }
             }
             7 => {
-                if matches!(m, 253 | 254) {
-                    (112, 2048, 3)
+                if m == 254 {
+                    (116, 2048, 3)
+                } else if m == 253 {
+                    (116, 1600, 3)
+                } else if m == 251 {
+                    (108, 1024, 3)
                 } else {
-                    (112, 1024, 3)
+                    (90, 256, 3)
                 }
             }
             8 => (128, 5000, 3),
@@ -585,6 +593,10 @@ fn build_schedule(cfg: &CliConfig) -> Result<Vec<SolveUnit>> {
             let mut unit_idx_by_key: HashMap<(u32, u32), usize> = HashMap::new();
 
             for m in (m_lo..=m_hi).rev() {
+                let base_k = (m & 0xFF).count_ones() as usize;
+                let (base_def_h, _, _) = tier_budget_32k(base_k, m, false);
+                let base_h_cap = cfg.h_cap.unwrap_or(base_def_h).min((16 - base_k) * 32);
+                let zip_entry_cap = base_h_cap.saturating_sub(64) + 12;
                 if (m & 1) == 1 {
                     let steps = (!(m as u32) & 0x1FF).trailing_zeros();
                     let e_star = 7 + steps;
@@ -601,7 +613,10 @@ fn build_schedule(cfg: &CliConfig) -> Result<Vec<SolveUnit>> {
                         exps.sort_by(|a, b| b.cmp(a));
                         let k = exps.len();
                         let (def_h, def_a, def_d) = tier_budget_32k(k, m, true);
-                        let h_cap = cfg.h_cap.unwrap_or(def_h).min((16 - k) * 32);
+                        let h_cap = cfg
+                            .h_cap
+                            .unwrap_or(def_h.min(zip_entry_cap))
+                            .min((16 - k) * 32);
                         let arr_cap = cfg.arr_cap.unwrap_or(def_a);
                         let d_exc = cfg.excursion_depth.unwrap_or(def_d);
                         let g_sum = exps.iter().map(|&x| 1u32 << x).sum();
@@ -637,6 +652,7 @@ fn build_schedule(cfg: &CliConfig) -> Result<Vec<SolveUnit>> {
                             next_g_sum,
                             next_dup_mask,
                             save_av_h_max: None,
+                            emit_records: true,
                         });
                     }
                 }
@@ -680,6 +696,7 @@ fn build_schedule(cfg: &CliConfig) -> Result<Vec<SolveUnit>> {
                     next_g_sum,
                     next_dup_mask,
                     save_av_h_max: None,
+                    emit_records: true,
                 });
             }
 
@@ -711,6 +728,7 @@ fn build_schedule(cfg: &CliConfig) -> Result<Vec<SolveUnit>> {
                     ],
                 }
             };
+            let h_shift_carry = 1usize << (g_exp - 1); // 32 for G=6 (64 = 2*32)
             for (cid, gm, te) in specs {
                 let exps = exps_from_mask(gm);
                 let k = cfg.k.unwrap_or(exps.len());
@@ -718,7 +736,86 @@ fn build_schedule(cfg: &CliConfig) -> Result<Vec<SolveUnit>> {
                 let h_cap = cfg.h_cap.unwrap_or((16 - k) * (1 << (g_exp - 2)));
                 let arr_cap = cfg.arr_cap.unwrap_or(20_000);
                 let d_exc = cfg.excursion_depth.unwrap_or(3);
-                let g_sum = exps.iter().map(|&e| 1u32 << e).sum();
+                let g_sum: u32 = exps.iter().map(|&e| 1u32 << e).sum();
+                let next_gs_all = g_sum + (1u32 << g_exp);
+
+                // Prepend internal zipper bridge chain (dup-6 -> dup-7 -> ... -> dup-(te-1) -> win te)
+                // whenever h_cap >= h_shift_carry so making 64 prices exact cascade win probability!
+                let mut prev_zip_idx: Option<usize> = None;
+                if h_cap >= h_shift_carry && te > g_exp as u32 {
+                    let h_entry_max = h_cap - h_shift_carry;
+                    for e in ((g_exp as u32)..te).rev() {
+                        let mut z_exps: Vec<u8> = exps
+                            .iter()
+                            .copied()
+                            .filter(|&x| x as u32 > e)
+                            .collect();
+                        z_exps.push(e as u8);
+                        z_exps.push(e as u8);
+                        z_exps.sort_by(|a, b| b.cmp(a));
+                        let zk = z_exps.len();
+                        let z_hcap = match zk {
+                            2 => 16,
+                            3 => 20,
+                            4 => 28,
+                            5 => 36,
+                            6 => 44,
+                            7 => 52,
+                            8 => 60,
+                            _ => 68,
+                        }
+                        .min(h_entry_max.max(16))
+                        .min((16 - zk) * (1 << (g_exp - 2)));
+                        let z_ac = match zk {
+                            2 => 24,
+                            3 => 32,
+                            4 => 48,
+                            5 => 96,
+                            6 => 256,
+                            7 => 512,
+                            8 => 1024,
+                            _ => 2048,
+                        }
+                        .min(arr_cap);
+                        let z_d = if zk <= 4 { 1 } else if zk <= 6 { 2 } else { 3 };
+                        let next_idx = prev_zip_idx;
+                        let (ngs, ndm) = if next_idx.is_some() {
+                            (next_gs_all, 1u32 << (e + 1))
+                        } else {
+                            (0, 0)
+                        };
+                        let z_idx = units.len();
+                        units.push(SolveUnit {
+                            kind: 1,
+                            id: zipper_id(cid & 0xFFFF, e),
+                            tag: format!("zip_c{cid}_{e}"),
+                            file_name: format!("zip_c{cid}_{e}.bin"),
+                            g_exp,
+                            k: zk,
+                            tile_exps: z_exps,
+                            g_sum: next_gs_all,
+                            dup_mask: 1u32 << e,
+                            target_exp: te,
+                            h_cap: z_hcap,
+                            arr_cap: z_ac,
+                            excursion_depth: z_d,
+                            only: cfg.only.clone(),
+                            next_idx,
+                            h_shift: 0,
+                            next_g_sum: ngs,
+                            next_dup_mask: ndm,
+                            save_av_h_max: None,
+                            emit_records: false,
+                        });
+                        prev_zip_idx = Some(z_idx);
+                    }
+                }
+
+                let (n_idx, n_gs, n_dm, h_sh) = if let Some(zi) = prev_zip_idx {
+                    (Some(zi), next_gs_all, 1u32 << g_exp, h_shift_carry)
+                } else {
+                    (None, 0, 0, 0)
+                };
                 units.push(SolveUnit {
                     kind: 2,
                     id: cid,
@@ -734,12 +831,22 @@ fn build_schedule(cfg: &CliConfig) -> Result<Vec<SolveUnit>> {
                     arr_cap,
                     excursion_depth: d_exc,
                     only: cfg.only.clone(),
-                    next_idx: None,
-                    h_shift: 0,
-                    next_g_sum: 0,
-                    next_dup_mask: 0,
+                    next_idx: n_idx,
+                    h_shift: h_sh,
+                    next_g_sum: n_gs,
+                    next_dup_mask: n_dm,
                     save_av_h_max: None,
+                    emit_records: true,
                 });
+            }
+            for i in 0..units.len() {
+                if let Some(ni) = units[i].next_idx {
+                    if units[i].h_cap >= units[i].h_shift {
+                        let needed = (units[i].h_cap - units[i].h_shift).min(units[ni].h_cap);
+                        let cur = units[ni].save_av_h_max.unwrap_or(0);
+                        units[ni].save_av_h_max = Some(cur.max(needed));
+                    }
+                }
             }
         }
         SolveMode::K9 => {
@@ -750,9 +857,91 @@ fn build_schedule(cfg: &CliConfig) -> Result<Vec<SolveUnit>> {
             ensure!(k == exps.len(), "--k {k} != popcount(giant_mask)={}", exps.len());
             let te = cfg.target_exp.unwrap_or(16);
             let h_cap = cfg.h_cap.unwrap_or((16 - k) * (1 << (g_exp - 2)));
-            let arr_cap = cfg.arr_cap.unwrap_or(80_000);
+            let arr_cap = cfg.arr_cap.unwrap_or(16_000);
             let d_exc = cfg.excursion_depth.unwrap_or(3);
-            let g_sum = exps.iter().map(|&e| 1u32 << e).sum();
+            let g_sum: u32 = exps.iter().map(|&e| 1u32 << e).sum();
+            let h_shift_k9 = 1usize << (g_exp - 1); // 64 for G=7
+            let next_gs_all = g_sum + (1u32 << g_exp);
+
+            // Prepend internal zipper bridge chain (dup-7 -> dup-8 -> ... -> dup-15 -> win 16)
+            // so 65408 -> 65536 prices exact Hamiltonian cascade merges!
+            let mut prev_zip_idx: Option<usize> = None;
+            if h_cap >= h_shift_k9 && te > g_exp as u32 {
+                let h_entry_max = h_cap - h_shift_k9;
+                for e in ((g_exp as u32)..te).rev() {
+                    let mut z_exps: Vec<u8> = exps
+                        .iter()
+                        .copied()
+                        .filter(|&x| x as u32 > e)
+                        .collect();
+                    z_exps.push(e as u8);
+                    z_exps.push(e as u8);
+                    z_exps.sort_by(|a, b| b.cmp(a));
+                    let zk = z_exps.len();
+                    let z_hcap = match zk {
+                        2 => 16,
+                        3 => 20,
+                        4 => 24,
+                        5 => 28,
+                        6 => 36,
+                        7 => 44,
+                        8 => 52,
+                        9 => 60,
+                        _ => 68,
+                    }
+                    .min(h_entry_max.max(16))
+                    .min((16 - zk) * (1 << (g_exp - 2)));
+                    let z_ac = match zk {
+                        2 => 32,
+                        3 => 64,
+                        4 => 96,
+                        5 => 128,
+                        6 => 160,
+                        7 => 256,
+                        8 => 512,
+                        9 => 1024,
+                        _ => 2048,
+                    }
+                    .min(arr_cap);
+                    let z_d = if zk <= 4 { 1 } else if zk <= 6 { 2 } else { 3 };
+                    let next_idx = prev_zip_idx;
+                    let (ngs, ndm) = if next_idx.is_some() {
+                        (next_gs_all, 1u32 << (e + 1))
+                    } else {
+                        (0, 0)
+                    };
+                    let z_idx = units.len();
+                    units.push(SolveUnit {
+                        kind: 1,
+                        id: zipper_id(65408 & 0xFFFF, e),
+                        tag: format!("zip_k9_{e}"),
+                        file_name: format!("zip_k9_{e}.bin"),
+                        g_exp,
+                        k: zk,
+                        tile_exps: z_exps,
+                        g_sum: next_gs_all,
+                        dup_mask: 1u32 << e,
+                        target_exp: te,
+                        h_cap: z_hcap,
+                        arr_cap: z_ac,
+                        excursion_depth: z_d,
+                        only: cfg.only.clone(),
+                        next_idx,
+                        h_shift: 0,
+                        next_g_sum: ngs,
+                        next_dup_mask: ndm,
+                        save_av_h_max: None,
+                        emit_records: false,
+                    });
+                    prev_zip_idx = Some(z_idx);
+                }
+            }
+
+            let (n_idx, n_gs, n_dm, h_sh) = if let Some(zi) = prev_zip_idx {
+                (Some(zi), next_gs_all, 1u32 << g_exp, h_shift_k9)
+            } else {
+                (None, 0, 0, 0)
+            };
             units.push(SolveUnit {
                 kind: 3,
                 id: 65408,
@@ -768,12 +957,22 @@ fn build_schedule(cfg: &CliConfig) -> Result<Vec<SolveUnit>> {
                 arr_cap,
                 excursion_depth: d_exc,
                 only: cfg.only.clone(),
-                next_idx: None,
-                h_shift: 0,
-                next_g_sum: 0,
-                next_dup_mask: 0,
+                next_idx: n_idx,
+                h_shift: h_sh,
+                next_g_sum: n_gs,
+                next_dup_mask: n_dm,
                 save_av_h_max: None,
+                emit_records: true,
             });
+            for i in 0..units.len() {
+                if let Some(ni) = units[i].next_idx {
+                    if units[i].h_cap >= units[i].h_shift {
+                        let needed = (units[i].h_cap - units[i].h_shift).min(units[ni].h_cap);
+                        let cur = units[ni].save_av_h_max.unwrap_or(0);
+                        units[ni].save_av_h_max = Some(cur.max(needed));
+                    }
+                }
+            }
         }
         SolveMode::TestRung => {
             if cfg.zip_test {
@@ -818,6 +1017,7 @@ fn build_schedule(cfg: &CliConfig) -> Result<Vec<SolveUnit>> {
                         next_g_sum: next_gs,
                         next_dup_mask: next_dm,
                         save_av_h_max: Some(h_cap_z),
+                        emit_records: true,
                     });
                     prev_zip_idx = Some(idx);
                 }
@@ -842,6 +1042,7 @@ fn build_schedule(cfg: &CliConfig) -> Result<Vec<SolveUnit>> {
                     next_g_sum: 256 * 128,
                     next_dup_mask: 1 << 7,
                     save_av_h_max: None,
+                    emit_records: true,
                 });
             } else {
                 let g_exp = cfg.g_exp.unwrap_or(7);
@@ -883,6 +1084,7 @@ fn build_schedule(cfg: &CliConfig) -> Result<Vec<SolveUnit>> {
                     next_g_sum: 0,
                     next_dup_mask: 0,
                     save_av_h_max: None,
+                    emit_records: true,
                 });
             }
         }
@@ -968,16 +1170,26 @@ fn load_seed_pools(paths: &[PathBuf], g_exp: usize) -> Result<SeedPool> {
     })
 }
 
-const CANON_ORDERS: [[usize; 16]; 9] = [
-    [0, 4, 1, 5, 2, 6, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15], // 2x4 Col-Zigzag
-    [0, 1, 4, 5, 2, 6, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15], // 2x3 Lock-4 Col-Pair
-    [0, 4, 1, 5, 2, 6, 8, 9, 10, 3, 7, 11, 12, 13, 14, 15], // 2x4 + Row-2 Spill
-    [0, 1, 4, 5, 2, 6, 8, 9, 10, 3, 7, 11, 12, 13, 14, 15], // 2x3 + Row-2 Spill
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], // Row-A Straight
-    [0, 1, 2, 3, 7, 6, 5, 4, 8, 9, 10, 11, 12, 13, 14, 15], // Row-B Snake
-    [0, 1, 5, 4, 2, 6, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15], // 2x2 Square
-    [1, 3, 7, 5, 4, 8, 9, 11, 12, 0, 2, 6, 10, 13, 14, 15], // Canal / Waveguide A
-    [3, 1, 7, 5, 4, 11, 9, 8, 12, 0, 2, 6, 10, 13, 14, 15], // Canal / Waveguide B
+const CANON_ORDERS: [[usize; 16]; 19] = [
+    [0, 4, 1, 5, 2, 6, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15], // 0: 2x4 Col-Zigzag
+    [0, 1, 4, 5, 2, 6, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15], // 1: 2x3 Lock-4 Col-Pair
+    [0, 4, 1, 5, 2, 6, 8, 9, 10, 3, 7, 11, 12, 13, 14, 15], // 2: 2x4 + Row-2 Spill
+    [0, 1, 4, 5, 2, 6, 8, 9, 10, 3, 7, 11, 12, 13, 14, 15], // 3: 2x3 + Row-2 Spill
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], // 4: Row-A Straight
+    [0, 1, 2, 3, 7, 6, 5, 4, 8, 9, 10, 11, 12, 13, 14, 15], // 5: Row-B Snake
+    [0, 1, 5, 4, 2, 6, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15], // 6: 2x2 Square
+    [12, 8, 4, 5, 9, 11, 7, 3, 1, 0, 2, 6, 10, 13, 14, 15], // 7: Canal Phase 0 (Base)
+    [12, 8, 9, 5, 4, 1, 3, 7, 11, 0, 2, 6, 10, 13, 14, 15], // 8: Canal Alt Chain
+    [0, 1, 2, 3, 7, 6, 5, 4, 11, 10, 9, 8, 12, 13, 14, 15], // 9: Row-B Double-Snake (R2 R->L)
+    [1, 3, 7, 5, 4, 8, 9, 11, 12, 0, 2, 6, 10, 13, 14, 15], // 10: Canal / Waveguide A
+    [3, 1, 7, 5, 4, 11, 9, 8, 12, 0, 2, 6, 10, 13, 14, 15], // 11: Canal / Waveguide B
+    [8, 4, 0, 5, 9, 11, 7, 3, 1, 12, 13, 14, 15, 2, 6, 10], // 12: Canal Phase 1 (Col0-Up working phase!)
+    [12, 8, 4, 9, 13, 11, 7, 3, 5, 0, 1, 2, 6, 10, 14, 15], // 13: Canal Phase 2 (Col1-Down phase!)
+    [12, 8, 4, 9, 13, 15, 11, 7, 5, 0, 1, 2, 3, 6, 10, 14], // 14: Canal Phase 3 (All-Down phase!)
+    [0, 1, 2, 3, 4, 5, 9, 8, 6, 7, 10, 11, 12, 13, 14, 15], // 15: L-cavity XXXX/XX../.X.. (88.84% free9-256!)
+    [0, 1, 2, 3, 7, 6, 10, 11, 5, 4, 9, 8, 12, 13, 14, 15], // 16: L-cavity XXXX/..XX/..X. (88.84% free9-256!)
+    [0, 1, 2, 4, 5, 6, 9, 8, 3, 7, 10, 11, 12, 13, 14, 15], // 17: DPDF L-cavity XXX./XXX./.X.. (88.18% free9-256!)
+    [0, 1, 2, 3, 5, 6, 7, 4, 8, 9, 10, 11, 12, 13, 14, 15], // 18: Shifted Row-A Comb (14 13 12 11 | . 10 9 8)
 ];
 
 fn corner_score(a: u64) -> i32 {
@@ -1006,6 +1218,7 @@ fn corner_score(a: u64) -> i32 {
 fn generate_arrangements(
     unit: &SolveUnit,
     seeds: &SeedPool,
+    extra_seeds: &[(u64, u32)],
     rl: &[u32],
     rr: &[u32],
 ) -> Vec<(u64, u32)> {
@@ -1033,6 +1246,14 @@ fn generate_arrangements(
 
     let mut seen: HashMap<u64, u32> = HashMap::new();
 
+    // 0. Forward-projected predecessor seeds (connects rung -> zipper -> zipper cleanly!)
+    for &(ca, prio) in extra_seeds {
+        if matches_only(ca) {
+            let e = seen.entry(ca).or_insert(0);
+            *e = (*e).max(prio);
+        }
+    }
+
     // 1. Real-board exact seeds (highest priority)
     if let Some(map) = seeds.by_bucket.get(&(unit.g_sum, unit.dup_mask)) {
         for (&ca, &cnt) in map {
@@ -1044,17 +1265,24 @@ fn generate_arrangements(
         }
     }
 
-    // 2. Prefix projection from all seed buckets onto this unit's exponent set (for m=224..239)
+    // 2. Deterministic prefix projection from all seed buckets onto this unit's exponent set
     if unit.dup_mask == 0 && seen.len() < unit.arr_cap {
         let mut target_mask = 0u32;
         for &e in &unit.tile_exps {
             target_mask |= 1u32 << e;
         }
-        for (&(gs, dup), map) in &seeds.by_bucket {
-            if dup != 0 || gs <= unit.g_sum {
-                continue;
-            }
-            for (&ca, &cnt) in map.iter().take(64) {
+        let mut bucket_keys: Vec<(u32, u32)> = seeds
+            .by_bucket
+            .keys()
+            .copied()
+            .filter(|&(gs, dup)| dup == 0 && gs > unit.g_sum)
+            .collect();
+        bucket_keys.sort_unstable();
+        for key in bucket_keys {
+            let map = &seeds.by_bucket[&key];
+            let mut items: Vec<(u64, u32)> = map.iter().map(|(&ca, &cnt)| (ca, cnt)).collect();
+            items.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+            for (ca, cnt) in items.into_iter().take(64) {
                 let mut proj = 0u64;
                 let mut cnt_ok = 0usize;
                 for i in 0..16 {
@@ -1091,29 +1319,52 @@ fn generate_arrangements(
         }
     }
 
-    // 4. Canonical topology seeds
+    // 4. Canonical topology seeds (gate Canal/Waveguide orders to K >= 7 so K=3..6 aren't polluted)
     for (ord_idx, ord) in CANON_ORDERS.iter().enumerate() {
+        let is_canal = matches!(ord_idx, 7 | 8 | 10 | 11 | 12 | 13 | 14);
+        if is_canal && unit.k < 7 {
+            continue;
+        }
         let mut a = 0u64;
         for j in 0..unit.k {
             a |= (unit.tile_exps[j] as u64) << (4 * ord[j]);
         }
         let ca = canon_arr(a);
         if matches_only(ca) {
-            let prio = 700_000u32 - (ord_idx as u32) * 1000;
+            let prio = if unit.k == 9 && ord_idx == 12 {
+                925_000u32
+            } else if unit.k == 9 && ord_idx == 7 {
+                924_000u32
+            } else if unit.k == 9 && ord_idx == 13 {
+                922_000u32
+            } else if unit.k == 9 && ord_idx == 14 {
+                920_000u32
+            } else if unit.k == 9 && ord_idx == 8 {
+                910_000u32
+            } else if unit.k == 9 && ord_idx == 9 {
+                905_000u32
+            } else if unit.k == 9 && ord_idx == 5 {
+                900_000u32
+            } else if matches!(ord_idx, 15 | 16 | 17 | 18) {
+                760_000u32 - ((ord_idx - 15) as u32) * 1000
+            } else {
+                700_000u32 - (ord_idx as u32) * 1000
+            };
             let e = seen.entry(ca).or_insert(0);
             *e = (*e).max(prio);
         }
     }
 
-    // 5. D-excursion BFS
+    // 5. Bounded D-excursion BFS (keeps top frontier per depth so depth>=2 excursions actually run!)
     let mut frontier: Vec<u64> = {
         let mut v: Vec<(u32, u64)> = seen.iter().map(|(&a, &p)| (p, a)).collect();
         v.sort_by(|x, y| y.0.cmp(&x.0).then(x.1.cmp(&y.1)));
-        v.into_iter().take(unit.arr_cap.max(32)).map(|x| x.1).collect()
+        v.into_iter().take(unit.arr_cap.min(2048).max(32)).map(|x| x.1).collect()
     };
 
+    let soft_seen_cap = unit.arr_cap.saturating_mul(4).max(256);
     for depth in 0..unit.excursion_depth {
-        if seen.len() >= unit.arr_cap || frontier.is_empty() {
+        if seen.len() >= soft_seen_cap || frontier.is_empty() {
             break;
         }
         let base_prio = 400_000u32.saturating_sub(depth * 50_000);
@@ -1158,7 +1409,7 @@ fn generate_arrangements(
             })
             .collect();
 
-        let mut next_frontier = Vec::new();
+        let mut next_frontier_scored: Vec<(u32, u64)> = Vec::new();
         for ca in found {
             if !matches_only(ca) {
                 continue;
@@ -1166,18 +1417,139 @@ fn generate_arrangements(
             if !seen.contains_key(&ca) {
                 let prio = base_prio + (corner_score(ca).max(0) as u32).min(40_000);
                 seen.insert(ca, prio);
-                next_frontier.push(ca);
+                next_frontier_scored.push((prio, ca));
             }
         }
-        next_frontier.sort_unstable();
-        next_frontier.dedup();
-        frontier = next_frontier;
+        next_frontier_scored.sort_by(|x, y| y.0.cmp(&x.0).then(x.1.cmp(&y.1)));
+        next_frontier_scored.dedup_by_key(|x| x.1);
+        frontier = next_frontier_scored
+            .into_iter()
+            .take(unit.arr_cap.min(4096).max(32))
+            .map(|x| x.1)
+            .collect();
     }
 
     let mut out: Vec<(u64, u32)> = seen.into_iter().collect();
     out.sort_by(|x, y| y.1.cmp(&x.1).then(x.0.cmp(&y.0)));
     out.truncate(unit.arr_cap);
     out
+}
+
+/// Forward-project canonical arrangements from a predecessor unit into its `next_idx` zipper/rung
+/// so 100% of natural cascade merges land inside the successor's arrangement set.
+fn project_arrs_to_next(
+    prev_unit: &SolveUnit,
+    prev_arrs: &[(u64, u32)],
+    next_unit: &SolveUnit,
+    rl: &[u32],
+    rr: &[u32],
+) -> Vec<(u64, u32)> {
+    let mut out: HashMap<u64, u32> = HashMap::new();
+    let max_src = prev_arrs.len().min(2048);
+    if prev_unit.dup_mask == 0 && next_unit.dup_mask != 0 {
+        // Base unit -> first zipper (created a duplicate of g_exp in an empty cell adjacent to existing g_exp, or any empty cell)
+        let dup_e = next_unit.dup_mask.trailing_zeros() as u64;
+        for &(a0, p0) in &prev_arrs[..max_src] {
+            let mut g_pos = None;
+            for i in 0..16usize {
+                if ((a0 >> (4 * i)) & 0xF) == dup_e {
+                    g_pos = Some(i);
+                    break;
+                }
+            }
+            for cell in 0..16usize {
+                if ((a0 >> (4 * cell)) & 0xF) != 0 {
+                    continue;
+                }
+                let is_adj = if let Some(gp) = g_pos {
+                    let dr = (gp / 4).abs_diff(cell / 4);
+                    let dc = (gp % 4).abs_diff(cell % 4);
+                    dr + dc == 1
+                } else {
+                    false
+                };
+                if !is_adj && prev_arrs.len() > 32 {
+                    continue;
+                }
+                let ca2 = canon_arr(a0 | (dup_e << (4 * cell)));
+                let prio = if is_adj {
+                    if p0 >= 860_000 {
+                        p0.saturating_sub(2_000)
+                    } else {
+                        850_000u32.saturating_add((p0 / 1000).min(40_000))
+                    }
+                } else {
+                    600_000u32
+                };
+                let e = out.entry(ca2).or_insert(0);
+                *e = (*e).max(prio);
+            }
+        }
+    } else if prev_unit.dup_mask != 0 && next_unit.dup_mask != 0 {
+        // Zipper(e) -> Zipper(e+1):
+        // (a) unblocked slides in all 4 dirs, AND
+        // (b) in-place adjacent/clear-canal dup merges (when small tiles pin non-merging rows/cols).
+        let dup_e = prev_unit.dup_mask.trailing_zeros() as u64;
+        let next_e = dup_e + 1;
+        for &(a0, p0) in &prev_arrs[..max_src] {
+            let hop_p = if p0 >= 860_000 {
+                p0.saturating_sub(2_000)
+            } else {
+                850_000u32.saturating_add((p0 / 1000).min(40_000))
+            };
+            for d in 0..4 {
+                let (b2, win) = mv_real_host(a0, d, rl, rr);
+                if win || b2 == a0 {
+                    continue;
+                }
+                let (a2, gs2, dm2, k2) = giant_stats_host(b2, next_unit.g_exp);
+                if gs2 == next_unit.g_sum && dm2 == next_unit.dup_mask && k2 == next_unit.k {
+                    let ca2 = canon_arr(a2);
+                    let e = out.entry(ca2).or_insert(0);
+                    *e = (*e).max(hop_p);
+                }
+            }
+            // In-place adjacent/clear-canal pair merge (simulates small-tile blockers pinning other giant tiles)
+            let mut pos = [16usize; 2];
+            let mut np = 0usize;
+            for i in 0..16usize {
+                if ((a0 >> (4 * i)) & 0xF) == dup_e && np < 2 {
+                    pos[np] = i;
+                    np += 1;
+                }
+            }
+            if np == 2 {
+                let (r0, c0) = (pos[0] / 4, pos[0] % 4);
+                let (r1, c1) = (pos[1] / 4, pos[1] % 4);
+                let same_line_clear = if r0 == r1 {
+                    let (lo, hi) = if c0 < c1 { (c0, c1) } else { (c1, c0) };
+                    ((lo + 1)..hi).all(|c| ((a0 >> (4 * (r0 * 4 + c))) & 0xF) == 0)
+                } else if c0 == c1 {
+                    let (lo, hi) = if r0 < r1 { (r0, r1) } else { (r1, r0) };
+                    ((lo + 1)..hi).all(|r| ((a0 >> (4 * (r * 4 + c0))) & 0xF) == 0)
+                } else {
+                    false
+                };
+                if same_line_clear {
+                    let cleared = a0 & !(0xFu64 << (4 * pos[0])) & !(0xFu64 << (4 * pos[1]));
+                    for &dst in &pos {
+                        let a2 = cleared | (next_e << (4 * dst));
+                        let ca2 = canon_arr(a2);
+                        let prio = if p0 >= 860_000 {
+                            p0.saturating_sub(2_000)
+                        } else {
+                            840_000u32.saturating_add((p0 / 1000).min(40_000))
+                        };
+                        let e = out.entry(ca2).or_insert(0);
+                        *e = (*e).max(prio);
+                    }
+                }
+            }
+        }
+    }
+    let mut v: Vec<(u64, u32)> = out.into_iter().collect();
+    v.sort_by(|x, y| y.1.cmp(&x.1).then(x.0.cmp(&y.0)));
+    v
 }
 
 // ---------------------------------------------------------------------------
@@ -1238,7 +1610,8 @@ impl UnitLayout {
             .collect();
 
         fp_entries.sort_by(|a, b| {
-            let tier = |n: usize| -> u8 { if n >= 16 { 2 } else if n >= 4 { 1 } else { 0 } };
+            // Note: na >= 13 rounds up to stride 16 (uint4 16B vectorized); must sort BEFORE stride 4..12!
+            let tier = |n: usize| -> u8 { if n >= 13 { 2 } else if n >= 4 { 1 } else { 0 } };
             tier(b.1.len())
                 .cmp(&tier(a.1.len()))
                 .then(b.2.cmp(&a.2))
@@ -1315,8 +1688,14 @@ impl UnitLayout {
                 if h > fp_hcap[f] {
                     continue;
                 }
+                let sf = fp_stride[f] as u64;
+                if sf >= 16 {
+                    byte_off = (byte_off + 15) & !15;
+                } else if sf >= 4 {
+                    byte_off = (byte_off + 3) & !3;
+                }
                 fp_off_h[h][f] = byte_off;
-                byte_off += (len_h as u64) * (fp_stride[f] as u64);
+                byte_off += (len_h as u64) * sf;
                 active_fp_base_h[h][f] = arr_cnt;
                 for l_local in 0..fp_alphas[f].len() {
                     active_fp_h[h].push(f as u16);
@@ -1786,7 +2165,7 @@ enum AvStore {
 
 impl AvStore {
     fn new(tag: &str, h_max: usize, total_bytes_3ch: usize, out_dir: &Path) -> Result<Self> {
-        if total_bytes_3ch <= 1_500_000_000 {
+        if total_bytes_3ch <= 12_000_000_000 {
             Ok(AvStore::Ram((0..=h_max).map(|_| None).collect()))
         } else {
             let dir = out_dir.join(format!("tmp_av_{tag}"));
@@ -2269,7 +2648,9 @@ fn select_anon_slots<'a>(
             if anon.tables.contains_key(&(7, 8)) {
                 specs.push(((7, 8), h));
             }
-            if anon.tables.contains_key(&(8, 7)) {
+            // Slot 1 (free9-256 at h+64) is ~1.3 GB/layer; only attach on small h_cap parity tests,
+            // since Slot 0 (free8-128, ~100 MB/layer) already covers 100% of rung_255 K=8 exits!
+            if unit.h_cap <= 32 && anon.tables.contains_key(&(8, 7)) {
                 specs.push(((8, 7), h + 64));
             }
         } else if unit.g_exp == 7 && unit.id == 254 && unit.kind == 0 {
@@ -2378,7 +2759,7 @@ fn solve_unit(
             d_v_stage[c] = cu.alloc(PASS_V_CHUNK_STATES)?;
         }
     }
-    let d_delta = if matches!(goal, SolveGoal::Pass1 { .. }) {
+    let d_delta = if matches!(goal, SolveGoal::Pass1 { .. }) && unit.emit_records {
         cu.alloc((PASS_V_CHUNK_STATES + 3) / 4)?
     } else {
         0
@@ -2406,7 +2787,7 @@ fn solve_unit(
     let mut anon_loaders = [AnonGpuLoader::new(), AnonGpuLoader::new()];
 
     let mut export_writer = match &mut goal {
-        SolveGoal::Pass2Export { out_bin_path, .. } => {
+        SolveGoal::Pass2Export { out_bin_path, .. } if unit.emit_records => {
             Some(BufWriter::with_capacity(8 * 1024 * 1024, File::create(out_bin_path)?))
         }
         _ => None,
@@ -2414,7 +2795,7 @@ fn solve_unit(
     let mut d_qcb: DevPtr = 0;
     let mut d_qout: DevPtr = 0;
     let rec_batch_cap = 1_000_000usize;
-    if matches!(goal, SolveGoal::Pass2Export { .. }) {
+    if matches!(goal, SolveGoal::Pass2Export { .. }) && unit.emit_records {
         d_qcb = cu.alloc(rec_batch_cap * 8)?;
         d_qout = cu.alloc(rec_batch_cap * 4)?;
     }
@@ -2437,8 +2818,10 @@ fn solve_unit(
     let mut blunder_file: Option<File> = None;
     let mut blunder_offsets: Vec<(u64, u64)> = vec![(0, 0); unit.h_cap + 1]; // (offset, len)
     if let SolveGoal::Pass1 { blunder_dir, .. } = &goal {
-        fs::create_dir_all(blunder_dir)?;
-        blunder_file = Some(File::create(blunder_dir.join(format!("{}.rle", unit.tag)))?);
+        if unit.emit_records {
+            fs::create_dir_all(blunder_dir)?;
+            blunder_file = Some(File::create(blunder_dir.join(format!("{}.rle", unit.tag)))?);
+        }
     }
 
     let total_dp_states: u64 = (1..=unit.h_cap)
@@ -2609,8 +2992,9 @@ fn solve_unit(
                         for ch in 0..3 {
                             let sl = hv1.slice_ref(ch, v1_start, span1).unwrap();
                             unsafe {
-                                std::ptr::copy_nonoverlapping(sl.as_ptr(), pinned_stage, span1);
-                                let psl = std::slice::from_raw_parts(pinned_stage, span1);
+                                let dst = pinned_stage.add(ch * STAGE_CAP_BYTES);
+                                std::ptr::copy_nonoverlapping(sl.as_ptr(), dst, span1);
+                                let psl = std::slice::from_raw_parts(dst, span1);
                                 cu.upload_async(d_v1_stage[ch], psl, stream)?;
                             }
                         }
@@ -2620,8 +3004,9 @@ fn solve_unit(
                         for ch in 0..3 {
                             let sl = hv2.slice_ref(ch, v2_start, span2).unwrap();
                             unsafe {
-                                std::ptr::copy_nonoverlapping(sl.as_ptr(), pinned_stage.add(STAGE_CAP_BYTES), span2);
-                                let psl = std::slice::from_raw_parts(pinned_stage.add(STAGE_CAP_BYTES), span2);
+                                let dst = pinned_stage.add((3 + ch) * STAGE_CAP_BYTES);
+                                std::ptr::copy_nonoverlapping(sl.as_ptr(), dst, span2);
+                                let psl = std::slice::from_raw_parts(dst, span2);
                                 cu.upload_async(d_v2_stage[ch], psl, stream)?;
                             }
                         }
@@ -2796,9 +3181,14 @@ fn solve_unit(
             nw = ngblk.d_w;
         }
 
-        // Prepare AnonTable PML slots (disabled when target_exp != 15 && unit.kind == 0 && unit.g_exp == 7 && unit.only.is_some() e.g. Blk parity test)
+        // Prepare AnonTable PML slots (keep 8GB VRAM safe by measuring actual resident working set)
         let tan0 = Instant::now();
-        let allow_vram_anon = tier1 || (max_layer_bytes * 3 + 2_900_000_000 <= 6_400_000_000);
+        let base_vram = if tier1 {
+            9 * max_layer_bytes
+        } else {
+            3 * max_layer_bytes + 6 * STAGE_CAP_BYTES
+        };
+        let allow_vram_anon = base_vram + 2_900_000_000 <= 5_900_000_000;
         let anon_slots = select_anon_slots(unit, h, anon, blk_cache, &mut anon_loaders, cu, allow_vram_anon)?;
         let a0_blk = anon_slots[0].blk.unwrap_or(gblk);
         let a1_blk = anon_slots[1].blk.unwrap_or(gblk);
@@ -2843,6 +3233,7 @@ fn solve_unit(
         let vm_i = v_mode.kernel_override();
 
         // In Pass2Export we still compute v0 (needed for h-1, h-2!) PLUS eval_records_at_h on R[h]!
+        if unit.emit_records {
         if let SolveGoal::Pass2Export { r_dir, .. } = &goal {
             let r_path = r_dir.join(format!("{}_h{h}.u64", unit.tag));
             if r_path.is_file() {
@@ -2900,6 +3291,7 @@ fn solve_unit(
                 }
                 let _ = fs::remove_file(&r_path);
             }
+        }
         }
 
         // Compute V0[h] (needed for h-1, h-2, or h=1 when saving AV(0)!)
@@ -3088,7 +3480,7 @@ fn solve_unit(
                     old_v2.delete();
                 }
                 host_v2 = host_v1.take();
-                if h > 1 {
+                if h > 1 || unit.save_av_h_max.is_some() {
                     host_v1 = Some(HostLayerBuf::save_from_chunks(
                         use_disk_v,
                         &tmp_v_dir,
@@ -3141,12 +3533,14 @@ fn solve_unit(
     }
 
     if let SolveGoal::Pass1 { blunder_dir, .. } = &goal {
-        let mut idx_bytes = Vec::with_capacity((unit.h_cap + 1) * 16);
-        for &(off, len) in &blunder_offsets {
-            idx_bytes.extend_from_slice(&off.to_le_bytes());
-            idx_bytes.extend_from_slice(&len.to_le_bytes());
+        if unit.emit_records {
+            let mut idx_bytes = Vec::with_capacity((unit.h_cap + 1) * 16);
+            for &(off, len) in &blunder_offsets {
+                idx_bytes.extend_from_slice(&off.to_le_bytes());
+                idx_bytes.extend_from_slice(&len.to_le_bytes());
+            }
+            fs::write(blunder_dir.join(format!("{}.idx", unit.tag)), &idx_bytes)?;
         }
-        fs::write(blunder_dir.join(format!("{}.idx", unit.tag)), &idx_bytes)?;
     }
 
     let el = t0.elapsed().as_secs_f64();
@@ -3172,10 +3566,10 @@ fn solve_unit(
 fn run_forward_reachability(
     units_rev: &[SolveUnit], // backward order (255..224)
     layouts: &[UnitLayout],
+    unit_arrs_prio: &[Vec<(u64, u32)>],
     blk_cache: &HashMap<(usize, usize), GpuBlkData>,
     seeds: &SeedPool,
-    rl: &[u32],
-    rr: &[u32],
+    slide_host: &HashMap<u32, (Vec<u32>, Vec<u32>)>,
     blunder_dir: &Path,
     r_dir: &Path,
 ) -> Result<()> {
@@ -3189,6 +3583,9 @@ fn run_forward_reachability(
     // Seed initial m=224 low-h states & prefix-projected seeds, plus all matching seed_boards per unit
     for ui in 0..n_units {
         let u = &units_rev[ui];
+        if !u.emit_records {
+            continue;
+        }
         let layout = &layouts[ui];
         let blk = &blk_cache[&(u.g_exp, u.k)].blk;
         // Exact seed boards matching this unit
@@ -3208,13 +3605,24 @@ fn run_forward_reachability(
                 }
             }
         }
-        // Entry low-h states for lowest rung (or standalone carry/k9/test-rung)
+        // Entry low-h states for lowest rung / carry / k9, PLUS light low-h entry seeds on every kind=0 rung
+        // so every rung's solved arrangements are reachable even when entering from outside the previous rung's fibre!
         let is_entry = (u.kind == 0 && ui + 1 == n_units) || u.kind >= 2 || n_units <= 2;
-        if is_entry {
-            let h_seed_max = if u.k <= 4 { 7 } else if u.k <= 6 { 5 } else { 4 }.min(u.h_cap);
+        if is_entry || u.kind == 0 {
+            let h_seed_max = if is_entry {
+                if u.k <= 4 { 7 } else if u.k <= 6 { 5 } else { 4 }
+            } else {
+                3
+            }
+            .min(u.h_cap);
+            let p_cap = if is_entry {
+                20_000usize
+            } else {
+                (200_000usize / layout.total_arrs.max(1)).clamp(32, 2000)
+            };
             for h in 1..=h_seed_max {
                 let len_h = blk.len(h);
-                let take_p = len_h.min(20_000);
+                let take_p = len_h.min(p_cap);
                 for p in 0..take_p {
                     let c = blk.unrank(h, p);
                     for f in 0..layout.nf {
@@ -3225,6 +3633,34 @@ fn run_forward_reachability(
                         for &alpha in &layout.fp_alphas[f] {
                             let b = unsafe { _pdep_u64(c, fm) } | alpha;
                             r_buckets[ui][h].push(canon_board(b));
+                        }
+                    }
+                }
+            }
+            if u.kind == 3 {
+                // Dense low-h seeding (h=1..=10) for top 16 priority waveguide topologies (Canal, Double-Snake, Snake)
+                let top16: HashSet<u64> = unit_arrs_prio[ui]
+                    .iter()
+                    .take(16)
+                    .map(|&(a, _)| a)
+                    .collect();
+                let h_top_max = 10usize.min(u.h_cap);
+                for h in 1..=h_top_max {
+                    let len_h = blk.len(h);
+                    let take_p = len_h.min(6_000usize);
+                    for p in 0..take_p {
+                        let c = blk.unrank(h, p);
+                        for f in 0..layout.nf {
+                            if h > layout.fp_hcap[f] {
+                                continue;
+                            }
+                            let fm = layout.fp_fm[f];
+                            for &alpha in &layout.fp_alphas[f] {
+                                if top16.contains(&canon_arr(alpha)) {
+                                    let b = unsafe { _pdep_u64(c, fm) } | alpha;
+                                    r_buckets[ui][h].push(canon_board(b));
+                                }
+                            }
                         }
                     }
                 }
@@ -3251,13 +3687,54 @@ fn run_forward_reachability(
     // Walk forward order (ui = n_units - 1 down to 0)
     for ui in (0..n_units).rev() {
         let u = &units_rev[ui];
+        if !u.emit_records {
+            continue;
+        }
         let layout = &layouts[ui];
         let blk = &blk_cache[&(u.g_exp, u.k)].blk;
+        let (rl, rr) = &slide_host[&u.target_exp];
         let idx_path = blunder_dir.join(format!("{}.idx", u.tag));
         let rle_path = blunder_dir.join(format!("{}.rle", u.tag));
         let idx_raw = fs::read(&idx_path)?;
         let rle_file = File::open(&rle_path)?;
-        let max_r_per_h = if u.kind == 1 { 1_500_000usize } else { 3_500_000usize };
+        let max_r_per_h = match u.kind {
+            0 => {
+                if u.id >= 254 {
+                    3_500_000usize
+                } else if u.id >= 252 {
+                    2_500_000usize
+                } else if u.id >= 248 {
+                    1_500_000usize
+                } else if u.id >= 240 {
+                    500_000usize
+                } else {
+                    250_000usize
+                }
+            }
+            1 => {
+                if (u.id >> 8) >= 248 {
+                    1_000_000usize
+                } else {
+                    250_000usize
+                }
+            }
+            3 => 3_000_000usize,
+            _ => 2_000_000usize,
+        };
+        let top_core: HashSet<u64> = if u.kind == 3 {
+            unit_arrs_prio[ui].iter().take(512).map(|&(a, _)| a).collect()
+        } else if u.kind == 0 && u.id >= 248 {
+            unit_arrs_prio[ui].iter().take(24).map(|&(a, _)| a).collect()
+        } else if u.kind == 1 && (u.id >> 8) >= 248 {
+            unit_arrs_prio[ui].iter().take(32).map(|&(a, _)| a).collect()
+        } else {
+            HashSet::new()
+        };
+        let top_mid: HashSet<u64> = if (u.kind == 0 && u.id >= 248) || (u.kind == 1 && (u.id >> 8) >= 248) {
+            unit_arrs_prio[ui].iter().skip(24).take(72).map(|&(a, _)| a).collect()
+        } else {
+            HashSet::new()
+        };
 
         let mut unit_kept = 0usize;
         for h in 1..=u.h_cap {
@@ -3268,7 +3745,8 @@ fn run_forward_reachability(
             cur.par_sort_unstable();
             cur.dedup();
             if cur.len() > max_r_per_h {
-                // Always retain seed boards + evenly spaced deterministic sample
+                // Always retain seed boards + top-core priority arrangements (ZERO holes!) FIRST,
+                // then top-mid arrangements, then uniform Bresenham sample across remaining exotic arrangements!
                 let mut seed_keep: Vec<u64> = Vec::new();
                 if let Some(bs) = seeds.boards_by_bucket.get(&(u.g_sum, u.dup_mask)) {
                     for &sb in bs {
@@ -3277,8 +3755,51 @@ fn run_forward_reachability(
                         }
                     }
                 }
-                let step = (cur.len() / max_r_per_h).max(1);
-                let mut trimmed: Vec<u64> = cur.iter().copied().step_by(step).take(max_r_per_h).collect();
+                let mut trimmed: Vec<u64> = if !top_core.is_empty() {
+                    let mut prio_keep: Vec<u64> = cur
+                        .par_iter()
+                        .copied()
+                        .filter(|&cb| {
+                            let (a, _, _, _) = giant_stats_host(cb, u.g_exp);
+                            top_core.contains(&canon_arr(a))
+                        })
+                        .collect();
+                    if prio_keep.len() >= max_r_per_h {
+                        let n_p = prio_keep.len();
+                        (0..max_r_per_h)
+                            .map(|i| prio_keep[(i as u128 * n_p as u128 / max_r_per_h as u128) as usize])
+                            .collect()
+                    } else {
+                        if !top_mid.is_empty() {
+                            let mid_keep: Vec<u64> = cur
+                                .par_iter()
+                                .copied()
+                                .filter(|&cb| {
+                                    let (a, _, _, _) = giant_stats_host(cb, u.g_exp);
+                                    top_mid.contains(&canon_arr(a))
+                                })
+                                .collect();
+                            let rem_mid = max_r_per_h - prio_keep.len();
+                            if mid_keep.len() <= rem_mid {
+                                prio_keep.extend(mid_keep);
+                            } else {
+                                let n_m = mid_keep.len();
+                                prio_keep.extend((0..rem_mid).map(|i| mid_keep[(i as u128 * n_m as u128 / rem_mid as u128) as usize]));
+                            }
+                        }
+                        if prio_keep.len() < max_r_per_h {
+                            let rem = max_r_per_h - prio_keep.len();
+                            let n_cur = cur.len();
+                            prio_keep.extend((0..rem).map(|i| cur[(i as u128 * n_cur as u128 / rem as u128) as usize]));
+                        }
+                        prio_keep
+                    }
+                } else {
+                    let n_cur = cur.len();
+                    (0..max_r_per_h)
+                        .map(|i| cur[(i as u128 * n_cur as u128 / max_r_per_h as u128) as usize])
+                        .collect()
+                };
                 trimmed.extend(seed_keep);
                 trimmed.par_sort_unstable();
                 trimmed.dedup();
@@ -3423,8 +3944,14 @@ fn run() -> Result<()> {
     let target_exp_main = units[0].target_exp;
 
     let seeds = load_seed_pools(&cfg.seed_boards, g_exp_main)?;
-    let (rl, rr) = build_real_slide_tables(target_exp_main);
-    let dir_perm_u64 = compute_dir_perm_u64(&rl, &rr)?;
+    let mut slide_host: HashMap<u32, (Vec<u32>, Vec<u32>)> = HashMap::new();
+    for u in &units {
+        slide_host
+            .entry(u.target_exp)
+            .or_insert_with(|| build_real_slide_tables(u.target_exp));
+    }
+    let (rl_main, rr_main) = &slide_host[&target_exp_main];
+    let dir_perm_u64 = compute_dir_perm_u64(rl_main, rr_main)?;
 
     let cu = Cuda::open()?;
     let src = include_str!("../../kernels/fibre_rg.cu")
@@ -3451,13 +3978,17 @@ fn run() -> Result<()> {
         cu.regs(ks.eval_rec)
     );
 
-    let d_rl = cu.alloc(rl.len() * 4)?;
-    cu.upload(d_rl, &rl)?;
-    let d_rr = cu.alloc(rr.len() * 4)?;
-    cu.upload(d_rr, &rr)?;
+    let mut slide_dev: HashMap<u32, (DevPtr, DevPtr)> = HashMap::new();
+    for (&te, (rl_t, rr_t)) in &slide_host {
+        let d_rl_t = cu.alloc(rl_t.len() * 4)?;
+        cu.upload(d_rl_t, rl_t)?;
+        let d_rr_t = cu.alloc(rr_t.len() * 4)?;
+        cu.upload(d_rr_t, rr_t)?;
+        slide_dev.insert(te, (d_rl_t, d_rr_t));
+    }
 
     let stream = cu.create_stream()?;
-    let pinned_stage = cu.alloc_pinned(2 * STAGE_CAP_BYTES)?;
+    let pinned_stage = cu.alloc_pinned(6 * STAGE_CAP_BYTES)?;
 
     let anon = AnonBundle::open(cfg.anon_dir.as_deref())?;
 
@@ -3474,15 +4005,30 @@ fn run() -> Result<()> {
         }
     }
 
-    // Build layouts for all units
+    // Build arrangements in forward order (base units -> zippers) so zippers inherit exact cascade transitions!
+    let mut unit_arrs_prio: Vec<Vec<(u64, u32)>> = vec![Vec::new(); units.len()];
+    let mut extra_seeds_by_unit: Vec<Vec<(u64, u32)>> = vec![Vec::new(); units.len()];
+    for ui in (0..units.len()).rev() {
+        let u = &units[ui];
+        let (rl_u, rr_u) = &slide_host[&u.target_exp];
+        let arrs_prio = generate_arrangements(u, &seeds, &extra_seeds_by_unit[ui], rl_u, rr_u);
+        if let Some(ni) = u.next_idx {
+            if units[ni].dup_mask != 0 {
+                let proj = project_arrs_to_next(u, &arrs_prio, &units[ni], rl_u, rr_u);
+                extra_seeds_by_unit[ni].extend(proj);
+            }
+        }
+        unit_arrs_prio[ui] = arrs_prio;
+    }
+
     let mut layouts = Vec::with_capacity(units.len());
     let mut all_arr_out_bytes: Vec<u8> = Vec::new();
-    for u in &units {
+    for (ui, u) in units.iter().enumerate() {
         let gblk = &blk_cache[&(u.g_exp, u.k)];
-        let arrs_prio = generate_arrangements(u, &seeds, &rl, &rr);
-        let layout = UnitLayout::build(u, &gblk.blk, &gblk.blk_sym, &arrs_prio)?;
-        if cfg.arr_out.is_some() {
-            for &(a, _) in &arrs_prio {
+        let arrs_prio = &unit_arrs_prio[ui];
+        let layout = UnitLayout::build(u, &gblk.blk, &gblk.blk_sym, arrs_prio)?;
+        if cfg.arr_out.is_some() && u.emit_records {
+            for &(a, _) in arrs_prio {
                 all_arr_out_bytes.extend_from_slice(&a.to_le_bytes());
             }
         }
@@ -3534,6 +4080,7 @@ fn run() -> Result<()> {
         let mut next_ctx = u.next_idx.and_then(|ni| av_pool.remove(&ni));
         let gpu_bufs = GpuUnitBuffers::upload(&cu, &layouts[ui], u.h_cap)?;
 
+        let (d_rl_u, d_rr_u) = slide_dev[&u.target_exp];
         // In Pass1, if test-rung --dump-all and single unit, skip Pass2 by writing records directly?
         // Actually Pass1 + ForwardReach + Pass2 for small test-rung takes < 0.2s, OR --dump-all writes ALL states in R_dir!
         let av_opt = solve_unit(
@@ -3546,8 +4093,8 @@ fn run() -> Result<()> {
             &gpu_bufs,
             &blk_cache,
             &anon,
-            d_rl,
-            d_rr,
+            d_rl_u,
+            d_rr_u,
             dir_perm_u64,
             cfg.v_mode,
             next_ctx.as_mut(),
@@ -3607,7 +4154,7 @@ fn run() -> Result<()> {
         }
         let _ = fs::remove_dir_all(&blunder_dir);
     } else {
-        run_forward_reachability(&units, &layouts, &blk_cache, &seeds, &rl, &rr, &blunder_dir, &r_dir)?;
+        run_forward_reachability(&units, &layouts, &unit_arrs_prio, &blk_cache, &seeds, &slide_host, &blunder_dir, &r_dir)?;
         let _ = fs::remove_dir_all(&blunder_dir);
     }
 
@@ -3620,6 +4167,7 @@ fn run() -> Result<()> {
         let gpu_bufs = GpuUnitBuffers::upload(&cu, &layouts[ui], u.h_cap)?;
         let out_bin = cfg.out_dir.join(&u.file_name);
         let mut rec_cnt = 0u64;
+        let (d_rl_u, d_rr_u) = slide_dev[&u.target_exp];
 
         let av_opt = solve_unit(
             &cu,
@@ -3631,8 +4179,8 @@ fn run() -> Result<()> {
             &gpu_bufs,
             &blk_cache,
             &anon,
-            d_rl,
-            d_rr,
+            d_rl_u,
+            d_rr_u,
             dir_perm_u64,
             cfg.v_mode,
             next_ctx.as_mut(),
@@ -3679,7 +4227,12 @@ fn run() -> Result<()> {
     let mut man = format!(
         "version=1\nmode={mode_str}\ng_exp={g_exp_main}\ntarget_exp={target_exp_main}\nrecord_bytes={RECORD_BYTES}\n"
     );
+    let mut emitted_entries = 0usize;
     for (ui, u) in units.iter().enumerate().rev() {
+        if !u.emit_records {
+            continue;
+        }
+        emitted_entries += 1;
         man.push_str(&format!(
             "entry kind={} id={} g_exp={} k_req={} h_cap={} num_arr={} num_records={} file={}\n",
             u.kind,
@@ -3698,13 +4251,15 @@ fn run() -> Result<()> {
     fs::rename(&tmp_man, &fin_man)?;
 
     cu.free_pinned(pinned_stage);
-    cu.free(d_rl);
-    cu.free(d_rr);
+    for (_, (d_rl_t, d_rr_t)) in slide_dev {
+        cu.free(d_rl_t);
+        cu.free(d_rr_t);
+    }
 
     let total_recs: u64 = record_counts.iter().sum();
     println!(
         "fibre_rg COMPLETE: {} entries, {} records ({:.2} MB) in {:.1}s -> {}",
-        units.len(),
+        emitted_entries,
         total_recs,
         (total_recs as f64 * RECORD_BYTES as f64) / 1e6,
         t_start.elapsed().as_secs_f64(),

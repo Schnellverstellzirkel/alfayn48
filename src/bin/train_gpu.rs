@@ -56,6 +56,13 @@ fn main() -> anyhow::Result<()> {
     if w64 { opts.push("-DW64"); }
     // G2048_SROUND: stochastic rounding of the float32 updates (kernels/td.cu `sround`), for low rates without W64
     if std::env::var("G2048_SROUND").is_ok() { assert!(!w64, "G2048_SROUND is for float32 weights"); opts.push("-DSROUND"); }
+    // G2048_WDAMP=RATE,RAD: exact zero-bias deadzone nullspace damping (kills collinear +/-160k drift!)
+    let wdamp_defs: Option<(String, String)> = std::env::var("G2048_WDAMP").ok().map(|s| {
+        let p: Vec<f32> = s.split(',').map(|x| x.parse().expect("G2048_WDAMP=rate,radius")).collect();
+        assert_eq!(p.len(), 2, "G2048_WDAMP expects rate,radius");
+        (format!("-DWDAMP={:?}f", p[0]), format!("-DWDRAD={:?}f", p[1]))
+    });
+    if let Some((a, b)) = &wdamp_defs { opts.push(a); opts.push(b); }
     if tc { opts.push("-DTC"); }
     // G2048_DOUBLE: double learning with two copies of the weights (MATH.md Lemma 12); saves their average
     let dbl = std::env::var("G2048_DOUBLE").is_ok();
@@ -81,14 +88,19 @@ fn main() -> anyhow::Result<()> {
     // G2048_PLY3=1: the learner plays the last stage by a 3-ply search (kernels/td.cu). G2048_PLY3=sv: and the TD
     // target is the search value instead of the value of the afterstate taken.
     let ply3 = std::env::var("G2048_PLY3").ok();
-    if let Some(p) = &ply3 { assert!(!dbl && reward == 0); opts.push("-DPLY3"); if p == "sv" { opts.push("-DPLY3SV"); } }
+    if let Some(p) = &ply3 { assert!(!dbl && (reward == 0 || reward == 4)); opts.push("-DPLY3"); if p == "sv" { opts.push("-DPLY3SV"); } }
     // G2048_PLY3C = m: where the 1-ply move differs from the search move and the search values it below V, pull V of
     // that rejected afterstate down toward its search value, at m times the rate
     let ply3c_def = std::env::var("G2048_PLY3C").ok().map(|x| { let m: f32 = x.parse().unwrap(); format!("-DPLY3C={m:?}f") });
     if let Some(d) = &ply3c_def { assert!(ply3.is_some()); opts.push(d); }
     // G2048_WINK=K: win objective, a game ends when it makes a 32768 and that afterstate is worth K (journal 2026-11-10)
     let wk = std::env::var("G2048_WINK").ok().map(|x| format!("-DWINK=({:?}f)", x.parse::<f32>().unwrap()));
-    if let Some(d) = &wk { assert!(!dbl && reward == 0); opts.push(d); }
+    if let Some(d) = &wk { assert!(!dbl && (reward == 0 || reward == 4)); opts.push(d); }
+    // G2048_VHT2=PATH: optional exact VHT2 Dirichlet boundary on GPU (uses exact P_vht2 * WINK!)
+    let vht2_path = std::env::var("G2048_VHT2").ok();
+    let vht2_minsum_def = std::env::var("G2048_VHT2_MINSUM").ok().map(|x| format!("-DVHT2_MINSUM={}u", x.parse::<u32>().unwrap()));
+    if vht2_path.is_some() { assert!(wk.is_some() && !dbl && std::env::var("G2048_LAMBDA").is_err()); opts.push("-DVHT2_BOUNDARY"); }
+    if let Some(d) = &vht2_minsum_def { opts.push(d); }
     // G2048_FULLW=1: full-width target (kernels/td.cu `FULLW`): the afterstate on the path learns the exact expectation
     // over all spawns of the best reward + value, about three times the reads per position
     if std::env::var("G2048_FULLW").is_ok() { assert!(ply3.is_none() && std::env::var("G2048_FVI").is_err(), "G2048_FULLW goes with plain TD"); opts.push("-DFULLW"); }
@@ -299,6 +311,19 @@ fn main() -> anyhow::Result<()> {
         println!("pool file: {} boards", pool_file.len());
     }
     let dh = cu.alloc(n * trace * 8)?; cu.zero(dh, n * trace * 8)?;
+    let (dvht, vht_mask): (u64, u64) = if let Some(ref vp) = vht2_path {
+        let raw = std::fs::read(vp)?;
+        assert!(raw.len() >= 32 && &raw[0..4] == b"VHT2", "invalid VHT2 file {vp}");
+        let n_slots = u64::from_le_bytes(raw[8..16].try_into().unwrap());
+        let n_entries = u64::from_le_bytes(raw[16..24].try_into().unwrap());
+        assert_eq!(raw.len() as u64, 32 + 4 * n_slots);
+        let dptr = cu.alloc((n_slots * 4) as usize)?;
+        cu.upload(dptr, &raw[32..])?;
+        println!("VHT2 boundary: {vp} ({n_entries} / {n_slots} slots)");
+        (dptr, n_slots - 1)
+    } else {
+        (0u64, 0u64)
+    };
     std::fs::create_dir_all("runs")?; std::fs::create_dir_all("weights")?;
     let mut csv = std::fs::OpenOptions::new().create(true).append(true).open(format!("runs/{name}.csv"))?;
     writeln!(csv, "secs,moves,games,avg_score,p2048,p4096,p8192,p16384,p32768,mmoves_s,restarted,restarted_32768,r_made_32768,r_died_before,corrections")?;
@@ -344,6 +369,8 @@ fn main() -> anyhow::Result<()> {
         let restart_p: f32 = if warming { restart_1 } else { restart_2 };
         if lam.is_some() {
             cu.launch(k, grid, blk, shm, &mut args!(dg, dw, ds, steps, alpha, dtl, dtr, dsl, dsr, ni, learn, dpool, dpn, pool_size, restart_p, pool_exp, alpha2_mult, de, da, dh))?;
+        } else if vht2_path.is_some() {
+            cu.launch(k, grid, blk, shm, &mut args!(dg, dw, ds, steps, alpha, dtl, dtr, dsl, dsr, ni, learn, dpool, dpn, pool_size, restart_p, pool_exp, alpha2_mult, de, da, dvht, vht_mask))?;
         } else {
             cu.launch(k, grid, blk, shm, &mut args!(dg, dw, ds, steps, alpha, dtl, dtr, dsl, dsr, ni, learn, dpool, dpn, pool_size, restart_p, pool_exp, alpha2_mult, de, da))?;
         }

@@ -198,8 +198,10 @@ __device__ __forceinline__ float value(const WT *__restrict__ W0, u64 b) {
 // nearest as before. `h` is the state of a small generator (PCG output function).
 __device__ __forceinline__ float sround(float w, float d, u32 &h) {
     u32 ex = (__float_as_uint(w) >> 23) & 0xFFu;
-    u32 ef = ex > 24u ? ex - 23u : 1u;                           // exponent field of the spacing
+    if (ex < 110u || ex >= 250u) return d;                       // near zero (|w| < 2^-17): plain fp32 is exact; avoid 2^126 overflow!
+    u32 ef = ex - 23u;                                           // exponent field of the spacing
     float q = d * __uint_as_float((254u - ef) << 23);            // d in units of the spacing
+    if (!isfinite(q)) return d;
     float fl = floorf(q);
     h = h * 747796405u + 2891336453u;
     u32 r = ((h >> ((h >> 28) + 4u)) ^ h) * 277803737u; r ^= r >> 22;
@@ -209,8 +211,33 @@ __device__ __forceinline__ float sround(float w, float d, u32 &h) {
 __device__ __forceinline__ void update(WT *W0, u64 b, float d, float alpha2_mult, u32 salt = 0) {
     int st = stage_of(b);
     WT *W = W0 + (size_t)(st - LATEOFF) * NP * T6;
-    if (st > 0 && ((A2MASK >> st) & 1)) d *= alpha2_mult;   // G2048_ALPHA2 sets the rate of the tables of A2MASK (default: the last)
+    if (st > 0 && ((A2MASK >> st) & 1)) {
+        if (alpha2_mult == 0.f) return;
+        d *= alpha2_mult;   // G2048_ALPHA2 sets the rate of the tables of A2MASK (default: the last)
+    }
     u64 s[8]; syms(b, s);
+#ifdef WDAMP
+    float mean_w = 0.f;
+    #pragma unroll
+    for (int k = 0; k < 8; k++) {
+        u32 o[NP]; idx4(s[k], o);
+        #pragma unroll
+        for (int t = 0; t < NP; t++) mean_w += (float)W[t * T6 + o[t]];
+    }
+    mean_w *= (1.0f / (float)(8 * NP));
+    float sum_ex = 0.f;
+    #pragma unroll
+    for (int k = 0; k < 8; k++) {
+        u32 o[NP]; idx4(s[k], o);
+        #pragma unroll
+        for (int t = 0; t < NP; t++) {
+            float df = (float)W[t * T6 + o[t]] - mean_w;
+            if (df > (float)(WDRAD)) sum_ex += (df - (float)(WDRAD));
+            else if (df < -(float)(WDRAD)) sum_ex += (df + (float)(WDRAD));
+        }
+    }
+    float mean_ex = sum_ex * (1.0f / (float)(8 * NP));
+#endif
 #if defined(SROUND) && !defined(W64)
     u32 h = (salt ^ (u32)b ^ (u32)(b >> 32) ^ __float_as_uint(d)) * 2654435761u + 1u;
 #endif
@@ -219,9 +246,18 @@ __device__ __forceinline__ void update(WT *W0, u64 b, float d, float alpha2_mult
         u32 o[NP]; idx4(s[k], o);
         #pragma unroll
         for (int t = 0; t < NP; t++) {
+            float step = d;
+#ifdef WDAMP
+            {
+                float df = (float)W[t * T6 + o[t]] - mean_w;
+                float ex = (df > (float)(WDRAD)) ? (df - (float)(WDRAD))
+                         : ((df < -(float)(WDRAD)) ? (df + (float)(WDRAD)) : 0.f);
+                step -= (float)(WDAMP) * (ex - mean_ex);
+            }
+#endif
 #if defined(SROUND) && !defined(W64)
             float *p = &W[t * T6 + o[t]];
-            float dd = sround(*p, d, h);
+            float dd = sround(*p, step, h);
 #ifdef ATOMIC
             atomicAdd(p, dd);
 #else
@@ -229,9 +265,18 @@ __device__ __forceinline__ void update(WT *W0, u64 b, float d, float alpha2_mult
 #endif
 #else
 #ifdef ATOMIC
-            atomicAdd(&W[t * T6 + o[t]], (WT)d);
+            atomicAdd(&W[t * T6 + o[t]], (WT)step);
+#elif defined(WCLAMP)
+#ifndef WCENTER
+#define WCENTER 3000.0
+#endif
+            WT nw_ = W[t * T6 + o[t]] + (WT)step;
+            nw_ = (WT)(WCENTER) + (nw_ - (WT)(WCENTER)) * (WT)0.999998;
+            if (nw_ > (WT)((WCENTER) + (WCLAMP))) nw_ = (WT)((WCENTER) + (WCLAMP));
+            if (nw_ < (WT)((WCENTER) - (WCLAMP))) nw_ = (WT)((WCENTER) - (WCLAMP));
+            W[t * T6 + o[t]] = nw_;
 #else
-            W[t * T6 + o[t]] += d;   // Hogwild: lost updates are rare and harmless
+            W[t * T6 + o[t]] += step;   // Hogwild: lost updates are rare and harmless
 #endif
 #endif
         }
@@ -255,7 +300,13 @@ __device__ __forceinline__ void update_tc(WT *W0, WT *E, WT *A, u64 b, float del
             size_t i = t * T6 + o[t];
             WT e = E[i], a = A[i];
             float rate = a > 0 ? (float)(fabs(e) / a) : 1.f;
-            W[i] += alpha * rate * delta;
+            WT nw_ = W[i] + alpha * rate * delta;
+#ifdef WCLAMP
+            nw_ = (WT)(WCENTER) + (nw_ - (WT)(WCENTER)) * (WT)0.999998;
+            if (nw_ > (WT)((WCENTER) + (WCLAMP))) nw_ = (WT)((WCENTER) + (WCLAMP));
+            if (nw_ < (WT)((WCENTER) - (WCLAMP))) nw_ = (WT)((WCENTER) - (WCLAMP));
+#endif
+            W[i] = nw_;
             E[i] = e + delta; A[i] = a + ad;
         }
     }
@@ -298,22 +349,80 @@ __device__ __forceinline__ u64 move_s(u64 b, int dir, u32 &score, const u16 *tl,
 #define B1W(W, a) b1(W, a, tl, tr, sl, sr)
 #define B2W(W, a) b2(W, a, tl, tr, sl, sr)
 #endif
+#if defined(VHT2_BOUNDARY) && defined(WINK)
+#define B1W_VHT(W, a, vs, vm) (WON(a) ? (float)(WINK) : b1(W, a, tl, tr, sl, sr, vs, vm))
+#else
+#define B1W_VHT(W, a, vs, vm) B1W(W, a)
+#endif
+#ifdef VHT2_BOUNDARY
+__device__ __forceinline__ u64 vht2_mix64(u64 x) {
+    x ^= x >> 30; x *= 0xBF58476D1CE4E5B9ULL;
+    x ^= x >> 27; x *= 0x94D049BB133111EBULL;
+    x ^= x >> 31;
+    return x;
+}
+#ifndef VHT2_MINSUM
+#define VHT2_MINSUM 32256u
+#endif
+__device__ __forceinline__ bool vht2_lookup_prob(const u32 *__restrict__ slots, u64 mask, u64 b, float &p_out) {
+    u32 mx = 0, ts = 0;
+    #pragma unroll
+    for (int i = 0; i < 16; i++) {
+        u32 e = (u32)((b >> (4 * i)) & 0xFu);
+        if (e > mx) mx = e;
+        if (e) ts += (1u << e);
+    }
+    if (mx != 14u || ts < (u32)(VHT2_MINSUM) || ts > 33280u) return false;
+    u64 s[8]; syms(b, s);
+    u64 cb = s[0];
+    #pragma unroll
+    for (int k = 1; k < 8; k++) if (s[k] < cb) cb = s[k];
+    u64 h = vht2_mix64(cb);
+    u32 tag = (u32)((h >> 44) & 0xFFFFFu);
+    if (tag == 0u) tag = 1u;
+    u64 base = h & mask;
+    #pragma unroll
+    for (int probe = 0; probe < 4; probe++) {
+        u32 raw = __ldg(&slots[(base + (u64)probe) & mask]);
+        if (raw == 0u) return false;
+        if ((raw & 0xFu) != 0u && ((raw >> 12) & 0xFFFFFu) == tag) {
+            u32 q = (raw >> 4) & 0xFFu;
+            if (q == 255u) p_out = 1.0f;
+            else if (q == 0u) p_out = 0.0f;
+            else { float d = (255.0f - (float)q) * (1.0f / 255.0f); p_out = 1.0f - d * d; }
+            return true;
+        }
+    }
+    return false;
+}
+#endif
 #if defined(PLY3) || defined(FVI) || defined(RANK) || defined(FULLW)
 // B1 of MATH.md: the value of an afterstate with one more move = the average over the spawns of the best
 // reward + V after the spawn (0 where no move is left). An afterstate always has an empty cell.
-__device__ __noinline__ float b1(const WT *W, u64 a, const u16 *tl, const u16 *tr, const u32 *sl, const u32 *sr) {
+__device__ __noinline__ float b1(const WT *W, u64 a, const u16 *tl, const u16 *tr, const u32 *sl, const u32 *sr
+#if defined(VHT2_BOUNDARY) && defined(WINK)
+                                 , const u32 *vht_slots = nullptr, u64 vht_mask = 0ULL
+#endif
+                                 ) {
     float sum = 0.f; int ne = 0;
     for (int c = 0; c < 16; c++) {
         if ((a >> (4 * c)) & 0xF) continue;
         ne++;
         for (int tile = 1; tile <= 2; tile++) {
             u64 b = a | ((u64)tile << (4 * c));
+#if defined(VHT2_BOUNDARY) && defined(WINK)
+            float pv_ = 0.f;
+            if (vht_slots && vht2_lookup_prob(vht_slots, vht_mask, b, pv_)) {
+                sum += (tile == 1 ? 0.9f : 0.1f) * ((REWARD == 4) ? (pv_ * (float)(WINK)) : (pv_ * ((float)(WINK) + 65408.0f)));
+                continue;
+            }
+#endif
             float best = DEATHV; int any = 0;
             for (int d = 0; d < 4; d++) {
                 u32 r = 0;
                 u64 a2 = move_s(b, d, r, tl, tr, sl, sr);
                 if (a2 == b) continue;
-                float v = (float)r + VALW(W, a2);
+                float v = (REWARD == 4 ? 0.f : (float)r) + VALW(W, a2);
                 if (!any || v > best) { best = v; any = 1; }
             }
             sum += (tile == 1 ? 0.9f : 0.1f) * best;
@@ -387,6 +496,9 @@ extern "C" __global__ void td_run(Game *games, WT *W, unsigned long long *stats,
 #ifdef LAMBDA
                                   , u64 *hist
 #endif
+#ifdef VHT2_BOUNDARY
+                                  , const u32 *vht_slots, u64 vht_mask
+#endif
                                   ) {
     int id = blockIdx.x * blockDim.x + threadIdx.x;
     if (id >= n) return;
@@ -401,6 +513,43 @@ extern "C" __global__ void td_run(Game *games, WT *W, unsigned long long *stats,
 #endif
     u32 moves = 0;
     for (int s = 0; s < steps; s++) {
+#if defined(VHT2_BOUNDARY) && defined(WINK)
+        {
+            float p_vht = 0.f;
+            if (g.prev && vht2_lookup_prob(vht_slots, vht_mask, g.b, p_vht)) {
+                WT *WA_v = W;
+                if (learn & 1) {
+                    float vht_tgt = (REWARD == 4) ? (p_vht * (float)(WINK)) : (p_vht * ((float)(WINK) + 65408.0f));
+                    float dl = vht_tgt - value(WA_v, g.prev);
+#ifdef TC
+                    update_tc(WA_v, E, A, g.prev, dl, alpha, alpha2_mult);
+#else
+                    update(WA_v, g.prev, alpha * dl, alpha2_mult, (u32)(g.rng >> 16));
+#endif
+                }
+                u64 ru = rng_next(g.rng);
+                bool won_vht = ((float)(ru >> 40) * (1.0f / 16777216.0f)) < p_vht;
+                if (g.flags & 1) {
+                    atomicAdd(&stats[19], 1ULL);
+                    if (won_vht) { atomicAdd(&stats[20], 1ULL); if (!(g.flags & 4)) atomicAdd(&stats[21], 1ULL); }
+                    else if (!(g.flags & 4)) atomicAdd(&stats[22], 1ULL);
+                } else {
+                    atomicAdd(&stats[0], 1ULL);
+                    atomicAdd(&stats[1], (unsigned long long)g.score);
+                    atomicAdd(&stats[2 + (won_vht ? 15 : 14)], 1ULL);
+                }
+                g.prev = 0; g.score = 0; g.flags = 0;
+                unsigned int pn = pool_size > 0 ? *(volatile unsigned int *)pool_n : 0;
+                u64 r = rng_next(g.rng);
+                if (pn > 0 && (float)(r >> 40) * (1.0f / 16777216.0f) < restart_p) {
+                    { u32 pi_ = (u32)(r & 0xFFFFFFFF) % min(pn, (unsigned int)pool_size); POOL_START(pi_) } g.flags = 3;
+                } else {
+                    g.b = spawn_tile(spawn_tile(0, g.rng), g.rng);
+                }
+                continue;
+            }
+        }
+#endif
         float best = -1e30f, bv = 0.f, brr = 0.f; u64 ba = 0; u32 br = 0;
 #ifdef FORM
         float fm_best = -1e30f, fm_bv = 0.f, fm_brr = 0.f; u64 fm_ba = 0; u32 fm_br = 0;
@@ -480,14 +629,20 @@ extern "C" __global__ void td_run(Game *games, WT *W, unsigned long long *stats,
 #elif REWARD == 3
             u64 x = a; x |= (x >> 2) & 0x3333333333333333ULL; x |= x >> 1;
             float rr = (float)__popcll(~x & 0x1111111111111111ULL);  // empty cells after the move
+#elif REWARD == 4
+            float rr = 0.f;                                        // pure P(32768) survival probability (100% merge-invariant!)
 #endif
 #ifdef PLY3
             // search in the training loop: in the last stage the learner plays by a 3-ply search, it scores a move by
             // r + B1(afterstate). The games are then the games of the search player, and the values the network learns
             // are the values of that stronger player (journal 2026-11-10).
+#if defined(VHT2_BOUNDARY) && defined(WINK)
+            float va = srch ? ((learn & 8) ? B2W(WA, a) : B1W_VHT(WA, a, vht_slots, vht_mask)) : VALW(WA, a), v = rr + va;
+#else
             float va = srch ? ((learn & 8) ? B2W(WA, a) : B1W(WA, a)) : VALW(WA, a), v = rr + va;
+#endif
 #ifdef PLY3C
-            if (srch) { float v1 = value(WA, a); if (rr + v1 > c_best) { c_best = rr + v1; c_v = v1; c_b1 = va; c_a = a; } }
+            if (srch) { float v1 = VALW(WA, a); if (rr + v1 > c_best) { c_best = rr + v1; c_v = v1; c_b1 = va; c_a = a; } }
 #endif
 #else
             float va = VALW(WA, a), v = rr + va;
@@ -648,7 +803,11 @@ extern "C" __global__ void td_run(Game *games, WT *W, unsigned long long *stats,
 #ifdef FULLW
             // full-width target (journal 2026-11-13): the exact expectation over the spawns of the afterstate on the
             // path, in place of the one spawn that happened. Same expected update as plain TD, less variance.
+#if defined(VHT2_BOUNDARY) && defined(WINK)
+            float dl = b1(WA, g.prev, tl, tr, sl, sr, vht_slots, vht_mask) - PV(g);
+#else
             float dl = b1(WA, g.prev, tl, tr, sl, sr) - PV(g);
+#endif
 #else
             float dl = best - PV(g);
 #endif
@@ -708,13 +867,23 @@ extern "C" __global__ void td_run(Game *games, WT *W, unsigned long long *stats,
         if (IN_LATE(ba)) {
             u32 mx = 0;
             for (int i = 0; i < 16; i++) mx = max(mx, (u32)((ba >> (4 * i)) & 0xF));
-            atomicAdd(&stats[0], 1ULL); atomicAdd(&stats[1], (unsigned long long)(g.score + br)); atomicAdd(&stats[2 + mx], 1ULL);
+            if (g.flags & 1) {
+                atomicAdd(&stats[19], 1ULL); atomicAdd(&stats[20], 1ULL); atomicAdd(&stats[21], 1ULL);
+            } else {
+                atomicAdd(&stats[0], 1ULL); atomicAdd(&stats[1], (unsigned long long)(g.score + br)); atomicAdd(&stats[2 + mx], 1ULL);
+            }
             moves++;
 #ifdef LAMBDA
             for (int k = 0; k < TRACE; k++) hh[k] = 0;
 #endif
             g.prev = 0; g.score = 0; g.flags = 0;
-            g.b = spawn_tile(spawn_tile(0, g.rng), g.rng);
+            unsigned int pn = pool_size > 0 ? *(volatile unsigned int *)pool_n : 0;
+            u64 r = rng_next(g.rng);
+            if (pn > 0 && (float)(r >> 40) * (1.0f / 16777216.0f) < restart_p) {
+                { u32 pi_ = (u32)(r & 0xFFFFFFFF) % min(pn, (unsigned int)pool_size); POOL_START(pi_) } g.flags = 3;
+            } else {
+                g.b = spawn_tile(spawn_tile(0, g.rng), g.rng);
+            }
             continue;
         }
 #endif

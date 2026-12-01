@@ -856,6 +856,26 @@ pub fn lookup_sro1(b: u64, chunk: &Sro1Chunk) -> u8 {
     }
 }
 
+/// Like `lookup_sro1`, but also reports whether the Ribbon L1 filter matched (`true` = solver delta correction, `false` = `d0` fallback).
+#[inline]
+pub fn lookup_sro1_with_hit(b: u64, chunk: &Sro1Chunk) -> (u8, bool) {
+    let (cb, best_k) = canon_board_with_k(b);
+    let d0 = base_policy_d0(cb);
+    if d0 == 0xFF {
+        return (0xFF, false);
+    }
+    if chunk.l1_blocks == 0 || chunk.l2_blocks == 0 {
+        return (map_dir_to_orig(best_k, d0), false);
+    }
+    let f1 = ribbon_query_u8(cb, chunk.seed_l1, chunk.l1_blocks, &chunk.f1_words, 5);
+    if f1 != sro_tag5(cb, chunk.seed_l1) {
+        return (map_dir_to_orig(best_k, d0), false);
+    }
+    let delta = ribbon_query_u8(cb, chunk.seed_l2, chunk.l2_blocks, &chunk.r2_words, 2);
+    let cd = (d0 + delta) & 3;
+    (map_dir_to_orig(best_k, cd), delta != 0)
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SrobEntry {
     pub kind: u32,
@@ -1404,11 +1424,32 @@ impl Vht2Table {
     }
 
     pub fn write_to_file(&self, path: impl AsRef<Path>) -> Result<()> {
-        let bytes = self.to_bytes()?;
+        self.validate()?;
         let f = File::create(path.as_ref())
             .with_context(|| format!("create {}", path.as_ref().display()))?;
-        let mut w = BufWriter::new(f);
-        w.write_all(&bytes)?;
+        let mut w = BufWriter::with_capacity(8 * 1024 * 1024, f);
+        w.write_all(&MAGIC_VHT2.to_le_bytes())?;
+        w.write_all(&self.header.version.to_le_bytes())?;
+        w.write_all(&self.header.num_slots.to_le_bytes())?;
+        w.write_all(&self.header.num_entries.to_le_bytes())?;
+        w.write_all(&self.header.l_floor_x100.to_le_bytes())?;
+        w.write_all(&self.header.reserved.to_le_bytes())?;
+        #[cfg(target_endian = "little")]
+        {
+            let bytes = unsafe {
+                std::slice::from_raw_parts(
+                    self.slots.as_ptr() as *const u8,
+                    self.slots.len() * std::mem::size_of::<u32>(),
+                )
+            };
+            w.write_all(bytes)?;
+        }
+        #[cfg(not(target_endian = "little"))]
+        {
+            for &s in &self.slots {
+                w.write_all(&s.to_le_bytes())?;
+            }
+        }
         w.flush()?;
         Ok(())
     }
@@ -1481,9 +1522,78 @@ impl Vht2Table {
     pub fn open_file(path: impl AsRef<Path>) -> Result<Self> {
         let mut f = File::open(path.as_ref())
             .with_context(|| format!("open {}", path.as_ref().display()))?;
-        let mut buf = Vec::new();
-        f.read_to_end(&mut buf)?;
-        Self::from_bytes(&buf)
+        let fsize = f.metadata()?.len();
+        ensure!(
+            fsize >= VHT2_HEADER_BYTES as u64,
+            "VHT2 truncated header: {} < {VHT2_HEADER_BYTES}",
+            fsize
+        );
+        let mut hdr = [0u8; VHT2_HEADER_BYTES];
+        f.read_exact(&mut hdr)?;
+        let magic = u32::from_le_bytes(hdr[0..4].try_into().unwrap());
+        ensure!(
+            magic == MAGIC_VHT2,
+            "Bad VHT2 magic: 0x{magic:08X} (expected 0x{MAGIC_VHT2:08X})"
+        );
+        let version = u32::from_le_bytes(hdr[4..8].try_into().unwrap());
+        ensure!(
+            version == VHT2_VERSION,
+            "Unsupported VHT2 version={version} (expected {VHT2_VERSION})"
+        );
+        let num_slots = u64::from_le_bytes(hdr[8..16].try_into().unwrap());
+        ensure!(
+            num_slots >= 1 && num_slots.is_power_of_two(),
+            "VHT2 num_slots={num_slots} must be a power of 2 >= 1"
+        );
+        let num_entries = u64::from_le_bytes(hdr[16..24].try_into().unwrap());
+        ensure!(
+            num_entries <= num_slots,
+            "VHT2 num_entries={num_entries} > num_slots={num_slots}"
+        );
+        let l_floor_x100 = i32::from_le_bytes(hdr[24..28].try_into().unwrap());
+        ensure!(
+            l_floor_x100 == VHT2_L_FLOOR_X100,
+            "VHT2 l_floor_x100={l_floor_x100} (expected {VHT2_L_FLOOR_X100})"
+        );
+        let reserved = u32::from_le_bytes(hdr[28..32].try_into().unwrap());
+        ensure!(reserved == 0, "VHT2 reserved={reserved} (expected 0)");
+        let expected_u64 = (VHT2_HEADER_BYTES as u64)
+            .checked_add(num_slots.checked_mul(4).context("VHT2 slots bytes overflow")?)
+            .context("VHT2 total bytes overflow")?;
+        ensure!(
+            fsize == expected_u64,
+            "VHT2 file length {fsize} != expected {expected_u64}"
+        );
+        let n = usize::try_from(num_slots).context("VHT2 num_slots exceeds usize")?;
+        let mut slots = vec![0u32; n];
+        #[cfg(target_endian = "little")]
+        {
+            let bytes = unsafe {
+                std::slice::from_raw_parts_mut(
+                    slots.as_mut_ptr() as *mut u8,
+                    n * std::mem::size_of::<u32>(),
+                )
+            };
+            f.read_exact(bytes)?;
+        }
+        #[cfg(not(target_endian = "little"))]
+        {
+            let mut tmp = vec![0u8; n * 4];
+            f.read_exact(&mut tmp)?;
+            for i in 0..n {
+                slots[i] = u32::from_le_bytes(tmp[4 * i..4 * i + 4].try_into().unwrap());
+            }
+        }
+        Ok(Self {
+            header: Vht2Header {
+                version,
+                num_slots,
+                num_entries,
+                l_floor_x100,
+                reserved,
+            },
+            slots,
+        })
     }
 
     /// Probe canonical board `cb`, returning `Some((q_u8, cmask4, log_survival))` on hit.

@@ -261,10 +261,10 @@ __device__ __forceinline__ float rho_topo_dev(u64 b2, int g_exp, bool has_anon) 
         frac_adj = (float)adj / (float)(ng - 1);
     }
 
-    float rho = 0.94f - 0.30f * (float)(1 - home) - 0.06f * (float)br
-              - 0.12f * (1.0f - frac_adj) - 0.05f * (float)(emp == 1 ? 1 : 0);
-    float hi = has_anon ? 0.94f : 0.72f;
-    if (rho < 0.25f) rho = 0.25f;
+    float hi = has_anon ? 0.86f : 0.35f;
+    float rho = hi - 0.25f * (float)(1 - home) - 0.05f * (float)br
+              - 0.10f * (1.0f - frac_adj) - 0.04f * (float)(emp == 1 ? 1 : 0);
+    if (rho < 0.15f) rho = 0.15f;
     if (rho > hi) rho = hi;
     return rho;
 }
@@ -844,7 +844,7 @@ __device__ __forceinline__ void eval_state_dev(
     u64 after_b[4];
     u8 legal_mask = 0u;
 
-    #pragma unroll
+    #pragma unroll 1
     for (int d = 0; d < 4; d++) {
         bool win = false;
         u64 b2 = mv_real_dev(b_fp, d, win, rl, rr);
@@ -1155,17 +1155,25 @@ extern "C" __global__ void pass_v_chunked(
     bool active = (tid < total);
     u32 my_b = 0u;
 
-    if (active) {
-        u64 p_rel = tid / (u64)active_arrs;
-        u32 arr_idx = (u32)(tid - p_rel * (u64)active_arrs);
-        u64 p = p_lo + p_rel;
+    u64 p_rel = active ? (tid / (u64)active_arrs) : 0ULL;
+    u32 arr_idx = active ? (u32)(tid - p_rel * (u64)active_arrs) : 0u;
+    u64 p = p_lo + p_rel;
+    u32 lane = threadIdx.x & 31u;
+    u64 prev_p = __shfl_up_sync(0xFFFFFFFFu, p, 1);
+    bool need_unrank = active && (lane == 0u || p != prev_p);
+    u64 c_raw = need_unrank
+        ? unrank_dev(h, p, cur_m, cur_hmax1, cur_t, cur_pre, cur_pre_off, cur_w, cur_ldata, cur_loff, cur_lbase)
+        : 0ULL;
+    u32 m_unrank = __ballot_sync(0xFFFFFFFFu, need_unrank);
+    u32 prefix = m_unrank & (0xFFFFFFFFu >> (31u - lane));
+    int src_lane = (prefix != 0u) ? (31 - __clz(prefix)) : 0;
+    u64 c = __shfl_sync(0xFFFFFFFFu, c_raw, src_lane);
 
+    if (active) {
         u32 f = (u32)__ldg(&active_arr_fp[arr_idx]);
         u32 l_local = (u32)__ldg(&active_arr_local[arr_idx]);
         u64 fm_f = __ldg(&cur_fp_fm[f]);
         u64 alpha = __ldg(&cur_fp_alpha_flat[arr_idx]);
-
-        u64 c = unrank_dev(h, p, cur_m, cur_hmax1, cur_t, cur_pre, cur_pre_off, cur_w, cur_ldata, cur_loff, cur_lbase);
         u64 b_fp = pdep_nib(c, fm_f) | alpha;
 
         u8 q_lo = 0u, q_pml = 0u, q_hi = 0u, cmask4 = 0u, bdelta = 0u;
@@ -1240,18 +1248,28 @@ extern "C" __global__ void pass_v_fast(
     u64 tid = (u64)blockIdx.x * blockDim.x + threadIdx.x;
     u64 np = p_hi - p_lo;
     u64 total = np * (u64)active_arrs;
-    if (tid >= total) return;
+    bool active = (tid < total);
 
-    u64 p_rel = tid / (u64)active_arrs;
-    u32 arr_idx = (u32)(tid - p_rel * (u64)active_arrs);
+    u64 p_rel = active ? (tid / (u64)active_arrs) : 0ULL;
+    u32 arr_idx = active ? (u32)(tid - p_rel * (u64)active_arrs) : 0u;
     u64 p = p_lo + p_rel;
+    u32 lane = threadIdx.x & 31u;
+    u64 prev_p = __shfl_up_sync(0xFFFFFFFFu, p, 1);
+    bool need_unrank = active && (lane == 0u || p != prev_p);
+    u64 c_raw = need_unrank
+        ? unrank_dev(h, p, cur_m, cur_hmax1, cur_t, cur_pre, cur_pre_off, cur_w, cur_ldata, cur_loff, cur_lbase)
+        : 0ULL;
+    u32 m_unrank = __ballot_sync(0xFFFFFFFFu, need_unrank);
+    u32 prefix = m_unrank & (0xFFFFFFFFu >> (31u - lane));
+    int src_lane = (prefix != 0u) ? (31 - __clz(prefix)) : 0;
+    u64 c = __shfl_sync(0xFFFFFFFFu, c_raw, src_lane);
+
+    if (!active) return;
 
     u32 f = (u32)__ldg(&active_arr_fp[arr_idx]);
     u32 l_local = (u32)__ldg(&active_arr_local[arr_idx]);
     u64 fm_f = __ldg(&cur_fp_fm[f]);
     u64 alpha = __ldg(&cur_fp_alpha_flat[arr_idx]);
-
-    u64 c = unrank_dev(h, p, cur_m, cur_hmax1, cur_t, cur_pre, cur_pre_off, cur_w, cur_ldata, cur_loff, cur_lbase);
     u64 b_fp = pdep_nib(c, fm_f) | alpha;
 
     u8 q_lo = 0u, q_pml = 0u, q_hi = 0u;
