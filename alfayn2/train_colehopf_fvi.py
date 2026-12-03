@@ -120,10 +120,20 @@ class GpuVht2Oracle:
         self.num_entries = num_entries
         self.mask = num_slots - 1
 
-        raw = np.fromfile(path, dtype="<u4", offset=VHT2_HEADER_STRUCT.size)
+        raw = np.memmap(path, dtype="<u4", mode="r", offset=VHT2_HEADER_STRUCT.size, shape=(num_slots,))
+        self._mm_raw = raw
         if len(raw) != num_slots:
             raise ValueError(f"VHT2 payload count {len(raw)} != {num_slots}")
-        self.slots = torch.from_numpy(raw.view(np.int32).copy()).to(device)
+        # Keep on CPU mmap for 8 GiB cards, or upload directly to GPU VRAM when large headroom exists (e.g. Blackwell 95 GiB)!
+        nbytes = int(num_slots) * 4
+        free_vram, _ = torch.cuda.mem_get_info(device) if device.type == "cuda" else (0, 0)
+        if device.type == "cuda" and free_vram >= nbytes + (18 << 30):
+            print(f"  [GpuVht2Oracle] Uploading {nbytes / 1e9:.2f} GiB VHT2 straight into GPU VRAM (free={free_vram / 1e9:.1f} GiB)...", flush=True)
+            self.slots = torch.from_numpy(np.array(raw.view(np.int32), copy=True)).to(device)
+            self.slots_on_gpu = True
+        else:
+            self.slots = torch.from_numpy(np.array(raw.view(np.int32), copy=True)) if nbytes <= (512 << 20) else torch.from_numpy(raw.view(np.int32))
+            self.slots_on_gpu = False
         self.q_to_log_s = torch.from_numpy(_Q_LOG_S_NP.copy()).to(device)
 
         self.d4_perms = torch.tensor(_d4_perms_list(), dtype=torch.int64, device=device)  # (8, 16)
@@ -178,7 +188,10 @@ class GpuVht2Oracle:
 
         for probe in range(4):
             idx = (base + probe) & self.mask
-            raw = self.slots[idx].to(torch.int64) & 0xFFFF_FFFF
+            if self.slots_on_gpu:
+                raw = self.slots[idx].to(dtype=torch.int64) & 0xFFFF_FFFF
+            else:
+                raw = self.slots[idx.cpu()].to(device=cb.device, dtype=torch.int64) & 0xFFFF_FFFF
             is_zero = raw == 0
             done = done | is_zero
             active = ~done
@@ -440,6 +453,7 @@ def build_frontier_pool(
     f94_boards_u64: np.ndarray | None,
     max_rung_samples: int = 2_000_000,
     seed: int = 2048,
+    pool_u64: np.ndarray | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Assemble a diverse, exact `(cb_int64, log_s_f32)` frontier pool on GPU."""
     rng = np.random.default_rng(seed)
@@ -506,6 +520,33 @@ def build_frontier_pool(
     sh = np.arange(16, dtype=np.uint64) * 4
     m224_u64 = np.bitwise_or.reduce(m224_cells.astype(np.uint64) << sh, axis=1)
     probe_list.append(m224_u64)
+
+    # Also synthesize DPDF/Snake RowA/RowB m248..m255 probes (32,512..32,896) so VHT2 tables
+    # built on >=32,512 (e.g. rg32k_full_m248_255.vht2) populate rich frontier anchors even without rungs_dir!
+    m248_cells = np.zeros((32768, 16), dtype=np.int64)
+    row_forms = (
+        (0, 1, 2, 3, 4, 5, 6, 7),
+        (0, 1, 2, 3, 4, 5, 7, 6),
+        (0, 1, 2, 3, 7, 6, 5, 4),
+        (0, 1, 2, 3, 7, 6, 4, 5),
+        (0, 1, 2, 6, 5, 4, 8, 9),
+        (0, 1, 2, 3, 4, 8, 9, 5),
+    )
+    for i in range(32768):
+        pat = row_forms[i % len(row_forms)]
+        rest = [j for j in range(16) if j not in pat[:7]]
+        rng.shuffle(rest)
+        for k, val in enumerate((14, 13, 12, 11, 10, 9, 8)):
+            m248_cells[i, pat[k]] = val
+        # Place a second 128 or 256 or small tiles summing 0..384 across remaining cells
+        m248_cells[i, rest[0]] = int(rng.choice((7, 7, 6, 8)))
+        n_small = int(rng.integers(2, len(rest)))
+        m248_cells[i, rest[1 : 1 + n_small]] = rng.integers(1, 6, size=n_small)
+    m248_u64 = np.bitwise_or.reduce(m248_cells.astype(np.uint64) << sh, axis=1)
+    probe_list.append(m248_u64)
+
+    if pool_u64 is not None and len(pool_u64) > 0:
+        probe_list.append(pool_u64)
 
     if f94_boards_u64 is not None and len(f94_boards_u64) > 0:
         take = min(300_000, len(f94_boards_u64))
@@ -586,6 +627,7 @@ def cole_hopf_lse_backup_gpu(
     vht: GpuVht2Oracle,
     target_model: SymNGPv2,
     depth: int = 1,
+    vht_min_sum: int = 28672,
 ) -> torch.Tensor:
     """Compute exact D4-deduplicated Cole-Hopf LSE backup A(a) for (M, 4) afterstates,
     matching `play_omega`'s exact 1.5-ply / 2.5-ply AFTERSTATE leaf semantics!
@@ -635,7 +677,7 @@ def cole_hopf_lse_backup_gpu(
     u_dead = ~u_valid.any(dim=1)
     u_win = u_max >= 15
 
-    u_vht_cand = (u_sum >= 28672) & (~u_win) & (~u_dead)
+    u_vht_cand = (u_sum >= vht_min_sum) & (~u_win) & (~u_dead)
     u_vht_hit = torch.zeros((U,), dtype=torch.bool, device=dev)
     u_vht_l = torch.zeros((U,), dtype=torch.float32, device=dev)
     if u_vht_cand.any():
@@ -672,7 +714,7 @@ def cole_hopf_lse_backup_gpu(
                         lv, _ = target_model(ua2_grid[ev_idx[s0:s1]])
                     ua2_vals[ev_idx[s0:s1]] = lv.float()
         else:
-            ua2_vals = cole_hopf_lse_backup_gpu(ua2_rows, tables, vht, target_model, depth=depth - 1)
+            ua2_vals = cole_hopf_lse_backup_gpu(ua2_rows, tables, vht, target_model, depth=depth - 1, vht_min_sum=vht_min_sum)
         a2_vals = ua2_vals[a2_inv]
         q2 = torch.full((nn_idx.shape[0], 4), L_FLOOR, dtype=torch.float32, device=dev)
         q2[vz[:, 0], vz[:, 1]] = a2_vals
@@ -778,6 +820,7 @@ def evaluate_model(
     vht_cb: torch.Tensor,
     vht_ls: torch.Tensor,
     n_games: int = 256,
+    vht_min_sum: int = 28672,
 ) -> dict[str, float]:
     """Evaluate VHT2 calibration (MAE, Pearson r), healthy-vs-jammed margin, and play_omega-matched 0->28,672 survival."""
     model.eval()
@@ -810,6 +853,21 @@ def evaluate_model(
     margin4 = pl[0] - pl[1]
     margin3 = pl[2] - pl[3]
 
+    if n_games <= 0:
+        return {
+            "vht_mae": mae,
+            "vht_r": corr,
+            "margin4": margin4,
+            "margin3": margin3,
+            "h4_l": pl[0],
+            "p8192": 0.0,
+            "p16384": 0.0,
+            "p28672": 0.0,
+            "vht_hit": 0.0,
+            "p_vht": 0.0,
+            "mean_msum": 0.0,
+        }
+
     # 3. Fast GPU rollout (0 -> 28,672) matching play_omega's exact 0.5/1.5-ply AFTERSTATE policy:
     #    - depth=0 (0.5-ply afterstate) on open boards (emp >= 5 && sum < 20,480)
     #    - depth=1 (1.5-ply Cole-Hopf LSE on afterstates + VHT2) on tight or late boards (emp <= 4 || sum >= 20,480)
@@ -829,14 +887,14 @@ def evaluate_model(
         max_sums[act] = torch.maximum(max_sums[act], tsum)
         reached_8k[act] = reached_8k[act] | (max_e >= 13)
         reached_16k[act] = reached_16k[act] | (max_e >= 14)
-        hit_28 = (tsum >= 28672) | (max_e >= 15)
+        hit_28 = (tsum >= vht_min_sum) | (max_e >= 15)
         if hit_28.any():
             h28_act = act[hit_28]
             reached_28k[h28_act] = True
             vh, _, _ = vht.lookup_rows(r_act[hit_28])
             hit_vht_28k[h28_act] = hit_vht_28k[h28_act] | vh | (max_e[hit_28] >= 15)
-            # Stop once VHT2 hits, or after passing 29,400
-            stop_28 = vh | (max_e[hit_28] >= 15) | (tsum[hit_28] >= 29400)
+            # Stop once VHT2 hits, or after passing vht_min_sum + 768
+            stop_28 = vh | (max_e[hit_28] >= 15) | (tsum[hit_28] >= (vht_min_sum + 768))
             alive[h28_act[stop_28]] = False
             keep = torch.ones_like(hit_28)
             keep[hit_28] = ~stop_28
@@ -862,7 +920,7 @@ def evaluate_model(
 
         K = act.shape[0]
         q_scores = torch.full((K, 4), -1e9, dtype=torch.float32, device=dev)
-        is_open = (emp >= 5) & (tsum < 20480)
+        is_open = (emp >= 4) & (tsum < 30720)
         if is_open.any():
             o_idx = is_open.nonzero(as_tuple=False).squeeze(1)
             ov = valid[o_idx].nonzero(as_tuple=False)
@@ -874,7 +932,7 @@ def evaluate_model(
             t_idx = (~is_open).nonzero(as_tuple=False).squeeze(1)
             tv = valid[t_idx].nonzero(as_tuple=False)
             ta = after[t_idx[tv[:, 0]], tv[:, 1]]
-            tl = cole_hopf_lse_backup_gpu(ta, tables, vht, model, depth=1)
+            tl = cole_hopf_lse_backup_gpu(ta, tables, vht, model, depth=1, vht_min_sum=vht_min_sum)
             q_scores[t_idx[tv[:, 0]], tv[:, 1]] = tl
 
         best_d = q_scores.argmax(dim=1)
@@ -968,6 +1026,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--eval-every", type=int, default=2000, help="Evaluation & checkpoint interval")
     p.add_argument("--eval-games", type=int, default=256, help="Games per periodic 0->28,672 evaluation")
     p.add_argument("--seed", type=int, default=2048, help="Deterministic RNG seed")
+    p.add_argument("--freeze-mlp", action="store_true", help="Freeze MLP/emb/Kronecker and train ONLY lin6")
     p.add_argument("--resume", type=str, default=None, help="Optional .pt checkpoint to resume from")
     p.add_argument("--init-sngp", type=str, default=None, help="Optional pre-packed .bf16 SNGP file to initialize weights from")
     p.add_argument(
@@ -1022,6 +1081,21 @@ def build_parser() -> argparse.ArgumentParser:
         default=0.04,
         help="LR multiplier for pre-initialized lin6 table (keep small to preserve 0..16k perfection)",
     )
+    p.add_argument(
+        "--vht2-min-sum",
+        type=int,
+        default=28672,
+        help="Minimum tile sum for VHT2 Dirichlet boundary lookups (e.g., 32512 for full m248..255)",
+    )
+    p.add_argument(
+        "--rollout-max-sum",
+        type=int,
+        default=0,
+        help="Rollout reset ceiling (0 = same as --vht2-min-sum)",
+    )
+    p.add_argument("--pool-u64", type=str, default="", help="Optional .u64 board bank for live 16K..32K rollout resets (used alongside or without teacher)")
+    p.add_argument("--log-every", type=int, default=500, help="Logging interval in training steps")
+    p.add_argument("--skip-eval0", action="store_true", help="Skip step-0 evaluation rollout before training starts")
     return p
 
 
@@ -1105,8 +1179,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         f94_16k_idx = None
         f94_8k_idx = None
 
+    pool_u64_np: np.ndarray | None = None
+    pool_u64_rows: torch.Tensor | None = None
+    if args.pool_u64:
+        pp = Path(args.pool_u64)
+        if pp.is_file():
+            pool_u64_np = np.fromfile(pp, dtype="<u8")
+            if len(pool_u64_np) > 0:
+                pool_u64_gpu = torch.from_numpy(pool_u64_np.view(np.int64).copy()).to(dev)
+                pool_u64_rows = unpack_u64_to_rows(pool_u64_gpu)
+                print(f"  Loaded {len(pool_u64_np):,} pool boards from {pp}", flush=True)
+
     rungs_dir = Path(args.rungs_dir) if args.rungs_dir else None
-    vht_cb, vht_ls = build_frontier_pool(vht, rungs_dir, f94_boards_u64, seed=args.seed)
+    vht_cb, vht_ls = build_frontier_pool(
+        vht, rungs_dir, f94_boards_u64, seed=args.seed, pool_u64=pool_u64_np
+    )
+    rollout_max_sum = args.rollout_max_sum if args.rollout_max_sum > 0 else args.vht2_min_sum
     print(
         f"  Built exact frontier pool: {vht_cb.shape[0]:,} unique states "
         f"(mean log_s={float(vht_ls.mean().item()):.3f}, min={float(vht_ls.min().item()):.2f}, "
@@ -1214,6 +1302,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             model.lin6.weight.copy_(model.lin6.weight.to(torch.bfloat16).to(model.lin6.weight.dtype))
         model.lin6.weight.requires_grad_(False)
         print("  Froze lin6 in exact BF16 (training ONLY nonlinear residual backbone!)", flush=True)
+    if args.freeze_mlp:
+        for name, param in model.named_parameters():
+            if name != "lin6.weight":
+                param.requires_grad_(False)
+        print("  Froze MLP/emb/Kronecker (training ONLY lin6 for 100% sngp_cprob_search parity!)", flush=True)
     init_head_b0 = float(model.out_head.bias.data[0].item())
 
     ema_model = copy.deepcopy(model).to(dev).eval()
@@ -1224,22 +1317,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(f"  SymNGPv2(lin_bits={args.lin_bits}, 2stage={model.use_exact_2stage}): {n_params:,} params ({n_params * 2 / 1048576:.2f} MiB BF16)", flush=True)
 
     lin_params = [p for p in model.lin6.parameters() if p.requires_grad]
-    emb_params = (
-        list(model.emb6.parameters())
-        + list(model.kr_r24_a.parameters())
-        + list(model.kr_r24_b.parameters())
-        + list(model.kr_c23_a.parameters())
-        + list(model.kr_c23_b.parameters())
-        + list(model.stage_emb.parameters())
-    )
+    emb_params = [
+        p for p in (
+            list(model.emb6.parameters())
+            + list(model.kr_r24_a.parameters())
+            + list(model.kr_r24_b.parameters())
+            + list(model.kr_c23_a.parameters())
+            + list(model.kr_c23_b.parameters())
+            + list(model.stage_emb.parameters())
+        )
+        if p.requires_grad
+    ]
     spec_ids = {id(p) for p in model.lin6.parameters()} | {id(p) for p in model.lin_r24.parameters()} | {id(p) for p in emb_params}
     mlp_params = [p for p in model.parameters() if id(p) not in spec_ids and p.requires_grad]
     lin_lr_mult = args.lin_lr_scale if has_init_lin else 5.0
     param_groups = []
     if lin_params:
         param_groups.append({"params": lin_params, "lr": args.lr * lin_lr_mult, "weight_decay": 0.0})
-    param_groups.append({"params": emb_params, "lr": args.lr * 2.5, "weight_decay": 1e-4})
-    param_groups.append({"params": mlp_params, "lr": args.lr, "weight_decay": 1e-5})
+    if emb_params:
+        param_groups.append({"params": emb_params, "lr": args.lr * 2.5, "weight_decay": 1e-4})
+    if mlp_params:
+        param_groups.append({"params": mlp_params, "lr": args.lr, "weight_decay": 1e-5})
     opt = torch.optim.AdamW(param_groups)
 
     ckpt_dir = Path(args.ckpt_dir)
@@ -1247,8 +1345,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # Initialize live 4,096-game DAgger pool stratified across 0..28,672!
-    if teacher is not None and teacher.init_pool_bank.shape[0] >= args.pool_size:
+    # Initialize live DAgger / FVI rollout pool stratified across 0..rollout_max_sum!
+    if pool_u64_rows is not None and pool_u64_rows.shape[0] > 0:
+        sel0 = torch.randint(0, pool_u64_rows.shape[0], (args.pool_size,), device=dev)
+        pool_rows = pool_u64_rows[sel0].clone()
+        n_fresh = args.pool_size // 4
+        pool_rows[:n_fresh] = tables.reset_boards(n_fresh)
+    elif teacher is not None and teacher.init_pool_bank.shape[0] >= args.pool_size:
         sel0 = torch.randint(0, teacher.init_pool_bank.shape[0], (args.pool_size,), device=dev)
         pool_rows = teacher.init_pool_bank[sel0].clone()
         n_fresh = args.pool_size // 4
@@ -1260,8 +1363,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     warm_steps = min(args.warmstart_steps, args.steps)
     best_score = -1e9
-    if has_init_lin:
-        ev0 = evaluate_model(model, tables, vht, vht_cb, vht_ls, n_games=min(args.eval_games, 128))
+    if has_init_lin and not args.skip_eval0:
+        ev0 = evaluate_model(
+            model, tables, vht, vht_cb, vht_ls,
+            n_games=min(args.eval_games, 128),
+            vht_min_sum=args.vht2_min_sum,
+        )
         print(
             f"  >>> [EVAL step     0] VHT2 MAE={ev0['vht_mae']:.4f} r={ev0['vht_r']:.4f} | "
             f"h4={ev0['h4_l']:.3f} m4={ev0['margin4']:+.3f} m3={ev0['margin3']:+.3f} | "
@@ -1281,19 +1388,24 @@ def main(argv: Sequence[str] | None = None) -> int:
             mult = 0.08 + 0.92 * 0.5 * (1.0 + math.cos(math.pi * prog))
             if lin_params:
                 opt.param_groups[0]["lr"] = args.lr * lin_lr_mult * mult
-                opt.param_groups[1]["lr"] = args.lr * 2.5 * mult
-                opt.param_groups[2]["lr"] = args.lr * mult
+                if len(opt.param_groups) > 1:
+                    opt.param_groups[1]["lr"] = args.lr * 2.5 * mult
+                if len(opt.param_groups) > 2:
+                    opt.param_groups[2]["lr"] = args.lr * mult
             else:
                 opt.param_groups[0]["lr"] = args.lr * 2.5 * mult
-                opt.param_groups[1]["lr"] = args.lr * mult
+                if len(opt.param_groups) > 1:
+                    opt.param_groups[1]["lr"] = args.lr * mult
         else:
             b_steps = max(1, args.steps - warm_steps)
             prog = (step - warm_steps) / b_steps
             mult = 0.05 + 0.95 * 0.5 * (1.0 + math.cos(math.pi * prog))
             if lin_params:
                 opt.param_groups[0]["lr"] = args.lr * lin_lr_mult * 0.35 * mult
-                opt.param_groups[1]["lr"] = args.lr * 0.8 * mult
-                opt.param_groups[2]["lr"] = args.lr * 0.25 * mult
+                if len(opt.param_groups) > 1:
+                    opt.param_groups[1]["lr"] = args.lr * 0.8 * mult
+                if len(opt.param_groups) > 2:
+                    opt.param_groups[2]["lr"] = args.lr * 0.25 * mult
             else:
                 opt.param_groups[0]["lr"] = args.lr * 0.8 * mult
                 opt.param_groups[1]["lr"] = args.lr * 0.25 * mult
@@ -1316,60 +1428,63 @@ def main(argv: Sequence[str] | None = None) -> int:
         loss_vht = F.smooth_l1_loss(vl_pred.float(), all_vy, beta=0.15)
         total_loss = total_loss + 5.0 * loss_vht
 
-        # ---- (2) Live On-Policy Pure-AFTERSTATE GPU DAgger (`combo_w64.i16` 0.5-ply + tight 1.5-ply!) ----
-        if teacher is not None:
-            with torch.no_grad():
-                p_max, p_sum, p_emp = tables.board_stats(pool_rows)
+        # ---- (2) Live On-Policy Pure-AFTERSTATE Pool Rollout + Optional DAgger (`combo_w64.i16`) ----
+        with torch.no_grad():
+            p_max, p_sum, p_emp = tables.board_stats(pool_rows)
+            after_p, rew_p, valid_p = tables.all_4_moves(pool_rows)
+            dead_p = (~valid_p.any(dim=1)) | (p_max >= 15) | (p_sum >= rollout_max_sum)
+            if dead_p.any():
+                d_idx = dead_p.nonzero(as_tuple=False).squeeze(1)
+                n_res = d_idx.shape[0]
+                fresh = tables.reset_boards(n_res)
+                if n_res >= 4:
+                    n_inj = (n_res * 3) // 4 if pool_u64_rows is not None else ((n_res * 35) // 100)
+                    if pool_u64_rows is not None and pool_u64_rows.shape[0] > 0:
+                        inj_sel = torch.randint(0, pool_u64_rows.shape[0], (n_inj,), device=dev)
+                        fresh[:n_inj] = pool_u64_rows[inj_sel]
+                    elif f94_16k_idx is not None and (step & 1) == 0:
+                        inj_sel = f94_16k_idx[torch.randint(0, f94_16k_idx.shape[0], (n_inj,), device=dev)]
+                        fresh[:n_inj] = unpack_u64_to_rows(f94_boards_gpu[inj_sel])
+                    elif teacher is not None and teacher.init_pool_bank.shape[0] > 0:
+                        inj_sel = torch.randint(0, teacher.init_pool_bank.shape[0], (n_inj,), device=dev)
+                        fresh[:n_inj] = teacher.init_pool_bank[inj_sel]
+                pool_rows[d_idx] = fresh
                 after_p, rew_p, valid_p = tables.all_4_moves(pool_rows)
-                dead_p = (~valid_p.any(dim=1)) | (p_max >= 15) | (p_sum >= 28672)
-                if dead_p.any():
-                    d_idx = dead_p.nonzero(as_tuple=False).squeeze(1)
-                    n_res = d_idx.shape[0]
-                    fresh = tables.reset_boards(n_res)
-                    if n_res >= 4:
-                        # 35% of resets start from stratified 12k..28k states for ultra-dense Stage-1 coverage
-                        n_inj = (n_res * 35) // 100
-                        if f94_16k_idx is not None and (step & 1) == 0:
-                            inj_sel = f94_16k_idx[torch.randint(0, f94_16k_idx.shape[0], (n_inj,), device=dev)]
-                            fresh[:n_inj] = unpack_u64_to_rows(f94_boards_gpu[inj_sel])
-                        else:
-                            inj_sel = torch.randint(0, teacher.init_pool_bank.shape[0], (n_inj,), device=dev)
-                            fresh[:n_inj] = teacher.init_pool_bank[inj_sel]
-                    pool_rows[d_idx] = fresh
-                    after_p, rew_p, valid_p = tables.all_4_moves(pool_rows)
 
-                # Step student slice [0:stu_end] using pure AFTERSTATE evaluation (matches play_omega!), teacher on [stu_end:]
-                stu_end = n_student_pool if step > 300 else (args.pool_size // 2)
-                qp_all = torch.full((args.pool_size, 4), -1e30, dtype=torch.float32, device=dev)
+            stu_end = args.pool_size if teacher is None else (n_student_pool if step > 300 else (args.pool_size // 2))
+            qp_all = torch.full((args.pool_size, 4), -1e30, dtype=torch.float32, device=dev)
 
-                v_stu = valid_p[:stu_end]
-                svz_p = v_stu.nonzero(as_tuple=False)
-                sa_p = after_p[svz_p[:, 0], svz_p[:, 1]]
-                model.eval()
-                with torch.amp.autocast("cuda", dtype=torch.bfloat16):
-                    sl_p, _ = model(tables.rows_to_grid(sa_p))
-                model.train()
-                qp_all[svz_p[:, 0], svz_p[:, 1]] = sl_p.float()
+            v_stu = valid_p[:stu_end]
+            svz_p = v_stu.nonzero(as_tuple=False)
+            sa_p = after_p[svz_p[:, 0], svz_p[:, 1]]
+            model.eval()
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                sl_p, _ = model(tables.rows_to_grid(sa_p))
+            model.train()
+            qp_all[svz_p[:, 0], svz_p[:, 1]] = sl_p.float()
 
+            if teacher is not None and stu_end < args.pool_size:
                 v_tch = valid_p[stu_end:]
                 tvz_p = v_tch.nonzero(as_tuple=False)
                 ta_p = after_p[stu_end + tvz_p[:, 0], tvz_p[:, 1]]
                 tl_p = teacher.eval_after_rows(ta_p) + rew_p[stu_end + tvz_p[:, 0], tvz_p[:, 1]].float()
                 qp_all[stu_end + tvz_p[:, 0], tvz_p[:, 1]] = tl_p
 
-                exp_mask = torch.rand((args.pool_size,), device=dev) < 0.015
-                if exp_mask.any():
-                    noise = torch.rand((args.pool_size, 4), device=dev) * 1e6
-                    qp_all = torch.where(exp_mask.unsqueeze(1) & valid_p, noise, qp_all)
-                bd_p = qp_all.argmax(dim=1)
-                nxt_p = after_p[torch.arange(args.pool_size, device=dev), bd_p]
-                pool_rows = tables.spawn_random(nxt_p)
+            exp_mask = torch.rand((args.pool_size,), device=dev) < 0.015
+            if exp_mask.any():
+                noise = torch.rand((args.pool_size, 4), device=dev) * 1e6
+                qp_all = torch.where(exp_mask.unsqueeze(1) & valid_p, noise, qp_all)
+            bd_p = qp_all.argmax(dim=1)
+            nxt_p = after_p[torch.arange(args.pool_size, device=dev), bd_p]
+            pool_rows = tables.spawn_random(nxt_p)
 
-                # Sample DAgger batch heavily favoring Stage-1 (16k..28.6k) & tight boards (emp <= 4)
+        if teacher is not None:
+            with torch.no_grad():
+                # Sample DAgger batch heavily favoring Stage-1 (16k..rollout_max_sum) & tight boards (emp <= 4)
                 b_dag = args.batch_boards if not in_phase_b else max(384, args.batch_boards // 2)
                 _, p_sum2, p_emp2 = tables.board_stats(pool_rows)
                 samp_w = torch.ones((args.pool_size,), dtype=torch.float32, device=dev)
-                samp_w = samp_w + torch.where(p_emp2 <= 4, 2.5, 0.0) + torch.where(p_sum2 >= 16384, 4.0, 0.0)
+                samp_w = samp_w + torch.where(p_emp2 <= 4, 2.5, 0.0) + torch.where(p_sum2 >= 16384, 4.0, 0.0) + torch.where(p_sum2 >= 28672, 8.0, 0.0)
                 sel_d = torch.multinomial(samp_w, b_dag, replacement=False)
                 b_rows = pool_rows[sel_d]
 
@@ -1528,7 +1643,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
             with torch.no_grad():
                 _, p_sum, p_emp = tables.board_stats(pool_rows)
-                weights = torch.where((p_emp <= 4) | (p_sum >= 16384), 8.0, 0.5)
+                weights = torch.where((p_emp <= 4) | (p_sum >= 16384), 8.0, 0.5) + torch.where(p_sum >= 28672, 16.0, 0.0)
                 sel = torch.multinomial(weights, args.fvi_batch, replacement=False)
                 s_rows = pool_rows[sel]
                 s_after, _, s_valid = tables.all_4_moves(s_rows)
@@ -1552,10 +1667,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 a_tgt_all = torch.empty((sa_rows.shape[0],), dtype=torch.float32, device=dev)
                 if (~is_deep_move).any():
                     m1 = (~is_deep_move).nonzero(as_tuple=False).squeeze(1)
-                    a_tgt_all[m1] = cole_hopf_lse_backup_gpu(sa_rows[m1], tables, vht, ema_model, depth=1)
+                    a_tgt_all[m1] = cole_hopf_lse_backup_gpu(sa_rows[m1], tables, vht, ema_model, depth=1, vht_min_sum=args.vht2_min_sum)
                 if is_deep_move.any():
                     m2 = is_deep_move.nonzero(as_tuple=False).squeeze(1)
-                    a_tgt_all[m2] = cole_hopf_lse_backup_gpu(sa_rows[m2], tables, vht, ema_model, depth=2)
+                    a_tgt_all[m2] = cole_hopf_lse_backup_gpu(sa_rows[m2], tables, vht, ema_model, depth=2, vht_min_sum=args.vht2_min_sum)
 
                 q_tgt_fvi = torch.full((Bf, 4), L_FLOOR, dtype=torch.float32, device=dev)
                 q_tgt_fvi[svz[:, 0], svz[:, 1]] = a_tgt_all
@@ -1593,7 +1708,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         fvi_acc += loss_fvi_val
         n_log += 1
 
-        if step % 500 == 0 or step == args.steps:
+        if step % max(1, args.log_every) == 0 or step == args.steps:
             phase = "B-FVI" if in_phase_b else "A-DAG"
             t1_str = f"dag={100.0 * top1_acc / max(1, n_top1):.2f}%" if n_top1 > 0 else "dag=n/a"
             t1f_str = f"f94_16k={100.0 * top1_f94_acc / max(1, n_top1_f94):.2f}%" if n_top1_f94 > 0 else "f94=n/a"
@@ -1606,7 +1721,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             n_log = n_top1 = n_top1_f94 = 0
 
         if step % args.eval_every == 0 or step == args.steps:
-            ev = evaluate_model(model, tables, vht, vht_cb, vht_ls, n_games=args.eval_games)
+            ev = evaluate_model(
+                model, tables, vht, vht_cb, vht_ls,
+                n_games=args.eval_games,
+                vht_min_sum=args.vht2_min_sum,
+            )
             print(
                 f"  >>> [EVAL step {step}] VHT2 MAE={ev['vht_mae']:.4f} r={ev['vht_r']:.4f} | "
                 f"h4={ev['h4_l']:.3f} m4={ev['margin4']:+.3f} m3={ev['margin3']:+.3f} | "

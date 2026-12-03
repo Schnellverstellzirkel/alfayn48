@@ -517,7 +517,12 @@ struct SolveUnit {
 }
 
 fn tier_budget_32k(k: usize, m: u32, is_zip: bool) -> (usize, usize, u32) {
-    if is_zip {
+    let scale: usize = std::env::var("G2048_ARR_SCALE")
+        .ok()
+        .and_then(|s| s.parse::<usize>().ok())
+        .unwrap_or(1)
+        .max(1);
+    let (h, a, d): (usize, usize, u32) = if is_zip {
         let late = m >= 248;
         match k {
             2 => (20, if late { 24 } else { 12 }, 1),
@@ -569,7 +574,9 @@ fn tier_budget_32k(k: usize, m: u32, is_zip: bool) -> (usize, usize, u32) {
             8 => (128, 5000, 3),
             _ => (112, 1000, 3),
         }
-    }
+    };
+    let eff_scale = if !is_zip && k >= 5 { scale } else { 1 };
+    (h, a.saturating_mul(eff_scale).min(24000), d)
 }
 
 fn exps_from_mask(mask: u32) -> Vec<u8> {

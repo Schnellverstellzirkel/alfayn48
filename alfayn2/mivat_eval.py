@@ -441,13 +441,12 @@ def evaluate_vrs(
             outcomes_65k.append(1.0 if g.max_tile >= 65536 else 0.0)
             scores.append(float(g.final_score))
             total_plies_all += len(g.plies)
+            total_spawns_4 += sum(1 for ply in g.plies if ply.spawn_val_is4)
 
             # Fast u64 replay up to first 32768 tile (or game end) to collect exact zero-mean MIVAT plies!
             b = g.init_b0
             bsum, mx, _ = _board_sum_and_max_u64(b)
             for ply in g.plies:
-                if ply.spawn_val_is4:
-                    total_spawns_4 += 1
                 if mx >= 15:
                     break
                 nb, _ = _move_u64_fast(b, ply.direction)

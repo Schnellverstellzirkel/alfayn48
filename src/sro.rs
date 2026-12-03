@@ -1354,6 +1354,19 @@ pub struct Vht2Table {
 }
 
 impl Vht2Table {
+    pub fn empty() -> Self {
+        Self {
+            header: Vht2Header {
+                version: VHT2_VERSION,
+                num_slots: 0,
+                num_entries: 0,
+                l_floor_x100: VHT2_L_FLOOR_X100,
+                reserved: 0,
+            },
+            slots: Vec::new(),
+        }
+    }
+
     #[inline]
     pub fn num_slots(&self) -> u64 {
         self.header.num_slots
@@ -1599,6 +1612,9 @@ impl Vht2Table {
     /// Probe canonical board `cb`, returning `Some((q_u8, cmask4, log_survival))` on hit.
     #[inline]
     pub fn lookup_canon(&self, cb: u64) -> Option<(u8, u8, f32)> {
+        if self.slots.is_empty() {
+            return None;
+        }
         let mask = self.header.num_slots - 1;
         let h = mix64(cb);
         let tag20 = vht2_tag20(h);

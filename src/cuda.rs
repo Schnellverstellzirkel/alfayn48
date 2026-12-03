@@ -25,6 +25,7 @@ pub struct Cuda {
     mem_alloc_managed: unsafe extern "C" fn(*mut DevPtr, usize, c_uint) -> CuResult,
     mem_free: unsafe extern "C" fn(DevPtr) -> CuResult,
     mem_host_alloc: unsafe extern "C" fn(*mut *mut c_void, usize, c_uint) -> CuResult,
+    mem_host_get_dev_ptr: unsafe extern "C" fn(*mut DevPtr, *mut c_void, c_uint) -> CuResult,
     mem_free_host: unsafe extern "C" fn(*mut c_void) -> CuResult,
     htod: unsafe extern "C" fn(DevPtr, *const c_void, usize) -> CuResult,
     dtoh: unsafe extern "C" fn(*mut c_void, DevPtr, usize) -> CuResult,
@@ -115,6 +116,7 @@ impl Cuda {
                 mem_alloc_managed: sym!(drv, "cuMemAllocManaged"),
                 mem_free: sym!(drv, "cuMemFree_v2"),
                 mem_host_alloc: sym!(drv, "cuMemHostAlloc"),
+                mem_host_get_dev_ptr: sym!(drv, "cuMemHostGetDevicePointer_v2"),
                 mem_free_host: sym!(drv, "cuMemFreeHost"),
                 htod: sym!(drv, "cuMemcpyHtoD_v2"),
                 dtoh: sym!(drv, "cuMemcpyDtoH_v2"),
@@ -213,6 +215,12 @@ impl Cuda {
             if said && r == 0 { eprintln!("cuda: {bytes} bytes found room after {:.1} s", t0.elapsed().as_secs_f64()); }
             ck(r, "alloc")?; return Ok(p); }
     }
+    pub fn try_alloc(&self, bytes: usize) -> Result<DevPtr> {
+        let mut p = 0;
+        let r = unsafe { (self.mem_alloc)(&mut p, bytes.max(1)) };
+        ck(r, "try_alloc")?;
+        Ok(p)
+    }
     pub fn alloc_managed(&self, bytes: usize) -> Result<DevPtr> {
         let mut p = 0;
         unsafe { ck((self.mem_alloc_managed)(&mut p, bytes.max(1), 1), "alloc_managed")?; }
@@ -223,6 +231,20 @@ impl Cuda {
         let mut p: *mut c_void = std::ptr::null_mut();
         unsafe { ck((self.mem_host_alloc)(&mut p, bytes.max(1), 1), "cuMemHostAlloc")?; }
         Ok(p as *mut u8)
+    }
+    /// Allocate zero-copy page-locked host memory mapped directly into GPU device address space (0 bytes GPU VRAM!).
+    pub fn alloc_host_mapped(&self, bytes: usize) -> Result<(*mut u8, DevPtr)> {
+        let mut hp: *mut c_void = std::ptr::null_mut();
+        let mut dp: DevPtr = 0;
+        // CU_MEMHOSTALLOC_PORTABLE (1) | CU_MEMHOSTALLOC_DEVICEMAP (2) = 3
+        unsafe {
+            ck((self.mem_host_alloc)(&mut hp, bytes.max(1), 3), "cuMemHostAlloc(DEVICEMAP)")?;
+            if let Err(e) = ck((self.mem_host_get_dev_ptr)(&mut dp, hp, 0), "cuMemHostGetDevicePointer") {
+                (self.mem_free_host)(hp);
+                return Err(e);
+            }
+        }
+        Ok((hp as *mut u8, dp))
     }
     pub fn free_pinned(&self, ptr: *mut u8) {
         if !ptr.is_null() {
@@ -275,4 +297,73 @@ fn libc_flags() -> c_int { 0x00002 | 0x00100 } // RTLD_NOW | RTLD_GLOBAL
 #[macro_export]
 macro_rules! args {
     ($($x:expr),* $(,)?) => { [$( &$x as *const _ as *mut std::ffi::c_void ),*] };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_nvrtc_dag_player_and_td_compile() {
+        let cu = match Cuda::open() {
+            Ok(c) => c,
+            Err(_) => return,
+        };
+        let dag_src = format!(
+            "{}\n{}",
+            include_str!("../kernels/gdr1_device.cuh"),
+            include_str!("../kernels/dag_player.cu")
+        );
+        let ks = cu
+            .compile(&dag_src, &["sngp_cprob_search", "sngp_eval_lin6_only"], &[])
+            .expect("dag_player.cu must compile cleanly via NVRTC");
+        eprintln!(
+            "NVRTC dag_player.cu OK: sngp_cprob_search regs={:?}, sngp_eval_lin6_only regs={:?}",
+            cu.regs(&ks[0]),
+            cu.regs(&ks[1])
+        );
+
+        let td_src = include_str!("../kernels/td.cu")
+            .replace("#include \"board.cuh\"", include_str!("../kernels/board.cuh"))
+            .replace("#include \"gdr1_device.cuh\"", include_str!("../kernels/gdr1_device.cuh"));
+        let td_opts = [
+            "-DREWARD=4",
+            "-DTS=6",
+            "-DPATS={0,1,2,4,5,6,4,5,6,7,8,9,0,1,2,3,4,5,2,3,4,5,6,9,0,1,2,5,9,10,3,4,5,6,7,8,1,3,4,5,6,7,0,1,4,8,9,10,0,1,2,3,4,7,0,1,2,3,5,6,0,1,2,4,5,8,4,5,6,7,9,10,0,1,2,5,6,9,0,1,2,4,8,9,0,1,5,6,9,10,1,2,5,6,9,10}",
+            "-DNP=20",
+            "-DNP6=16",
+            "-DHAS_REL8",
+            "-DR8_MULT=2.0f",
+            "-DSTAGES=11",
+            "-DLATEONLY",
+            "-DSROUND",
+            "-DWINK=(300000.0f)",
+            "-DVHT2_BOUNDARY",
+            "-DVHT2_MINSUM=32512u",
+            "-DEXPL",
+            "-DEXPL_EPS=0.025f",
+            "-DEXPL_MINSUM=28672u",
+            "-DFULLW",
+            "-DTIGHT=3",
+            "-DSUMSPLIT=24576,28672,30720,31744",
+            "-DTMAP=1,2,3,4,5,6,7,8,9,10",
+            "-DPOOLCROSS",
+            "-DPOOLBASE=1024",
+        ];
+        let ktd = cu
+            .compile(&td_src, &["td_run"], &td_opts)
+            .expect("td.cu (GDR1 + EXPL_MINSUM + FULLW) must compile cleanly via NVRTC");
+        eprintln!("NVRTC td.cu (Job 14 FULLW+GDR1+EXPL_MINSUM) OK: td_run regs={:?}", cu.regs(&ktd[0]));
+
+        let blku_src = include_str!("../kernels/blku_gpu.cu")
+            .replace("#include \"board.cuh\"", include_str!("../kernels/board.cuh"));
+        let kblku = cu
+            .compile(&blku_src, &["uni_pass_a_u16", "uni_pass_v_u16"], &["--fmad=false"])
+            .expect("blku_gpu.cu (--fmad=false) must compile cleanly via NVRTC");
+        eprintln!(
+            "NVRTC blku_gpu.cu OK: pass_a regs={:?}, pass_v regs={:?}",
+            cu.regs(&kblku[0]),
+            cu.regs(&kblku[1])
+        );
+    }
 }

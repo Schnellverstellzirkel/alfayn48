@@ -1,6 +1,6 @@
 //! TD(0) n-tuple training on the GPU. Usage: train_gpu NAME SECONDS [games] [alpha] [atomic 0/1] [steps/launch]
 //! Writes runs/NAME.csv (one row per ~5 s window) and weights/NAME.bin.
-use g2048::{args, board::*, cuda::Cuda};
+use g2048::{args, board::*, cuda::Cuda, gdr1::{Gdr1RankerFlat, Gdr1Table}};
 use std::io::Write;
 use std::time::Instant;
 
@@ -16,21 +16,31 @@ fn main() -> anyhow::Result<()> {
     let atomic = a.get(5).map(|s| s == "1").unwrap_or(false);
     let steps: i32 = a.get(6).map(|s| s.parse().unwrap()).unwrap_or(64);
     let cu = Cuda::open()?;
-    let src = include_str!("../../kernels/td.cu").replace("#include \"board.cuh\"", include_str!("../../kernels/board.cuh"));
+    let src = include_str!("../../kernels/td.cu")
+        .replace("#include \"board.cuh\"", include_str!("../../kernels/board.cuh"))
+        .replace("#include \"gdr1_device.cuh\"", include_str!("../../kernels/gdr1_device.cuh"));
     let reward: u32 = a.get(7).map(|s| s.parse().unwrap()).unwrap_or(0);
     let rdef = format!("-DREWARD={reward}");
     let mut opts: Vec<&str> = if atomic { vec!["-DATOMIC"] } else { vec![] };
     opts.push(&rdef);
     // network: G2048_NET=4x6 (default) or 8x6 (TDL2048 patterns, hex cell labels row-major)
     let net = std::env::var("G2048_NET").unwrap_or("4x6".into());
+    let has_rel8 = net == "16x6+4x8r";
     let pats: &[&str] = if net == "8x6" { &["012456", "456789", "012345", "234569", "01259a", "345678", "134567", "01489a"] }
+                        else if net == "16x6" || net == "16x6+4x8r" {
+                            &[
+                                "012456", "456789", "012345", "234569", "01259a", "345678", "134567", "01489a",
+                                "012347", "012356", "012458", "45679a", "012569", "012489", "01569a", "12569a",
+                            ]
+                        }
                         else if net == "8x5" { &["01234", "01245", "12456", "45678", "01256", "01458", "12569", "569ae"] }
                         else if net == "4x7" { &["0123456", "456789a", "0124568", "45689ad"] }
                         else { &["012345", "456789", "012456", "45689a"] };
     let ts = pats[0].len();
     let tsdef = format!("-DTS={ts}");
     opts.push(&tsdef);
-    let np = pats.len();
+    let np6 = pats.len();
+    let np = if has_rel8 { np6 + 4 } else { np6 };
     // G2048_LOWDIGIT=aaaaaaaa[:bbbbbbbb]: device layout of the tables (src/net.rs `digit_orders`). The kernel gets the
     // cells of each pattern in the device order, the tables are reordered at the load and back at every write.
     let orders: Option<Vec<Vec<usize>>> = std::env::var("G2048_LOWDIGIT").ok().map(|sp| g2048::net::digit_orders(&sp, pats.len(), ts));
@@ -38,7 +48,11 @@ fn main() -> anyhow::Result<()> {
         (0..ts).map(|k| c[orders.as_ref().map_or(k, |o| o[p][k])].to_string()).collect::<Vec<_>>() }).collect();
     let pdef = format!("-DPATS={{{}}}", cells.join(","));
     let npdef = format!("-DNP={np}");
-    opts.push(&pdef); opts.push(&npdef);
+    let np6def = format!("-DNP6={np6}");
+    opts.push(&pdef); opts.push(&npdef); opts.push(&np6def);
+    let r8_mult: f32 = std::env::var("G2048_R8_MULT").ok().map(|s| s.parse().unwrap()).unwrap_or(1.0);
+    let r8def = format!("-DR8_MULT={r8_mult:.6}f");
+    if has_rel8 { assert!(orders.is_none(), "16x6+4x8r does not support G2048_LOWDIGIT"); opts.push("-DHAS_REL8"); opts.push(&r8def); }
     let maxr = std::env::var("G2048_MAXREG").ok().map(|r| format!("-maxrregcount={r}"));
     if let Some(m) = &maxr { opts.push(m); }
     // G2048_CDEF=-DA=1,-DB: extra compiler options for diagnostics (runs/gpusweep.sh)
@@ -64,6 +78,10 @@ fn main() -> anyhow::Result<()> {
     });
     if let Some((a, b)) = &wdamp_defs { opts.push(a); opts.push(b); }
     if tc { opts.push("-DTC"); }
+    let tc_all = std::env::var("G2048_TC_ALL").is_ok();
+    if tc_all { assert!(tc, "G2048_TC_ALL needs G2048_TC"); opts.push("-DTC_ALL"); }
+    let post32k_stage = std::env::var("G2048_POST32K_STAGE").is_ok();
+    if post32k_stage { opts.push("-DPOST32K_STAGE"); }
     // G2048_DOUBLE: double learning with two copies of the weights (MATH.md Lemma 12); saves their average
     let dbl = std::env::var("G2048_DOUBLE").is_ok();
     assert!(!(dbl && tc), "G2048_DOUBLE does not support TC");
@@ -71,9 +89,11 @@ fn main() -> anyhow::Result<()> {
     let hashbits: Option<u32> = std::env::var("G2048_HASHBITS").ok().map(|s| s.parse().unwrap());
     let hbdef = hashbits.map(|h| format!("-DHASHBITS={h}"));
     if let Some(d) = &hbdef { opts.push(d); }
+    let lateonly = std::env::var("G2048_LATEONLY").is_ok();
     let t6_entries: usize = match hashbits { Some(h) => 1usize << h, None => 16usize.pow(ts as u32) };
-    let wlen0 = std::env::var("G2048_STAGES").ok().map(|s| s.parse::<usize>().unwrap()).unwrap_or(1) * pats.len() * t6_entries;
-    let wdef = format!("-DWLEN={wlen0}ULL");
+    let wlen0 = stages * np * t6_entries;
+    let wlen_dev = if lateonly { (stages - 1) * np * t6_entries } else { wlen0 };
+    let wdef = format!("-DWLEN={wlen_dev}ULL");
     if dbl { opts.push("-DDOUBLE"); opts.push(&wdef); }
     // G2048_SIB = m: one afterstate the player did not take gets a one-step update at m times the rate (kernels/td.cu)
     let sib: Option<f32> = std::env::var("G2048_SIB").ok().map(|s| s.parse().unwrap());
@@ -81,10 +101,18 @@ fn main() -> anyhow::Result<()> {
     if sib.is_some() { assert!(!dbl, "G2048_SIB does not support G2048_DOUBLE"); opts.push("-DSIB"); opts.push(&sibdef); }
     // G2048_SIBCLAMP=1: the sibling target is capped by the value of the best move of the same board
     if std::env::var("G2048_SIBCLAMP").is_ok() { assert!(sib.is_some()); opts.push("-DSIBCLAMP"); }
-    // G2048_EXPL = eps: in the last stage the learner plays its second best move with probability eps (kernels/td.cu)
+    // G2048_EXPL = eps: in stages >= G2048_EXPL_STAGE (default last stage) or sum >= G2048_EXPL_MINSUM play second best move with probability eps
     let expl: Option<f32> = std::env::var("G2048_EXPL").ok().map(|s| s.parse().unwrap());
     let expldef = format!("-DEXPL_EPS={:?}f", expl.unwrap_or(0.0));
-    if expl.is_some() { assert!(!dbl, "G2048_EXPL does not support G2048_DOUBLE"); opts.push("-DEXPL"); opts.push(&expldef); }
+    let expl_st_def = std::env::var("G2048_EXPL_STAGE").ok().map(|s| format!("-DEXPL_STAGE={}", s.parse::<u32>().unwrap()));
+    let expl_ms_def = std::env::var("G2048_EXPL_MINSUM").ok().map(|s| format!("-DEXPL_MINSUM={}u", s.parse::<u32>().unwrap()));
+    if expl.is_some() {
+        assert!(!dbl, "G2048_EXPL does not support G2048_DOUBLE");
+        opts.push("-DEXPL");
+        opts.push(&expldef);
+        if let Some(d) = &expl_st_def { opts.push(d); }
+        if let Some(d) = &expl_ms_def { opts.push(d); }
+    }
     // G2048_PLY3=1: the learner plays the last stage by a 3-ply search (kernels/td.cu). G2048_PLY3=sv: and the TD
     // target is the search value instead of the value of the afterstate taken.
     let ply3 = std::env::var("G2048_PLY3").ok();
@@ -96,10 +124,12 @@ fn main() -> anyhow::Result<()> {
     // G2048_WINK=K: win objective, a game ends when it makes a 32768 and that afterstate is worth K (journal 2026-11-10)
     let wk = std::env::var("G2048_WINK").ok().map(|x| format!("-DWINK=({:?}f)", x.parse::<f32>().unwrap()));
     if let Some(d) = &wk { assert!(!dbl && (reward == 0 || reward == 4)); opts.push(d); }
-    // G2048_VHT2=PATH: optional exact VHT2 Dirichlet boundary on GPU (uses exact P_vht2 * WINK!)
+    // G2048_VHT2=PATH / G2048_GDR1=PATH: optional exact Dirichlet boundary on GPU (uses exact P * WINK!)
     let vht2_path = std::env::var("G2048_VHT2").ok();
+    let gdr1_path = std::env::var("G2048_GDR1").ok();
+    let has_boundary = vht2_path.is_some() || gdr1_path.is_some();
     let vht2_minsum_def = std::env::var("G2048_VHT2_MINSUM").ok().map(|x| format!("-DVHT2_MINSUM={}u", x.parse::<u32>().unwrap()));
-    if vht2_path.is_some() { assert!(wk.is_some() && !dbl && std::env::var("G2048_LAMBDA").is_err()); opts.push("-DVHT2_BOUNDARY"); }
+    if has_boundary { assert!(wk.is_some() && !dbl && std::env::var("G2048_LAMBDA").is_err()); opts.push("-DVHT2_BOUNDARY"); }
     if let Some(d) = &vht2_minsum_def { opts.push(d); }
     // G2048_FULLW=1: full-width target (kernels/td.cu `FULLW`): the afterstate on the path learns the exact expectation
     // over all spawns of the best reward + value, about three times the reads per position
@@ -116,7 +146,7 @@ fn main() -> anyhow::Result<()> {
     let fvitop = format!("-DFVITOP={}", std::env::var("G2048_FVITOP").ok().map(|x| x.parse::<u32>().unwrap()).unwrap_or(4));
     // G2048_FVICLIP=C: the error of every student update is clipped to +-C
     let fviclip = std::env::var("G2048_FVICLIP").ok().map(|x| format!("-DFVICLIP={:?}f", x.parse::<f32>().unwrap()));
-    if fvi.is_some() { assert!(!dbl && !tc && ply3.is_none() && sib.is_none() && expl.is_none() && wk.is_none() && reward == 0); opts.push("-DFVI"); opts.push(&wdef); opts.push(&fvitop); if let Some(c) = &fviclip { opts.push(c); }
+    if fvi.is_some() { assert!(!dbl && !tc && ply3.is_none() && sib.is_none() && expl.is_none() && (reward == 0 || reward == 4)); opts.push("-DFVI"); opts.push(&wdef); opts.push(&fvitop); if let Some(c) = &fviclip { opts.push(c); }
         // G2048_FVITD=1: no regression. The student gets the plain TD update on the path of the game (with G2048_FVIPLAY=teacher: the evaluation of the teacher's 2-ply player).
         if std::env::var("G2048_FVITD").is_ok() { opts.push("-DFVITD"); } }
     // G2048_LAMBDA=l: TD(lambda) with a trace of G2048_TRACE afterstates behind the previous one (default 3), see
@@ -144,7 +174,8 @@ fn main() -> anyhow::Result<()> {
     }
     if tmapv.is_empty() && stages >= 3 && (tight.is_some() || sumsplit.is_some()) {
         let n = std::env::var("G2048_SUMSPLIT").map_or(0, |s| s.split(',').count());
-        assert_eq!(stages, 2 + n + tight.is_some() as usize, "G2048_STAGES does not match G2048_SUMSPLIT and G2048_TIGHT");
+        let p32_extra = if post32k_stage { 2 } else { 0 };
+        assert_eq!(stages, 2 + n + tight.is_some() as usize + p32_extra, "G2048_STAGES does not match G2048_SUMSPLIT and G2048_TIGHT");
     }
     // G2048_A2MASK=m: the tables whose bit is set in m learn at the rate G2048_ALPHA2 (default: the last table only)
     let a2mask = std::env::var("G2048_A2MASK").ok().map(|k| format!("-DA2MASK={}", k.parse::<u32>().unwrap()));
@@ -177,8 +208,7 @@ fn main() -> anyhow::Result<()> {
     // G2048_LATEONLY: the GPU holds the late tables only (512 MiB less). The first table stays in the host's memory for
     // the saves. No game may ever play a board of the first table: every game starts from the pool file and
     // G2048_RESTART must be 1.
-    let lateonly = std::env::var("G2048_LATEONLY").is_ok();
-    if lateonly { assert!(stages >= 2 && !dbl && !tc && fvi.is_none() && !pool_file.is_empty(), "G2048_LATEONLY needs stages, a pool file, and no DOUBLE, TC or FVI"); opts.push("-DLATEONLY"); }
+    if lateonly { assert!(stages >= 2 && !dbl && !tc && !pool_file.is_empty(), "G2048_LATEONLY needs stages, a pool file, and no DOUBLE or TC"); opts.push("-DLATEONLY"); }
     // G2048_ENDLATE: a game ends when its afterstate enters the last stage (training of the earlier stages against a
     // frozen last stage, see kernels/td.cu `ENDLATE`)
     if std::env::var("G2048_ENDLATE").is_ok() { assert!(stages >= 2 && !dbl); opts.push("-DENDLATE"); }
@@ -224,8 +254,17 @@ fn main() -> anyhow::Result<()> {
         while w.len() < wlen { let c = w[..tlen].to_vec(); w.extend_from_slice(&c); }
         w.truncate(wlen); if dbl { let c = w.clone(); w.extend_from_slice(&c); }
         if let Some(tp) = &fvi {
-            let tb = std::fs::read(tp)?; assert_eq!(tb.len(), wlen * 4, "the teacher file must hold the same network as the student");
-            w.extend(tb.chunks(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())));
+            let mut tfh = std::fs::File::open(tp)?;
+            let tflen = tfh.metadata()?.len() as usize / 4;
+            let expected_t = if lateonly { wlen_file } else { wlen };
+            assert_eq!(tflen, expected_t, "the teacher file must hold the same network as the student");
+            if lateonly {
+                use std::io::{Seek as _, SeekFrom};
+                tfh.seek(SeekFrom::Start((tlen * 4) as u64))?;
+            }
+            let base = w.len();
+            w.resize(base + wlen, 0f32);
+            { use std::io::Read as _; tfh.read_exact(unsafe { std::slice::from_raw_parts_mut(w[base..].as_mut_ptr() as *mut u8, wlen * 4) })?; }
             println!("teacher {tp}");
         }
         if let Some(o) = &orders { assert!(!w64 && !dbl && fvi.is_none() && !tc, "G2048_LOWDIGIT needs plain float32 training"); g2048::net::permute_tables(&mut w, np, ts, o, true); }
@@ -249,7 +288,7 @@ fn main() -> anyhow::Result<()> {
     let envf = |k: &str, d: f64| std::env::var(k).ok().map(|s| s.parse::<f64>().unwrap()).unwrap_or(d);
     let mut ema: Option<Ema> = None;
     if let Ok(ep) = std::env::var("G2048_EMA") {
-        assert!(!w64 && !dbl && fvi.is_none(), "G2048_EMA needs float32 weights and one copy");
+        assert!(!w64 && !dbl, "G2048_EMA needs float32 weights and no DOUBLE");
         let first = envf("G2048_EMA_FIRST", 1.0) as usize;
         assert!(first >= lateoff && first < stages);
         let np_ = format!("{ep}.n");
@@ -299,8 +338,8 @@ fn main() -> anyhow::Result<()> {
     let pool_size: i32 = if restart_p > 0.0 { 65536 } else { 0 };
     // TC accumulators (error sum E, absolute error sum A), one per weight
     let ws = if w64 { 8 } else { 4 };
-    // with stages, TC runs on the last stage only, so E and A hold one stage
-    let elen = wlen / stages;
+    // with stages, TC runs on the last stage only unless G2048_TC_ALL is set
+    let elen = if tc_all { wlen } else { wlen / stages };
     let (de, da) = if tc { (cu.alloc(elen * ws)?, cu.alloc(elen * ws)?) } else { (cu.alloc(8)?, cu.alloc(8)?) };
     if tc { cu.zero(de, elen * ws)?; cu.zero(da, elen * ws)?; }
     let dpool = cu.alloc(65536 * 8)?; let dpn = cu.alloc(4)?; cu.zero(dpn, 4)?;
@@ -311,18 +350,120 @@ fn main() -> anyhow::Result<()> {
         println!("pool file: {} boards", pool_file.len());
     }
     let dh = cu.alloc(n * trace * 8)?; cu.zero(dh, n * trace * 8)?;
+    let mut _vht_host_ptr: *mut u8 = std::ptr::null_mut();
     let (dvht, vht_mask): (u64, u64) = if let Some(ref vp) = vht2_path {
-        let raw = std::fs::read(vp)?;
-        assert!(raw.len() >= 32 && &raw[0..4] == b"VHT2", "invalid VHT2 file {vp}");
-        let n_slots = u64::from_le_bytes(raw[8..16].try_into().unwrap());
-        let n_entries = u64::from_le_bytes(raw[16..24].try_into().unwrap());
-        assert_eq!(raw.len() as u64, 32 + 4 * n_slots);
-        let dptr = cu.alloc((n_slots * 4) as usize)?;
-        cu.upload(dptr, &raw[32..])?;
-        println!("VHT2 boundary: {vp} ({n_entries} / {n_slots} slots)");
-        (dptr, n_slots - 1)
+        use std::io::Read as _;
+        let mut f = std::fs::File::open(vp)?;
+        let flen = f.metadata()?.len();
+        let mut hdr = [0u8; 32];
+        f.read_exact(&mut hdr)?;
+        assert!(flen >= 32 && &hdr[0..4] == b"VHT2", "invalid VHT2 file {vp}");
+        let n_slots = u64::from_le_bytes(hdr[8..16].try_into().unwrap());
+        let n_entries = u64::from_le_bytes(hdr[16..24].try_into().unwrap());
+        let nbytes = (n_slots * 4) as usize;
+        assert_eq!(flen, 32 + nbytes as u64);
+        let force_host = std::env::var("G2048_VHT2_HOST").map(|v| v != "0").unwrap_or(false);
+        let vram_ptr = if force_host { None } else { cu.try_alloc(nbytes).ok() };
+        if let Some(dptr) = vram_ptr {
+            let mut chunk = vec![0u8; 64 * 1024 * 1024];
+            let mut off = 0usize;
+            while off < nbytes {
+                let take = (nbytes - off).min(chunk.len());
+                f.read_exact(&mut chunk[..take])?;
+                cu.upload(dptr + off as u64, &chunk[..take])?;
+                off += take;
+            }
+            println!("VHT2 boundary (GPU VRAM): {vp} ({n_entries} / {n_slots} slots, {:.2} GiB)", nbytes as f64 / (1024.0 * 1024.0 * 1024.0));
+            (dptr, n_slots - 1)
+        } else {
+            let (hp, dp) = cu.alloc_host_mapped(nbytes)?;
+            _vht_host_ptr = hp;
+            let dst = unsafe { std::slice::from_raw_parts_mut(hp, nbytes) };
+            let mut off = 0usize;
+            while off < nbytes {
+                let take = (nbytes - off).min(64 * 1024 * 1024);
+                f.read_exact(&mut dst[off..off + take])?;
+                off += take;
+            }
+            println!("VHT2 boundary (zero-copy host-mapped, 0 GiB VRAM): {vp} ({n_entries} / {n_slots} slots, {:.2} GiB)", nbytes as f64 / (1024.0 * 1024.0 * 1024.0));
+            (dp, n_slots - 1)
+        }
     } else {
         (0u64, 0u64)
+    };
+    let dgdr: u64 = if let Some(ref gp) = gdr1_path {
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct Gdr1GpuMetaRaw {
+            g: u32, smin: u32, smax: u32, nfams: u32, hcap: u32, hmask: u32, total_arrs: u32, all_smin: u32,
+            hkeys: u64, hvals: u64, fam_cs: u64, fam_nfree: u64, fam_nl: u64, fam_nl_core: u64, fam_fm_base: u64,
+            fam_loff: u64, arr_fm: u64, hs_chunk: u64, idx_chunk: u64, r_m: u64, r_w: u64, r_t_off: u64, r_pre_off: u64,
+            r_t_pool: u64, r_pre_pool: u64, data: u64,
+        }
+        let force_gdr_host = std::env::var("G2048_GDR1_HOST").map(|v| v != "0").unwrap_or(false);
+        let mut pinned_dp: Option<u64> = None;
+        let mut gdr = if force_gdr_host {
+            Gdr1Table::open_into_buf(gp, |sz| {
+                let (hp, dp) = cu.alloc_host_mapped(sz.max(4)).map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, format!("{e:?}")))?;
+                pinned_dp = Some(dp);
+                Ok(hp)
+            })?
+        } else {
+            Gdr1Table::open(gp)?
+        };
+        if let Ok(sm) = std::env::var("G2048_GDR1_SMAX") {
+            let cap: u64 = sm.parse().expect("G2048_GDR1_SMAX u64");
+            if cap < gdr.smax { gdr.smax = cap; }
+        }
+        let rk = Gdr1RankerFlat::build(gdr.g, gdr.hcap);
+        let nf = gdr.fams.len();
+        let fam_cs: Vec<u32> = gdr.fams.iter().map(|f| f.cs as u32).collect();
+        let fam_nfree: Vec<u32> = gdr.fams.iter().map(|f| f.n_free as u32).collect();
+        let fam_nl: Vec<u32> = gdr.fams.iter().map(|f| f.nl as u32).collect();
+        let fam_nl_core: Vec<u32> = gdr.fams.iter().map(|f| f.nl_core as u32).collect();
+        let fam_fm_base: Vec<u32> = gdr.fams.iter().map(|f| f.fm_base as u32).collect();
+        let mut fam_loff = Vec::with_capacity(nf * (gdr.hcap + 1));
+        for f in &gdr.fams { fam_loff.extend_from_slice(&f.layer_off); }
+        let (d_data, gdr_where) = if let Some(dp) = pinned_dp {
+            (dp, "zero-copy host-mapped (direct stream)")
+        } else if let Ok(p) = cu.try_alloc(gdr.data.len().max(4)) {
+            cu.upload(p, &gdr.data)?;
+            (p, "GPU VRAM")
+        } else {
+            let (hp, dp) = cu.alloc_host_mapped(gdr.data.len().max(4))?;
+            unsafe { std::ptr::copy_nonoverlapping(gdr.data.as_ptr(), hp, gdr.data.len()); }
+            (dp, "zero-copy host-mapped")
+        };
+        let d_hkeys = cu.alloc(gdr.hkeys.len() * 8)?; cu.upload(d_hkeys, &gdr.hkeys)?;
+        let d_hvals = cu.alloc(gdr.hvals.len() * 4)?; cu.upload(d_hvals, &gdr.hvals)?;
+        let d_fcs = cu.alloc(fam_cs.len() * 4)?; cu.upload(d_fcs, &fam_cs)?;
+        let d_fnf = cu.alloc(fam_nfree.len() * 4)?; cu.upload(d_fnf, &fam_nfree)?;
+        let d_fnl = cu.alloc(fam_nl.len() * 4)?; cu.upload(d_fnl, &fam_nl)?;
+        let d_fnlc = cu.alloc(fam_nl_core.len() * 4)?; cu.upload(d_fnlc, &fam_nl_core)?;
+        let d_ffm = cu.alloc(fam_fm_base.len() * 4)?; cu.upload(d_ffm, &fam_fm_base)?;
+        let d_floff = cu.alloc(fam_loff.len() * 8)?; cu.upload(d_floff, &fam_loff)?;
+        let d_afm = cu.alloc(gdr.arr_fm.len() * 8)?; cu.upload(d_afm, &gdr.arr_fm)?;
+        let d_hs = cu.alloc(rk.hs_chunk.len() * 2)?; cu.upload(d_hs, &rk.hs_chunk)?;
+        let d_idx = cu.alloc(rk.idx_chunk.len() * 4)?; cu.upload(d_idx, &rk.idx_chunk)?;
+        let d_rm = cu.alloc(rk.r_m.len() * 4)?; cu.upload(d_rm, &rk.r_m)?;
+        let d_rw = cu.alloc(rk.r_w.len() * 4)?; cu.upload(d_rw, &rk.r_w)?;
+        let d_rto = cu.alloc(rk.r_t_off.len() * 4)?; cu.upload(d_rto, &rk.r_t_off)?;
+        let d_rpo = cu.alloc(rk.r_pre_off.len() * 4)?; cu.upload(d_rpo, &rk.r_pre_off)?;
+        let d_rtp = cu.alloc(rk.r_t_pool.len().max(1) * 8)?; cu.upload(d_rtp, &rk.r_t_pool)?;
+        let d_rpp = cu.alloc(rk.r_pre_pool.len().max(1) * 8)?; cu.upload(d_rpp, &rk.r_pre_pool)?;
+        let meta = Gdr1GpuMetaRaw {
+            g: gdr.g as u32, smin: gdr.smin as u32, smax: gdr.smax as u32, nfams: nf as u32,
+            hcap: gdr.hcap as u32, hmask: gdr.hmask as u32, total_arrs: gdr.arr_fm.len() as u32, all_smin: gdr.all_smin as u32,
+            hkeys: d_hkeys, hvals: d_hvals, fam_cs: d_fcs, fam_nfree: d_fnf, fam_nl: d_fnl, fam_nl_core: d_fnlc,
+            fam_fm_base: d_ffm, fam_loff: d_floff, arr_fm: d_afm, hs_chunk: d_hs, idx_chunk: d_idx,
+            r_m: d_rm, r_w: d_rw, r_t_off: d_rto, r_pre_off: d_rpo, r_t_pool: d_rtp, r_pre_pool: d_rpp, data: d_data,
+        };
+        let d_meta = cu.alloc(std::mem::size_of::<Gdr1GpuMetaRaw>())?;
+        cu.upload(d_meta, &[meta])?;
+        println!("GDR1 boundary ({gdr_where}): {gp} ({} states, {:.2} GiB, sums {}..={})", gdr.data.len(), gdr.data.len() as f64 / (1024.0 * 1024.0 * 1024.0), gdr.smin, gdr.smax);
+        d_meta
+    } else {
+        0u64
     };
     std::fs::create_dir_all("runs")?; std::fs::create_dir_all("weights")?;
     let mut csv = std::fs::OpenOptions::new().create(true).append(true).open(format!("runs/{name}.csv"))?;
@@ -369,8 +510,8 @@ fn main() -> anyhow::Result<()> {
         let restart_p: f32 = if warming { restart_1 } else { restart_2 };
         if lam.is_some() {
             cu.launch(k, grid, blk, shm, &mut args!(dg, dw, ds, steps, alpha, dtl, dtr, dsl, dsr, ni, learn, dpool, dpn, pool_size, restart_p, pool_exp, alpha2_mult, de, da, dh))?;
-        } else if vht2_path.is_some() {
-            cu.launch(k, grid, blk, shm, &mut args!(dg, dw, ds, steps, alpha, dtl, dtr, dsl, dsr, ni, learn, dpool, dpn, pool_size, restart_p, pool_exp, alpha2_mult, de, da, dvht, vht_mask))?;
+        } else if has_boundary {
+            cu.launch(k, grid, blk, shm, &mut args!(dg, dw, ds, steps, alpha, dtl, dtr, dsl, dsr, ni, learn, dpool, dpn, pool_size, restart_p, pool_exp, alpha2_mult, de, da, dvht, vht_mask, dgdr))?;
         } else {
             cu.launch(k, grid, blk, shm, &mut args!(dg, dw, ds, steps, alpha, dtl, dtr, dsl, dsr, ni, learn, dpool, dpn, pool_size, restart_p, pool_exp, alpha2_mult, de, da))?;
         }
@@ -401,6 +542,9 @@ fn main() -> anyhow::Result<()> {
             // a rank run adds: sum of gap, sum of adv (over the boards where the moves differ), boards with adv > T
             let line = if rank.is_some() || fvi.is_some() { format!("{line},{},{},{},{}", s[24], s[25], s[26], s[27]) } else { line };
             println!("{line}"); writeln!(csv, "{line}")?;
+            if s[18] == 0 && s[19] > 1_000_000 {
+                anyhow::bail!("train_gpu: detected zero-move NaN divergence (moves=0, restarted={}); aborting immediately!", s[19]);
+            }
             last = el;
             if el - last_save > save_every { let ts = Instant::now(); save(&cu, dw, wlen, w64, dbl, &wpath, &head, &mut bg, &lay)?; eprintln!("save: the GPU waited {:.1} s", ts.elapsed().as_secs_f64()); last_save = el; }
             if let Some(&t) = snaps.first() { if el >= t { save(&cu, dw, wlen, w64, dbl, &format!("weights/{name}_t{t:.0}.bin"), &head, &mut bg, &lay)?; snaps.remove(0); } }

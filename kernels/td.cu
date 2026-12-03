@@ -1,4 +1,7 @@
 #include "board.cuh"
+#ifdef VHT2_BOUNDARY
+#include "gdr1_device.cuh"
+#endif
 // TD(0) afterstate learning of an n-tuple network, one game per thread, Hogwild updates on shared weights.
 // Network: 4 base 6-tuples x 8 board symmetries = 32 features; value = sum of their weights.
 #ifndef TS
@@ -21,23 +24,118 @@ __device__ __forceinline__ u64 flip_v(u64 b) {
 #define NP 4
 #define PATS {0,1,2,3,4,5, 4,5,6,7,8,9, 0,1,2,4,5,6, 4,5,6,8,9,10}
 #endif
-__constant__ int pats[NP * TS] = PATS;
+#ifndef NP6
+#define NP6 NP
+#endif
+__constant__ int pats[NP6 * TS] = PATS;
+#ifdef HAS_REL8
+// 4 Zero-Collision Multi-Resolution 3-Bit Relative 8-Tuples (8^8 == 2^24 == T6!):
+//   r=0: Top 2x4  {0,1,2,3,4,5,6,7}, shift=0 (ref=M:   {0, <=M-6, M-5, M-4, M-3, M-2, M-1, M})
+//   r=1: Top 2x4  {0,1,2,3,4,5,6,7}, shift=3 (ref=M-3: {0, <=M-9, M-8, M-7, M-6, M-5, M-4, >=M-3})
+//   r=2: Mid 2x4  {4,5,6,7,8,9,a,b}, shift=3 (ref=M-3: {0, <=M-9, M-8, M-7, M-6, M-5, M-4, >=M-3})
+//   r=3: L-Anchor {0,1,2,3,4,5,8,9}, shift=0 (ref=M:   {0, <=M-6, M-5, M-4, M-3, M-2, M-1, M})
+__constant__ int r8_pats[4][8] = {
+    {0, 1, 2, 3, 4, 5, 6, 7},
+    {0, 1, 2, 3, 4, 5, 6, 7},
+    {4, 5, 6, 7, 8, 9, 10, 11},
+    {0, 1, 2, 3, 4, 5, 8, 9}
+};
+__constant__ u32 r8_shifts[4] = {0u, 3u, 3u, 0u};
+__device__ __forceinline__ u32 rel3_bucket_d(u32 e, u32 ref) {
+    if (e == 0u) return 0u;
+    if (e >= ref) return 7u;
+    u32 d = ref - e;
+    return (d >= 6u) ? 1u : (7u - d);
+}
+__device__ __forceinline__ u32 pack8x3_u32(u32 x) {
+    // SWAR bit-pack: 8 4-bit nibbles (each in 0..7, MSB=0) -> 24-bit 8x3-bit index in 6 ALU ops.
+    x = (x & 0x07070707u) | ((x & 0x70707070u) >> 1);
+    x = (x & 0x003F003Fu) | ((x & 0x3F003F00u) >> 2);
+    u32 i = (x & 0x00000FFFu) | ((x & 0x0FFF0000u) >> 4);
+#ifdef HASHBITS
+    u32 h = (i * 2654435761u) ^ (i >> 11);
+    return h & ((1u << HASHBITS) - 1u);
+#else
+    return i;
+#endif
+}
+__device__ __forceinline__ void quantize_rel8_boards(u64 b, u64 &bq0, u64 &bq3) {
+    u32 mx = 6u;
+    #pragma unroll
+    for (int c = 0; c < 16; c++) {
+        u32 e = (u32)((b >> (4 * c)) & 0xFu);
+        if (e > mx) mx = e;
+    }
+    if (mx > 14u) mx = 14u;
+    u32 ref0 = mx;
+    u32 ref3 = (mx > 3u) ? (mx - 3u) : 6u;
+    if (ref3 < 6u) ref3 = 6u;
+    u64 q0 = 0ULL, q3 = 0ULL;
+    #pragma unroll
+    for (int c = 0; c < 16; c++) {
+        u32 e = (u32)((b >> (4 * c)) & 0xFu);
+        if (e > 14u) e = 14u;
+        q0 |= (u64)rel3_bucket_d(e, ref0) << (4 * c);
+        q3 |= (u64)rel3_bucket_d(e, ref3) << (4 * c);
+    }
+    bq0 = q0;
+    bq3 = q3;
+}
+__device__ __forceinline__ u32 idx_r8_swar(u64 q0, u64 q3, int r) {
+    u32 w;
+    if (r == 0) w = (u32)q0;
+    else if (r == 1) w = (u32)q3;
+    else if (r == 2) w = (u32)(q3 >> 16);
+    else w = (u32)(q0 & 0x00FFFFFFULL) | ((u32)((q0 >> 32) & 0xFFULL) << 24);
+    return pack8x3_u32(w);
+}
+__device__ __forceinline__ u32 idx_one_r8(u64 x, int r, u32 mx) {
+    u32 sh = r8_shifts[r];
+    u32 ref = (mx > sh) ? (mx - sh) : 6u;
+    if (ref < 6u) ref = 6u;
+    u32 i = 0u;
+    #pragma unroll
+    for (int j = 0; j < 8; j++) {
+        u32 e = (u32)((x >> (4 * r8_pats[r][j])) & 0xFu);
+        if (e > 14u) e = 14u;
+        i |= rel3_bucket_d(e, ref) << (3 * j);
+    }
+#ifdef HASHBITS
+    u32 h = (i * 2654435761u) ^ (i >> 11);
+    return h & ((1u << HASHBITS) - 1u);
+#else
+    return i;
+#endif
+}
+#endif
+__device__ __forceinline__ u32 idx_one_6(u64 x, int p) {
+    u32 i = 0u;
+    #pragma unroll
+    for (int j = 0; j < TS; j++) i |= (u32)((x >> (4 * pats[p * TS + j])) & 0xF) << (4 * j);
+#ifdef HASHBITS
+    u32 h = (i * 2654435761u) ^ (i >> 11);
+    return h & ((1u << HASHBITS) - 1u);
+#elif defined(IDXMASK)
+    return i & IDXMASK;
+#else
+    return i;
+#endif
+}
 // the NP tuple indices of one oriented board
 __device__ __forceinline__ void idx4(u64 x, u32 *o) {
     #pragma unroll
-    for (int p = 0; p < NP; p++) {
-        u32 i = 0;
-        #pragma unroll
-        for (int j = 0; j < TS; j++) i |= (u32)((x >> (4 * pats[p * TS + j])) & 0xF) << (4 * j);
-#ifdef HASHBITS
-        u32 h = (i * 2654435761u) ^ (i >> 11);
-        o[p] = h & ((1u << HASHBITS) - 1u);
-#elif defined(IDXMASK)
-        o[p] = i & IDXMASK;   // diagnostic only (G2048_CDEF): every lookup lands in a few rows, so the run shows the speed without cache misses
-#else
-        o[p] = i;
-#endif
+    for (int p = 0; p < NP6; p++) o[p] = idx_one_6(x, p);
+#ifdef HAS_REL8
+    u32 mx = 6u;
+    #pragma unroll
+    for (int c = 0; c < 16; c++) {
+        u32 e = (u32)((x >> (4 * c)) & 0xFu);
+        if (e > mx) mx = e;
     }
+    if (mx > 14u) mx = 14u;
+    #pragma unroll
+    for (int r = 0; r < 4; r++) o[NP6 + r] = idx_one_r8(x, r, mx);
+#endif
 }
 __device__ __forceinline__ void syms(u64 b, u64 *s) {
     u64 t = transpose(b);
@@ -56,8 +154,8 @@ __device__ __forceinline__ int stage_of(u64 b) {
     return 0;
 #else
     u32 mx = 0;
-    #pragma unroll
     u32 has13 = 0, ne = 0, ts = 0;
+    #pragma unroll
     for (int i = 0; i < 16; i++) { u32 e = (u32)((b >> (4 * i)) & 0xF); mx = max(mx, e); has13 |= (e == STAGE_EXP - 1); ne += (e == 0); ts += e ? (1u << e) : 0u; }
 #if STAGES >= 3
 #if defined(SUMSPLIT) || defined(TIGHT)
@@ -72,7 +170,11 @@ __device__ __forceinline__ int stage_of(u64 b) {
     // uses the last table. The number of empty cells is a fact about the whole board that no 6-cell pattern sees.
     // STAGES must be 2 + the number of S_i + 1 if TIGHT is set (checked by the host programs).
     if (mx < STAGE_EXP) return 0;
+#ifdef POST32K_STAGE
+    if (mx > STAGE_EXP) return (ts >= 49152u) ? (STAGES - 1) : (STAGES - 2);
+#else
     if (mx > STAGE_EXP) return 1;
+#endif
 #if defined(TMAP)
     // TMAP=o_0,...,o_n,t_0,...,t_n (n = number of S_i): any layout of the late tables. The band k of a board is the
     // number of S_i at or below its tile sum. An open board of band k uses table o_k, a tight board (at most TIGHT
@@ -163,12 +265,32 @@ __device__ __forceinline__ u64 tsumd(u64 b) { u64 ts = 0; for (int i = 0; i < 16
 __device__ __forceinline__ float value(const WT *__restrict__ W0, u64 b) {
 #ifdef LATEONLY
     // gpu_eval loaded only the late tables of a multi-stage file: every board of the run holds a 2^STAGE_EXP or more
-    const WT *W = W0 + (size_t)(stage_of(b) - 1) * NP * T6;
+    int st_v = stage_of(b) - 1;
+    if (st_v < 0) st_v = 0;
+    const WT *W = W0 + (size_t)st_v * NP * T6;
 #else
     const WT *W = W0 + (size_t)stage_of(b) * NP * T6;
 #endif
-    u64 s[8]; syms(b, s);
     WT v = 0;
+#ifdef HAS_REL8
+    u64 bq0, bq3;
+    quantize_rel8_boards(b, bq0, bq3);
+    u64 cb = b, cq0 = bq0, cq3 = bq3;
+    #pragma unroll 1
+    for (int k = 0; k < 8; k++) {
+        if (k == 4) { cb = transpose(b); cq0 = transpose(bq0); cq3 = transpose(bq3); }
+        u64 sk  = (k & 2) ? flip_v(cb)  : cb;  if (k & 1) sk  = flip_h(sk);
+        u64 q0k = (k & 2) ? flip_v(cq0) : cq0; if (k & 1) q0k = flip_h(q0k);
+        u64 q3k = (k & 2) ? flip_v(cq3) : cq3; if (k & 1) q3k = flip_h(q3k);
+        #pragma unroll 1
+        for (int t = 0; t < NP6; t++) v += LOADW(&W[t * T6 + idx_one_6(sk, t)]);
+        v += LOADW(&W[(NP6 + 0) * T6 + pack8x3_u32((u32)q0k)]);
+        v += LOADW(&W[(NP6 + 1) * T6 + pack8x3_u32((u32)q3k)]);
+        v += LOADW(&W[(NP6 + 2) * T6 + pack8x3_u32((u32)(q3k >> 16))]);
+        v += LOADW(&W[(NP6 + 3) * T6 + pack8x3_u32((u32)(q0k & 0x00FFFFFFULL) | ((u32)((q0k >> 32) & 0xFFULL) << 24))]);
+    }
+#else
+    u64 s[8]; syms(b, s);
     // (2026-11-11: issuing the 8 * NP loads before the first use changes nothing, 23.08 against 23.18 M positions
     // per second. The kernel is bound by the misses of the L2 cache, runs/gpusweep.txt and runs/gbench.txt)
     #pragma unroll
@@ -177,6 +299,7 @@ __device__ __forceinline__ float value(const WT *__restrict__ W0, u64 b) {
         #pragma unroll
         for (int t = 0; t < NP; t++) v += LOADW(&W[t * T6 + o[t]]);
     }
+#endif
     return (float)v;
 }
 #ifndef A2MASK
@@ -209,13 +332,18 @@ __device__ __forceinline__ float sround(float w, float d, u32 &h) {
 }
 #endif
 __device__ __forceinline__ void update(WT *W0, u64 b, float d, float alpha2_mult, u32 salt = 0) {
+    if (!isfinite(d)) return;
+    d = fminf(fmaxf(d, -200.0f), 200.0f);
     int st = stage_of(b);
+    if (st < LATEOFF) return;
     WT *W = W0 + (size_t)(st - LATEOFF) * NP * T6;
     if (st > 0 && ((A2MASK >> st) & 1)) {
         if (alpha2_mult == 0.f) return;
         d *= alpha2_mult;   // G2048_ALPHA2 sets the rate of the tables of A2MASK (default: the last)
     }
+#ifndef HAS_REL8
     u64 s[8]; syms(b, s);
+#endif
 #ifdef WDAMP
     float mean_w = 0.f;
     #pragma unroll
@@ -241,6 +369,41 @@ __device__ __forceinline__ void update(WT *W0, u64 b, float d, float alpha2_mult
 #if defined(SROUND) && !defined(W64)
     u32 h = (salt ^ (u32)b ^ (u32)(b >> 32) ^ __float_as_uint(d)) * 2654435761u + 1u;
 #endif
+#ifdef HAS_REL8
+#ifndef R8_MULT
+#define R8_MULT 1.0f
+#endif
+    u64 bq0, bq3;
+    quantize_rel8_boards(b, bq0, bq3);
+    u64 cb = b, cq0 = bq0, cq3 = bq3;
+    #pragma unroll 1
+    for (int k = 0; k < 8; k++) {
+        if (k == 4) { cb = transpose(b); cq0 = transpose(bq0); cq3 = transpose(bq3); }
+        u64 sk  = (k & 2) ? flip_v(cb)  : cb;  if (k & 1) sk  = flip_h(sk);
+        u64 q0k = (k & 2) ? flip_v(cq0) : cq0; if (k & 1) q0k = flip_h(q0k);
+        u64 q3k = (k & 2) ? flip_v(cq3) : cq3; if (k & 1) q3k = flip_h(q3k);
+        #pragma unroll 1
+        for (int t = 0; t < NP; t++) {
+            u32 idx = (t < NP6) ? idx_one_6(sk, t) : idx_r8_swar(q0k, q3k, t - NP6);
+            float step = (t < NP6) ? d : fminf(fmaxf(d * R8_MULT, -200.0f), 200.0f);
+#if defined(SROUND) && !defined(W64)
+            float *p = &W[t * T6 + idx];
+            float dd = sround(*p, step, h);
+#ifdef ATOMIC
+            atomicAdd(p, dd);
+#else
+            *p += dd;
+#endif
+#else
+#ifdef ATOMIC
+            atomicAdd(&W[t * T6 + idx], (WT)step);
+#else
+            W[t * T6 + idx] += step;
+#endif
+#endif
+        }
+    }
+#else
     #pragma unroll
     for (int k = 0; k < 8; k++) {
         u32 o[NP]; idx4(s[k], o);
@@ -281,14 +444,22 @@ __device__ __forceinline__ void update(WT *W0, u64 b, float d, float alpha2_mult
 #endif
         }
     }
+#endif
 }
 // temporal coherence (Beal and Smith; Jaskowski 2018): each weight's own rate = |sum of its errors| / sum of |errors|
 // E and A are WT too: a float32 sum of |errors| stops counting errors below 2^-24 of itself (MATH.md Lemma 14)
 __device__ __forceinline__ void update_tc(WT *W0, WT *E, WT *A, u64 b, float delta, float alpha, float alpha2_mult) {
     int st = stage_of(b);
+#ifndef TC_ALL
     // with stages, TC runs on the last stage only (E and A hold one stage); earlier stages get the plain update
     if (STAGES > 1 && st != STAGES - 1) { update(W0, b, alpha * delta, alpha2_mult); return; }
-    WT *W = W0 + (size_t)(st - LATEOFF) * NP * T6;
+#endif
+    size_t st_off = (size_t)(st - LATEOFF) * NP * T6;
+    WT *W = W0 + st_off;
+#ifdef TC_ALL
+    E += st_off;
+    A += st_off;
+#endif
     if (st > 0) alpha *= alpha2_mult;   // G2048_ALPHA2 is the TC base rate of the last stage
     float ad = fabsf(delta);
     u64 s[8]; syms(b, s);
@@ -350,9 +521,9 @@ __device__ __forceinline__ u64 move_s(u64 b, int dir, u32 &score, const u16 *tl,
 #define B2W(W, a) b2(W, a, tl, tr, sl, sr)
 #endif
 #if defined(VHT2_BOUNDARY) && defined(WINK)
-#define B1W_VHT(W, a, vs, vm) (WON(a) ? (float)(WINK) : b1(W, a, tl, tr, sl, sr, vs, vm))
+#define B1W_VHT(W, a, vs, vm, gm) (WON(a) ? (float)(WINK) : b1(W, a, tl, tr, sl, sr, vs, vm, gm))
 #else
-#define B1W_VHT(W, a, vs, vm) B1W(W, a)
+#define B1W_VHT(W, a, vs, vm, gm) B1W(W, a)
 #endif
 #ifdef VHT2_BOUNDARY
 __device__ __forceinline__ u64 vht2_mix64(u64 x) {
@@ -364,7 +535,7 @@ __device__ __forceinline__ u64 vht2_mix64(u64 x) {
 #ifndef VHT2_MINSUM
 #define VHT2_MINSUM 32256u
 #endif
-__device__ __forceinline__ bool vht2_lookup_prob(const u32 *__restrict__ slots, u64 mask, u64 b, float &p_out) {
+__device__ __forceinline__ bool vht2_lookup_prob(const u32 *__restrict__ slots, u64 mask, const Gdr1GpuMeta *__restrict__ gdr_meta, u64 b, float &p_out) {
     u32 mx = 0, ts = 0;
     #pragma unroll
     for (int i = 0; i < 16; i++) {
@@ -372,7 +543,17 @@ __device__ __forceinline__ bool vht2_lookup_prob(const u32 *__restrict__ slots, 
         if (e > mx) mx = e;
         if (e) ts += (1u << e);
     }
-    if (mx != 14u || ts < (u32)(VHT2_MINSUM) || ts > 33280u) return false;
+    if (mx != 14u) return false;
+    if (gdr_meta != nullptr) {
+        unsigned char qg = 0u;
+        if (gdr1_probe_q_u64(*gdr_meta, b, qg)) {
+            if (qg == 255u) p_out = 1.0f;
+            else if (qg == 0u) p_out = 0.0f;
+            else { float d = (255.0f - (float)qg) * (1.0f / 255.0f); p_out = 1.0f - d * d; }
+            return true;
+        }
+    }
+    if (slots == nullptr || ts < (u32)(VHT2_MINSUM) || ts > 33280u) return false;
     u64 s[8]; syms(b, s);
     u64 cb = s[0];
     #pragma unroll
@@ -401,7 +582,7 @@ __device__ __forceinline__ bool vht2_lookup_prob(const u32 *__restrict__ slots, 
 // reward + V after the spawn (0 where no move is left). An afterstate always has an empty cell.
 __device__ __noinline__ float b1(const WT *W, u64 a, const u16 *tl, const u16 *tr, const u32 *sl, const u32 *sr
 #if defined(VHT2_BOUNDARY) && defined(WINK)
-                                 , const u32 *vht_slots = nullptr, u64 vht_mask = 0ULL
+                                 , const u32 *vht_slots = nullptr, u64 vht_mask = 0ULL, const Gdr1GpuMeta *gdr_meta = nullptr
 #endif
                                  ) {
     float sum = 0.f; int ne = 0;
@@ -412,7 +593,7 @@ __device__ __noinline__ float b1(const WT *W, u64 a, const u16 *tl, const u16 *t
             u64 b = a | ((u64)tile << (4 * c));
 #if defined(VHT2_BOUNDARY) && defined(WINK)
             float pv_ = 0.f;
-            if (vht_slots && vht2_lookup_prob(vht_slots, vht_mask, b, pv_)) {
+            if ((vht_slots || gdr_meta) && vht2_lookup_prob(vht_slots, vht_mask, gdr_meta, b, pv_)) {
                 sum += (tile == 1 ? 0.9f : 0.1f) * ((REWARD == 4) ? (pv_ * (float)(WINK)) : (pv_ * ((float)(WINK) + 65408.0f)));
                 continue;
             }
@@ -497,7 +678,7 @@ extern "C" __global__ void td_run(Game *games, WT *W, unsigned long long *stats,
                                   , u64 *hist
 #endif
 #ifdef VHT2_BOUNDARY
-                                  , const u32 *vht_slots, u64 vht_mask
+                                  , const u32 *vht_slots, u64 vht_mask, const Gdr1GpuMeta *gdr_meta
 #endif
                                   ) {
     int id = blockIdx.x * blockDim.x + threadIdx.x;
@@ -516,7 +697,7 @@ extern "C" __global__ void td_run(Game *games, WT *W, unsigned long long *stats,
 #if defined(VHT2_BOUNDARY) && defined(WINK)
         {
             float p_vht = 0.f;
-            if (g.prev && vht2_lookup_prob(vht_slots, vht_mask, g.b, p_vht)) {
+            if (g.prev && vht2_lookup_prob(vht_slots, vht_mask, gdr_meta, g.b, p_vht)) {
                 WT *WA_v = W;
                 if (learn & 1) {
                     float vht_tgt = (REWARD == 4) ? (p_vht * (float)(WINK)) : (p_vht * ((float)(WINK) + 65408.0f));
@@ -637,7 +818,7 @@ extern "C" __global__ void td_run(Game *games, WT *W, unsigned long long *stats,
             // r + B1(afterstate). The games are then the games of the search player, and the values the network learns
             // are the values of that stronger player (journal 2026-11-10).
 #if defined(VHT2_BOUNDARY) && defined(WINK)
-            float va = srch ? ((learn & 8) ? B2W(WA, a) : B1W_VHT(WA, a, vht_slots, vht_mask)) : VALW(WA, a), v = rr + va;
+            float va = srch ? ((learn & 8) ? B2W(WA, a) : B1W_VHT(WA, a, vht_slots, vht_mask, gdr_meta)) : VALW(WA, a), v = rr + va;
 #else
             float va = srch ? ((learn & 8) ? B2W(WA, a) : B1W(WA, a)) : VALW(WA, a), v = rr + va;
 #endif
@@ -652,14 +833,18 @@ extern "C" __global__ void td_run(Game *games, WT *W, unsigned long long *stats,
 #endif
 #ifdef RANK
             if (rank) {
-                float sb = rr + B1W(WA, a);
+                float sb = rr + B1W_VHT(WA, a, vht_slots, vht_mask, gdr_meta);
                 k_s[k_n] = sb; k_as[k_n++] = a;
                 if (sb > k_best) { k_best = sb; k_v1 = v; k_a = a; k_r = r; }
             }
 #endif
 #ifdef FVI
             if (fvi) {
-                float t = b1(WTE, a, tl, tr, sl, sr);
+#if defined(VHT2_BOUNDARY) && defined(WINK)
+                float t = B1W_VHT(WTE, a, vht_slots, vht_mask, gdr_meta);
+#else
+                float t = B1W(WTE, a);
+#endif
                 f_a[f_n] = a; f_t[f_n] = t; f_v[f_n++] = v;
                 if (rr + t > f_best) { f_best = rr + t; f_ba = a; f_br = r; }
             }
@@ -700,20 +885,23 @@ extern "C" __global__ void td_run(Game *games, WT *W, unsigned long long *stats,
             // cannot reach then pulls on the shared weights with a bounded force.
             for (int i = 0; i < f_n; i++)
                 if (FVITOP >= 4 || f_a[i] == ba || (FVITOP >= 2 && i == i2) || (FVITOP == 0 && f_a[i] == f_ba)) {
+#ifdef WINK
+                    if (WON(f_a[i])) continue;
+#endif
                     float e = f_t[i] - value(WA, f_a[i]);
                     if (f_a[i] == f_ba) atomicAdd(&stats[24], (u64)fabsf(e)); else { atomicAdd(&stats[25], (u64)fabsf(e)); atomicAdd(&stats[26], 1ULL); }
 #ifdef FVICLIP
                     e = fminf(fmaxf(e, -(float)(FVICLIP)), (float)(FVICLIP));
 #endif
 #ifndef FVITD
-                    if (learn & 1) update(WA, f_a[i], alpha * e, alpha2_mult);
+                    if (learn & 1) update(WA, f_a[i], alpha * e, alpha2_mult, (u32)(g.rng >> 16));
 #endif
                 }
             atomicAdd(&stats[27], 1ULL);
             if (f_ba != ba) atomicAdd(&stats[23], 1ULL);   // boards where the student's move is not the teacher's 2-ply move
             if ((learn & 16) && f_ba) { ba = f_ba; br = f_br; }
 #ifdef FVITD
-            if (ba) best = (float)br + value(WA, ba);   // on-policy target: the student's value of the afterstate the game takes
+            if (ba) best = (REWARD == 4 ? 0.f : (float)br) + VALW(WA, ba);   // on-policy target: the student's value of the afterstate the game takes
 #endif
         }
 #endif
@@ -804,7 +992,7 @@ extern "C" __global__ void td_run(Game *games, WT *W, unsigned long long *stats,
             // full-width target (journal 2026-11-13): the exact expectation over the spawns of the afterstate on the
             // path, in place of the one spawn that happened. Same expected update as plain TD, less variance.
 #if defined(VHT2_BOUNDARY) && defined(WINK)
-            float dl = b1(WA, g.prev, tl, tr, sl, sr, vht_slots, vht_mask) - PV(g);
+            float dl = b1(WA, g.prev, tl, tr, sl, sr, vht_slots, vht_mask, gdr_meta) - PV(g);
 #else
             float dl = b1(WA, g.prev, tl, tr, sl, sr) - PV(g);
 #endif
@@ -888,7 +1076,17 @@ extern "C" __global__ void td_run(Game *games, WT *W, unsigned long long *stats,
         }
 #endif
 #ifdef EXPL
-        if ((learn & 1) && ea && IN_LATE(g.b)) {
+#ifdef EXPL_MINSUM
+        u32 expl_s_ = 0u;
+        #pragma unroll
+        for (int ei_ = 0; ei_ < 16; ei_++) { u32 ee_ = (u32)((g.b >> (4 * ei_)) & 0xFu); if (ee_) expl_s_ += (1u << ee_); }
+        if ((learn & 1) && ea && expl_s_ >= (u32)(EXPL_MINSUM)) {
+#else
+#ifndef EXPL_STAGE
+#define EXPL_STAGE (STAGES - 1)
+#endif
+        if ((learn & 1) && ea && stage_of(g.b) >= (EXPL_STAGE)) {
+#endif
             u64 re = rng_next(g.rng);
             if ((float)(re >> 40) * (1.0f / 16777216.0f) < EXPL_EPS) { ba = ea; br = er; }
         }

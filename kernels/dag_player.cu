@@ -73,6 +73,25 @@ __device__ __constant__ u8 C_TUPLE6[8][6] = {
     {0, 1, 4, 8, 9, 10},
 };
 
+__device__ __constant__ u8 C_TUPLE16X6[16][6] = {
+    {0, 1, 2, 4, 5, 6},
+    {4, 5, 6, 7, 8, 9},
+    {0, 1, 2, 3, 4, 5},
+    {2, 3, 4, 5, 6, 9},
+    {0, 1, 2, 5, 9, 10},
+    {3, 4, 5, 6, 7, 8},
+    {1, 3, 4, 5, 6, 7},
+    {0, 1, 4, 8, 9, 10},
+    {0, 1, 2, 3, 4, 7},
+    {0, 1, 2, 3, 5, 6},
+    {0, 1, 2, 4, 5, 8},
+    {4, 5, 6, 7, 9, 10},
+    {0, 1, 2, 5, 6, 9},
+    {0, 1, 2, 4, 8, 9},
+    {0, 1, 5, 6, 9, 10},
+    {1, 2, 5, 6, 9, 10},
+};
+
 __device__ __constant__ u64 C_PRIMES8[8] = {
     1654435761ULL,
     1246822519ULL,
@@ -247,26 +266,102 @@ __device__ __forceinline__ float cal36_wtot_to_prob(float w_tot, float tsum_c14)
     return p_raw;
 }
 
-__device__ __forceinline__ float cal35_wtot_to_prob(float w_tot, float tsum_c14) {
-    // Smooth, 100% continuous (NO 16k cliff, NO VHT2 cliff), 100% merge-invariant calibration:
-    //   v_adj(s) = w_tot + 3.20 - 1.20e-4 * s (equals 0 at V=0 terminal, positive affine in V+Phi)
-    //   v_ref(s) tracks empirical median v_adj across 0..32512 so typical living boards stay ~0.85!
-    float s = fminf(fmaxf(tsum_c14, 0.0f), 32768.0f);
-    float v_adj = w_tot + 3.20f - 1.20e-4f * s;
-    float v_ref;
-    if (s <= 28672.0f) {
-        v_ref = 3.80f - 8.4751674e-5f * s;
-    } else if (s <= 30720.0f) {
-        v_ref = 1.37f;
+__device__ __forceinline__ u32 unpack_u16_to_15(u16 u) {
+    return (((u32)u & 0x8000u) >> 1) | ((u32)u & 0x3FFFu);
+}
+
+static constexpr u64 LIN38_N14 = 7529536ULL;
+static constexpr u64 LIN38_N15 = 11390625ULL;
+static constexpr u64 LIN38_S1_OFF = 36141774ULL;
+static constexpr u64 LIN38_S2_OFF = 72283548ULL;
+
+__device__ __forceinline__ float lin41_lookup_val(
+    const u16 *__restrict__ lin6_w,
+    int st41,
+    int pat,
+    const u8 es[6],
+    float A41,
+    float B41
+) {
+    u64 b41 = (st41 == 0) ? 14ULL : 15ULL;
+    u64 c41 = b41 - 1ULL;
+    u64 lsz41 = (st41 == 0) ? 7529536ULL : 11390625ULL;
+    u64 pbase41 = (st41 == 0) ? 0ULL : ((st41 == 1) ? 30118144ULL : 75680644ULL);
+    u64 idx = (u64)pat * lsz41;
+    u64 p = 1ULL;
+    #pragma unroll
+    for (int j = 0; j < 6; j++) {
+        u64 ej = (u64)es[j];
+        if (ej > c41) ej = c41;
+        idx += ej * p;
+        p *= b41;
+    }
+    u16 raw = __ldg(&lin6_w[pbase41 + (idx >> 1)]);
+    int u = (idx & 1ULL) ? ((raw >> 7) & 0x7F) : (raw & 0x7F);
+    float q = (float)(u - 64);
+    return 0.5f * A41 * (__expf(B41 * q) - __expf(-B41 * q));
+}
+
+__device__ __forceinline__ float lin38_lookup_val(
+    const u16 *__restrict__ lin6_w,
+    int st3,
+    int pat,
+    const u8 es[6]
+) {
+    if (st3 < 2) {
+        u64 k = 0ULL;
+        u64 p = 1ULL;
+        #pragma unroll
+        for (int j = 0; j < 6; j++) {
+            u64 e = (u64)es[j];
+            if (st3 == 1) { if (e >= 14ULL) e = 13ULL; }
+            else if (e > 13ULL) { e = 13ULL; }
+            k += e * p;
+            p *= 14ULL;
+        }
+        u64 idx = (u64)pat * LIN38_N14 + k;
+        u64 g = idx / 5ULL;
+        u32 rem = (u32)(idx % 5ULL);
+        const u16 *base = lin6_w + (st3 == 1 ? LIN38_S1_OFF : 0ULL);
+        u64 w0 = (u64)unpack_u16_to_15(__ldg(&base[g * 3ULL + 0ULL]));
+        u64 w1 = (u64)unpack_u16_to_15(__ldg(&base[g * 3ULL + 1ULL]));
+        u64 w2 = (u64)unpack_u16_to_15(__ldg(&base[g * 3ULL + 2ULL]));
+        u64 acc = w0 | (w1 << 15) | (w2 << 30);
+        int q = (int)((acc >> (9u * rem)) & 0x1FFULL) - 255;
+        if (q == 0) return 0.0f;
+        float aq = (float)(q < 0 ? -q : q) * (1.0f / 42.0f);
+        float v = 0.005779347933568f * (expf(aq) - 1.0f);
+        return (q < 0) ? -v : v;
     } else {
-        float u = (s - 30720.0f) * (1.0f / 2048.0f);
-        v_ref = 1.37f + 0.65f * u * u;
+        u64 k = 0ULL;
+        u64 p = 1ULL;
+        #pragma unroll
+        for (int j = 0; j < 6; j++) {
+            u64 e = (u64)es[j];
+            if (e > 14ULL) e = 14ULL;
+            k += e * p;
+            p *= 15ULL;
+        }
+        u64 idx = (u64)pat * LIN38_N15 + k;
+        u64 g = idx / 3ULL;
+        u32 rem = (u32)(idx % 3ULL);
+        const u16 *base = lin6_w + LIN38_S2_OFF;
+        u32 w0 = unpack_u16_to_15(__ldg(&base[g * 2ULL + 0ULL]));
+        u32 w1 = unpack_u16_to_15(__ldg(&base[g * 2ULL + 1ULL]));
+        u32 acc = w0 | (w1 << 15);
+        int q = (int)((acc >> (10u * rem)) & 0x3FFu) - 511;
+        if (q == 0) return 0.0f;
+        float aq = (float)(q < 0 ? -q : q) * (1.0f / 64.0f);
+        float v = 0.003406650938606f * (expf(aq) - 1.0f);
+        return (q < 0) ? -v : v;
     }
-    float p_raw = 0.78f * (v_adj / v_ref);
-    if (p_raw > 0.94f) {
-        return 0.94f + 0.05f * tanhf((p_raw - 0.94f) * (1.0f / 0.05f));
-    }
-    return p_raw;
+}
+
+__device__ __forceinline__ float cal35_wtot_to_prob(float w_tot, float tsum_c14) {
+    // Exact positive-affine merge-invariant mapping: p = (V(b) + Phi(b)) / 1,000,000.
+    // ZERO s-dependent v_ref(s) distortion, ZERO tanh saturation -> mathematically exact Bellman expectimax!
+    (void)tsum_c14;
+    return fminf(0.999f, fmaxf(1e-5f, (w_tot + 3.20f) * 0.10f));
 }
 
 __device__ __forceinline__ int stage_of_11(int max_e, u32 tsum, int empty_cnt) {
@@ -289,6 +384,54 @@ __device__ __forceinline__ int stage_of_8late(int max_e, u32 tsum, int empty_cnt
 // Kernel 1: Extract full D4-invariant SymNGP-v2 input features (BF16) + linear logit (FP32)
 // Grid: (B + 127) / 128, Block: 128 (1 thread per board)
 // ---------------------------------------------------------------------------
+__device__ __constant__ u8 C_REL8_PATS[4][8] = {
+    {0, 1, 2, 3, 4, 5, 6, 7},
+    {0, 1, 2, 3, 4, 5, 6, 7},
+    {4, 5, 6, 7, 8, 9, 10, 11},
+    {0, 1, 2, 3, 4, 5, 8, 9}
+};
+__device__ __constant__ u8 C_REL8_SHIFTS[4] = {0, 3, 3, 0};
+
+__device__ __forceinline__ float eval_rel8_49(
+    const u8 cells[16],
+    int max_e,
+    int st43,
+    const u16 *__restrict__ lin6_w
+) {
+    u32 mx = (max_e < 6) ? 6u : ((max_e > 14) ? 14u : (u32)max_e);
+    u32 ref0 = mx;
+    u32 ref3 = (mx > 3u) ? (mx - 3u) : 6u;
+    if (ref3 < 6u) ref3 = 6u;
+    u8 q0[16], q3[16];
+    #pragma unroll
+    for (int i = 0; i < 16; i++) {
+        u32 e = (u32)cells[i];
+        if (e > 14u) e = 14u;
+        q0[i] = (u8)((e == 0u) ? 0u : ((e >= ref0) ? 7u : ((ref0 - e >= 6u) ? 1u : (7u - (ref0 - e)))));
+        q3[i] = (u8)((e == 0u) ? 0u : ((e >= ref3) ? 7u : ((ref3 - e >= 6u) ? 1u : (7u - (ref3 - e)))));
+    }
+    u64 stage_base = 3705236288ULL + (u64)st43 * 67108864ULL; // 60236288 + 2*10*182250000 + st*4*2^24
+    float acc = 0.0f;
+    #pragma unroll
+    for (int r = 0; r < 4; r++) {
+        const u8 *qr = (r == 0 || r == 3) ? q0 : q3;
+        u64 rbase = stage_base + ((u64)r << 24);
+        #pragma unroll
+        for (int s = 0; s < 8; s++) {
+            u32 idx = ((u32)qr[C_D4_PERMS[s][C_REL8_PATS[r][0]]])
+                    | ((u32)qr[C_D4_PERMS[s][C_REL8_PATS[r][1]]] << 3)
+                    | ((u32)qr[C_D4_PERMS[s][C_REL8_PATS[r][2]]] << 6)
+                    | ((u32)qr[C_D4_PERMS[s][C_REL8_PATS[r][3]]] << 9)
+                    | ((u32)qr[C_D4_PERMS[s][C_REL8_PATS[r][4]]] << 12)
+                    | ((u32)qr[C_D4_PERMS[s][C_REL8_PATS[r][5]]] << 15)
+                    | ((u32)qr[C_D4_PERMS[s][C_REL8_PATS[r][6]]] << 18)
+                    | ((u32)qr[C_D4_PERMS[s][C_REL8_PATS[r][7]]] << 21);
+            acc += bf16_to_f32(__ldg(&lin6_w[rbase + (u64)idx]));
+        }
+    }
+    return acc;
+}
+
 extern "C" __global__ void sngp_extract_features(
     const u64 *__restrict__ boards,
     int B,
@@ -328,7 +471,7 @@ extern "C" __global__ void sngp_extract_features(
             empty_cnt++;
         } else {
             tsum += (float)(1u << e);
-            u8 ep = ((lin_bits == 32 || lin_bits == 33 || lin_bits == 35 || lin_bits == 36) && e > 14u) ? 14u : e;
+            u8 ep = ((lin_bits == 32 || lin_bits == 33 || lin_bits == 35 || lin_bits == 36 || lin_bits == 37 || lin_bits == 38 || lin_bits == 39 || lin_bits == 40 || lin_bits == 41 || lin_bits == 42 || lin_bits == 43 || lin_bits == 44 || lin_bits == 45 || lin_bits == 46 || lin_bits == 47 || lin_bits == 48 || lin_bits == 49) && e > 14u) ? 14u : e;
             tsum_c14 += (float)(1u << ep);
             if (ep >= 2u) phi_sum += (float)((int)(ep - 1u) * (int)(1u << ep));
             if ((int)e > max_e) max_e = (int)e;
@@ -345,15 +488,32 @@ extern "C" __global__ void sngp_extract_features(
 
     int use_var2_35 = (lin_bits == 35);
     int use_var2_36 = (lin_bits == 36);
+    int use_s3_37 = (lin_bits == 37);
+    int use_s3_38 = (lin_bits == 38);
+    int use_3s_41 = (lin_bits == 41);
+    int use_7s_42 = (lin_bits == 42);
+    int use_6s_43 = (lin_bits == 43);
+    int use_6s_44 = (lin_bits == 44 || lin_bits == 45 || lin_bits == 46);
+    int use_16x6_47 = (lin_bits == 47 || lin_bits == 48 || lin_bits == 49);
+    int use_s0_16x6_48 = (lin_bits == 48);
+    int st42 = use_7s_42 ? ((max_e < 14) ? -1 : ((max_e > 14) ? 0 : (((u32)tsum >= 28672u) + ((u32)tsum >= 30720u) + ((u32)tsum >= 31744u)))) : 0;
+    int st43 = (lin_bits == 46 || lin_bits == 47 || lin_bits == 48 || lin_bits == 49)
+        ? ((max_e < 14) ? -1 : ((max_e > 14) ? 9 : ((empty_cnt <= 3 ? 5 : 0) + (((u32)tsum >= 24576u) + ((u32)tsum >= 28672u) + ((u32)tsum >= 30720u) + ((u32)tsum >= 31744u)))))
+        : ((lin_bits == 45)
+        ? ((max_e < 14) ? -1 : ((max_e > 14) ? 0 : ((empty_cnt <= 3 ? 3 : 0) + (((u32)tsum >= 28672u) + ((u32)tsum >= 30720u)))))
+        : ((use_6s_43 || use_6s_44) ? ((max_e < 14) ? -1 : ((max_e > 14) ? 0 : (((u32)tsum >= 24576u) + ((u32)tsum >= 28672u) + ((u32)tsum >= 30720u) + ((u32)tsum >= 31744u)))) : 0));
+    int st41 = use_3s_41 ? ((max_e < 14) ? 0 : ((tsum_c14 >= 28672.0f) ? 2 : 1)) : 0;
+    float A41 = use_3s_41 ? bf16_to_f32(__ldg(&lin6_w[121243144ULL + (u64)(st41 * 4)])) : 0.0f;
+    float B41 = use_3s_41 ? bf16_to_f32(__ldg(&lin6_w[121243144ULL + (u64)(st41 * 4 + 1)])) : 0.0f;
     int use_cal33 = (lin_bits == 33);
-    int is_c33_early = (use_cal33 && max_e < 14);
+    int is_c33_early = ((use_cal33 && max_e < 14) || use_s3_37);
     int is_c33_late  = ((use_cal33 || use_var2_35 || use_var2_36) && max_e >= 14);
     int use_4x6_s3 = (lin_bits == 29 || lin_bits == 30);
     int use_z6_s14 = (lin_bits == 28 || lin_bits == 31);
-    int use_hybrid = (lin_bits == 26);
+    int use_hybrid = (lin_bits == 26 || lin_bits == 39 || lin_bits == 40);
     int use_11stage_h20 = (lin_bits == 25);
     int use_exact_2stage = (lin_bits == 24 || lin_bits == 27 || lin_bits == 32 || lin_bits == 34);
-    int use_phi_fp32 = (lin_bits == 26 || lin_bits == 27 || lin_bits == 28 || lin_bits == 29 || lin_bits == 32 || lin_bits == 33 || lin_bits == 35 || lin_bits == 36);
+    int use_phi_fp32 = (lin_bits == 26 || lin_bits == 27 || lin_bits == 28 || lin_bits == 29 || lin_bits == 32 || lin_bits == 33 || lin_bits == 35 || lin_bits == 36 || lin_bits == 37 || lin_bits == 38 || (lin_bits == 39 && max_e < 14) || lin_bits == 40);
     int use_exact_base15 = (lin_bits == 23);
     int is_z6_early = (use_z6_s14 && max_e < 14);
     int is_z6_late  = (use_z6_s14 && max_e >= 14);
@@ -363,6 +523,7 @@ extern "C" __global__ void sngp_extract_features(
     int use_h20 = (use_11stage_h20 || is_hyb_late);
     int use_exact_base = (use_exact_2stage || use_exact_base15 || is_hyb_early || use_z6_s14 || use_4x6_s3 || is_c33_late);
     int is_s1 = (max_e >= 13);
+    int st3  = (use_s3_37 || use_s3_38) ? ((max_e >= 14) ? (((seen_mask >> 13) & 1u) ? 2 : 1) : 0) : 0;
     int st11 = use_11stage_h20 ? stage_of_11(max_e, (u32)tsum, empty_cnt) : 0;
     int st8  = is_hyb_late ? stage_of_8late(max_e, (u32)tsum, empty_cnt) : 0;
     u64 lin_size = use_h20 ? (1ULL << 20)
@@ -371,11 +532,12 @@ extern "C" __global__ void sngp_extract_features(
                  : ((is_z6_late || is_c33_late) ? 11390625ULL
                  : (use_exact_2stage ? (is_s1 ? 11390625ULL : 4826809ULL)
                  : (use_exact_base15 ? 11390625ULL : (1ULL << lin_bits))))));
-    u64 lin_stage_base = use_11stage_h20 ? ((u64)st11 * (8ULL << 20))
+    u64 lin_stage_base = use_s3_37 ? ((u64)st3 * (8ULL << 22))
+                       : (use_11stage_h20 ? ((u64)st11 * (8ULL << 20))
                        : (is_hyb_late ? (60236288ULL + (u64)(st8 - 1) * (8ULL << 20))
                        : (is_c33_late ? LIN33_S1_OFF
                        : (is_z6_late ? 30118144ULL
-                       : ((use_exact_2stage && is_s1) ? 38614472ULL : 0ULL))));
+                       : ((use_exact_2stage && is_s1) ? 38614472ULL : 0ULL)))));
     u64 lin_mask = lin_size - 1ULL;
     u64 emb_size = 1ULL << emb_bits;
     u64 emb_mask = emb_size - 1ULL;
@@ -431,27 +593,116 @@ extern "C" __global__ void sngp_extract_features(
             }
             u64 h = (k * prime) ^ (k >> 11);
             if (!use_4x6_lin) {
-                u64 lidx;
-                if (use_var2_35 || use_var2_36) {
+                if (use_16x6_47) {
+                    if (st43 < 0) {
+                        if (use_s0_16x6_48) {
+                            u64 k14 = 0ULL, p14 = 1ULL;
+                            #pragma unroll
+                            for (int j = 0; j < 6; j++) { u64 ej = (k >> (4 * j)) & 0xFULL; if (ej > 13ULL) ej = 13ULL; k14 += ej * p14; p14 *= 14ULL; }
+                            u64 pidx0 = 2ULL * ((u64)pat * 7529536ULL + k14);
+                            lin6_acc += __uint_as_float((u32)__ldg(&lin6_w[pidx0]) | ((u32)__ldg(&lin6_w[pidx0 + 1ULL]) << 16));
+                            u64 k14b = 0ULL, p14b = 1ULL;
+                            #pragma unroll
+                            for (int j = 0; j < 6; j++) { u64 ej = (u64)cells[C_D4_PERMS[s][C_TUPLE16X6[pat + 8][j]]]; if (ej > 13ULL) ej = 13ULL; k14b += ej * p14b; p14b *= 14ULL; }
+                            u64 pidx0b = 2ULL * ((u64)(pat + 8) * 7529536ULL + k14b);
+                            lin6_acc += __uint_as_float((u32)__ldg(&lin6_w[pidx0b]) | ((u32)__ldg(&lin6_w[pidx0b + 1ULL]) << 16));
+                        } else {
+                            u64 k14 = 0ULL, p14 = 1ULL;
+                            #pragma unroll
+                            for (int j = 0; j < 6; j++) { u64 ej = (k >> (4 * j)) & 0xFULL; if (ej > 13ULL) ej = 13ULL; k14 += ej * p14; p14 *= 14ULL; }
+                            lin6_acc += bf16_to_f32(__ldg(&lin6_w[(u64)pat * 7529536ULL + k14]));
+                        }
+                    } else {
+                        u64 s0_off47 = use_s0_16x6_48 ? 240945152ULL : 60236288ULL;
+                        u64 k15 = 0ULL, p15 = 1ULL;
+                        #pragma unroll
+                        for (int j = 0; j < 6; j++) { u64 ej = (k >> (4 * j)) & 0xFULL; if (ej > 14ULL) ej = 14ULL; k15 += ej * p15; p15 *= 15ULL; }
+                        u64 pidx = s0_off47 + 2ULL * (((u64)st43 * 182250000ULL) + ((u64)pat * 11390625ULL) + k15);
+                        u32 lo = (u32)__ldg(&lin6_w[pidx]);
+                        u32 hi = (u32)__ldg(&lin6_w[pidx + 1ULL]);
+                        lin6_acc += __uint_as_float(lo | (hi << 16));
+                        u64 k15b = 0ULL, p15b = 1ULL;
+                        #pragma unroll
+                        for (int j = 0; j < 6; j++) { u64 ej = (u64)cells[C_D4_PERMS[s][C_TUPLE16X6[pat + 8][j]]]; if (ej > 14ULL) ej = 14ULL; k15b += ej * p15b; p15b *= 15ULL; }
+                        u64 pidxb = s0_off47 + 2ULL * (((u64)st43 * 182250000ULL) + ((u64)(pat + 8) * 11390625ULL) + k15b);
+                        u32 lob = (u32)__ldg(&lin6_w[pidxb]);
+                        u32 hib = (u32)__ldg(&lin6_w[pidxb + 1ULL]);
+                        lin6_acc += __uint_as_float(lob | (hib << 16));
+                    }
+                } else if (use_6s_44) {
+                    if (st43 < 0) {
+                        u64 k14 = 0ULL, p14 = 1ULL;
+                        #pragma unroll
+                        for (int j = 0; j < 6; j++) { u64 ej = (k >> (4 * j)) & 0xFULL; if (ej > 13ULL) ej = 13ULL; k14 += ej * p14; p14 *= 14ULL; }
+                        lin6_acc += bf16_to_f32(__ldg(&lin6_w[(u64)pat * 7529536ULL + k14]));
+                    } else {
+                        u64 k15 = 0ULL, p15 = 1ULL;
+                        #pragma unroll
+                        for (int j = 0; j < 6; j++) { u64 ej = (k >> (4 * j)) & 0xFULL; if (ej > 14ULL) ej = 14ULL; k15 += ej * p15; p15 *= 15ULL; }
+                        u64 pidx = 60236288ULL + 2ULL * (((u64)st43 * 91125000ULL) + ((u64)pat * 11390625ULL) + k15);
+                        u32 lo = (u32)__ldg(&lin6_w[pidx]);
+                        u32 hi = (u32)__ldg(&lin6_w[pidx + 1ULL]);
+                        lin6_acc += __uint_as_float(lo | (hi << 16));
+                    }
+                } else if (use_6s_43) {
+                    u64 lidx43;
+                    if (st43 < 0) {
+                        u64 k14 = 0ULL, p14 = 1ULL;
+                        #pragma unroll
+                        for (int j = 0; j < 6; j++) { u64 ej = (k >> (4 * j)) & 0xFULL; if (ej > 13ULL) ej = 13ULL; k14 += ej * p14; p14 *= 14ULL; }
+                        lidx43 = (u64)pat * 7529536ULL + k14;
+                    } else {
+                        u64 k15 = 0ULL, p15 = 1ULL;
+                        #pragma unroll
+                        for (int j = 0; j < 6; j++) { u64 ej = (k >> (4 * j)) & 0xFULL; if (ej > 14ULL) ej = 14ULL; k15 += ej * p15; p15 *= 15ULL; }
+                        lidx43 = 60236288ULL + ((u64)st43 * 91125000ULL) + ((u64)pat * 11390625ULL) + k15;
+                    }
+                    lin6_acc += bf16_to_f32(__ldg(&lin6_w[lidx43]));
+                } else if (use_7s_42) {
+                    u64 lidx42;
+                    if (st42 < 0) {
+                        u64 k14 = 0ULL, p14 = 1ULL;
+                        #pragma unroll
+                        for (int j = 0; j < 6; j++) { u64 ej = (k >> (4 * j)) & 0xFULL; if (ej > 13ULL) ej = 13ULL; k14 += ej * p14; p14 *= 14ULL; }
+                        lidx42 = (u64)pat * 7529536ULL + k14;
+                    } else {
+                        u32 h21 = (((u32)k * 2654435761u) ^ ((u32)k >> 11)) & ((1u << 21) - 1u);
+                        lidx42 = 60236288ULL + ((u64)st42 * (8ULL << 21)) + ((u64)pat << 21) + (u64)h21;
+                    }
+                    lin6_acc += bf16_to_f32(__ldg(&lin6_w[lidx42]));
+                } else if (use_3s_41) {
                     u8 es[6];
                     #pragma unroll
-                    for (int j = 0; j < 6; j++) {
-                        u8 e = (u8)((k >> (4 * j)) & 0xFu);
-                        es[j] = (e > 14u) ? 14u : e;
-                    }
-                    lidx = use_var2_36 ? lin36_lookup_idx(pat, max_e, es) : lin35_lookup_idx(pat, max_e, es);
-                } else if (use_h20) {
-                    u32 h20 = (((u32)k * 2654435761u) ^ ((u32)k >> 11)) & 0xFFFFFu;
-                    lidx = off_lin + (u64)h20;
-                } else if (is_c33_early) {
-                    u32 h22 = (((u32)k * 2654435761u) ^ ((u32)k >> 11)) & 0x3FFFFFu;
-                    lidx = off_lin + (u64)h22;
-                } else if (use_exact_base) {
-                    lidx = off_lin + k_ex;
+                    for (int j = 0; j < 6; j++) es[j] = (u8)((k >> (4 * j)) & 0xFu);
+                    lin6_acc += lin41_lookup_val(lin6_w, st41, pat, es, A41, B41);
+                } else if (use_s3_38) {
+                    u8 es[6];
+                    #pragma unroll
+                    for (int j = 0; j < 6; j++) es[j] = (u8)((k >> (4 * j)) & 0xFu);
+                    lin6_acc += lin38_lookup_val(lin6_w, st3, pat, es);
                 } else {
-                    lidx = off_lin + (h & lin_mask);
+                    u64 lidx;
+                    if (use_var2_35 || use_var2_36) {
+                        u8 es[6];
+                        #pragma unroll
+                        for (int j = 0; j < 6; j++) {
+                            u8 e = (u8)((k >> (4 * j)) & 0xFu);
+                            es[j] = (e > 14u) ? 14u : e;
+                        }
+                        lidx = use_var2_36 ? lin36_lookup_idx(pat, max_e, es) : lin35_lookup_idx(pat, max_e, es);
+                    } else if (use_h20) {
+                        u32 h20 = (((u32)k * 2654435761u) ^ ((u32)k >> 11)) & 0xFFFFFu;
+                        lidx = off_lin + (u64)h20;
+                    } else if (is_c33_early) {
+                        u32 h22 = (((u32)k * 2654435761u) ^ ((u32)k >> 11)) & 0x3FFFFFu;
+                        lidx = off_lin + (u64)h22;
+                    } else if (use_exact_base) {
+                        lidx = off_lin + k_ex;
+                    } else {
+                        lidx = off_lin + (h & lin_mask);
+                    }
+                    lin6_acc += bf16_to_f32(__ldg(&lin6_w[lidx]));
                 }
-                lin6_acc += bf16_to_f32(__ldg(&lin6_w[lidx]));
             }
             const u16 *erow = emb6_w + (off_emb + (h & emb_mask)) * (u64)emb_dim;
             for (int d = 0; d < emb_dim; d++) {
@@ -555,8 +806,11 @@ extern "C" __global__ void sngp_extract_features(
     dst[off + 10] = f32_to_bf16(0.5f * ((dh / 12.0f) + (dv / 12.0f)) * (1.0f / 15.0f));
     dst[off + 11] = f32_to_bf16((tsum >= 28672.0f) ? 1.0f : 0.0f);
 
+    if (lin_bits == 49 && st43 >= 0) {
+        lin6_acc += eval_rel8_49(cells, max_e, st43, lin6_w);
+    }
     float phi_scale = (lin_bits == 28 || lin_bits == 29) ? 2.0e-5f : (use_phi_fp32 ? 1.0e-5f : 0.0f);
-    float base_lin = ((use_h20 || use_exact_base || is_c33_early || use_var2_35 || use_var2_36) ? lin6_acc : (lin6_acc * 0.125f))
+    float base_lin = ((use_h20 || use_exact_base || is_c33_early || use_var2_35 || use_var2_36 || use_s3_38 || use_3s_41 || use_7s_42 || use_6s_43 || use_6s_44 || use_16x6_47) ? lin6_acc : (lin6_acc * 0.125f))
                    + (phi_sum * phi_scale);
     if (lin_bits == 32) {
         base_lin = cal32_wtot_to_prob(base_lin, tsum_c14);
@@ -566,6 +820,34 @@ extern "C" __global__ void sngp_extract_features(
         base_lin = cal35_wtot_to_prob(base_lin, tsum_c14);
     } else if (lin_bits == 36) {
         base_lin = cal36_wtot_to_prob(base_lin, tsum_c14);
+    } else if (lin_bits == 37) {
+        base_lin = fminf(0.999f, fmaxf(1e-5f, base_lin * 0.10f));
+    } else if (lin_bits == 38) {
+        base_lin = fminf(0.999f, fmaxf(1e-5f, (base_lin + 3.20f) * 0.10f));
+    } else if (lin_bits == 39) {
+        base_lin = (max_e < 14)
+            ? fminf(0.49f, fmaxf(1e-5f, (base_lin + 3.20f) * 0.10f))
+            : fminf(0.9999f, fmaxf(1e-5f, base_lin));
+    } else if (lin_bits == 40) {
+        base_lin = (max_e < 14)
+            ? fminf(0.25f, fmaxf(1e-5f, (base_lin + 3.20f) * 0.05f))
+            : fminf(0.999f, fmaxf(1e-5f, base_lin * 0.10f));
+    } else if (lin_bits == 41) {
+        float phi_m = bf16_to_f32(__ldg(&lin6_w[121243144ULL + 12ULL + (u64)st41]));
+        float sc41  = bf16_to_f32(__ldg(&lin6_w[121243144ULL + (u64)(st41 * 4 + 2)]));
+        float bi41  = bf16_to_f32(__ldg(&lin6_w[121243144ULL + (u64)(st41 * 4 + 3)]));
+        float pmax  = (st41 == 0) ? 0.35f : ((st41 == 1) ? 0.999f : 0.9999f);
+        base_lin = fminf(pmax, fmaxf(1e-5f, (base_lin + phi_sum * 1.0e-5f * phi_m) * sc41 + bi41));
+    } else if (lin_bits == 42) {
+        base_lin = (max_e < 14)
+            ? fminf(0.25f, fmaxf(1e-5f, (base_lin + phi_sum * 1.0e-5f + 3.20f) * 0.05f))
+            : fminf(0.9999f, fmaxf(1e-5f, base_lin * 0.33333334f));
+    } else if (lin_bits == 43 || lin_bits == 44 || lin_bits == 45 || lin_bits == 46 || lin_bits == 47 || lin_bits == 49) {
+        base_lin = (max_e < 14)
+            ? fminf(0.25f, fmaxf(1e-5f, (base_lin + phi_sum * 1.0e-5f + 3.20f) * 0.05f))
+            : fminf(0.9999f, fmaxf(1e-5f, base_lin));
+    } else if (lin_bits == 48) {
+        base_lin = fminf(0.9999f, fmaxf(1e-5f, base_lin));
     }
     out_lin_logit[bi] = base_lin + (lin_r24_acc * 0.125f);
 }
@@ -743,7 +1025,7 @@ extern "C" __global__ void sngp_out_head(
     if (tid == 0) {
         float logit = s_h0[0] + bf16_to_f32(__ldg(&head_b[0])) + lin_logit[row];
         float aux   = s_h1[0] + bf16_to_f32(__ldg(&head_b[1]));
-        out_l[row] = (lin_bits >= 30 && lin_bits <= 36) ? prob_to_log_s(logit) : logsigmoid_clamped(logit);
+        out_l[row] = (lin_bits >= 30 && lin_bits <= 49) ? prob_to_log_s(logit) : logsigmoid_clamped(logit);
         out_s[row] = aux;
     }
 }
@@ -877,7 +1159,7 @@ __device__ __forceinline__ u64 apply_ghi_u64(u64 b) {
         u32 e = (u32)((b >> (4 * i)) & 0xFu);
         if (e > max_e) max_e = e;
         if (e == 15u) cnt15++;
-        if (e >= 7u && e <= 15u) {
+        if (e >= 1u && e <= 15u) {
             u32 bit = 1u << e;
             if (present & bit) dup |= bit;
             present |= bit;
@@ -885,10 +1167,12 @@ __device__ __forceinline__ u64 apply_ghi_u64(u64 b) {
     }
     if (max_e != 15u || cnt15 != 1u) return b;
     int gap = -1;
-    for (int e = 14; e >= 7; e--) {
+    // Full algebraic gap search down to e=1: unlocks exact G_hi projection on K=9 Boss (65,408..65,535)
+    // so K=9 boards project cleanly to max_e=14 (S10 tight specialist & post32k_home.vht2) instead of S1!
+    for (int e = 14; e >= 1; e--) {
         if (((present >> e) & 1u) == 0u) { gap = e; break; }
     }
-    if (gap < 0) return b; // K=9 boss
+    if (gap < 0) return b;
     if ((dup >> (gap + 1)) != 0u) return b; // immediate giant merge above gap
     u64 out = 0ULL;
     #pragma unroll
@@ -974,7 +1258,189 @@ __device__ __forceinline__ bool vht2_probe_u64(
     return false;
 }
 
-__device__ __noinline__ float eval_lin6_log_s(
+__device__ __forceinline__ u64 canon_u64(u64 b) {
+    u64 t = transpose_u64(b);
+    u64 fv = flip_v_u64(b);
+    u64 ftv = flip_v_u64(t);
+    u64 cb = b;
+    u64 s1 = flip_h_u64(b);   if (s1 < cb) cb = s1;
+    if (fv < cb) cb = fv;
+    u64 s3 = flip_h_u64(fv);  if (s3 < cb) cb = s3;
+    if (t < cb) cb = t;
+    u64 s5 = flip_h_u64(t);   if (s5 < cb) cb = s5;
+    if (ftv < cb) cb = ftv;
+    u64 s7 = flip_h_u64(ftv); if (s7 < cb) cb = s7;
+    return cb;
+}
+
+__device__ __forceinline__ u64 ld_u64_cg(const u64 *ptr) {
+    u64 v;
+    asm volatile("ld.global.cg.u64 %0, [%1];" : "=l"(v) : "l"(ptr));
+    return v;
+}
+
+__device__ __forceinline__ void st_u64_cg(u64 *ptr, u64 v) {
+    asm volatile("st.global.cg.u64 [%0], %1;" :: "l"(ptr), "l"(v));
+}
+
+__device__ __forceinline__ u32 pack8x3_u32_dp(u32 x) {
+    x = (x & 0x07070707u) | ((x & 0x70707070u) >> 1);
+    x = (x & 0x003F003Fu) | ((x & 0x3F003F00u) >> 2);
+    return (x & 0x00000FFFu) | ((x & 0x0FFF0000u) >> 4);
+}
+
+__device__ __forceinline__ float eval_rel8_49_u64(
+    u64 b14,
+    int max_e,
+    int st43,
+    const u16 *__restrict__ lin6_w
+) {
+    u32 mx = (max_e < 6) ? 6u : ((max_e > 14) ? 14u : (u32)max_e);
+    u32 ref0 = mx;
+    u32 ref3 = (mx > 3u) ? (mx - 3u) : 6u;
+    if (ref3 < 6u) ref3 = 6u;
+    u64 bq0 = 0ULL, bq3 = 0ULL;
+    #pragma unroll
+    for (int i = 0; i < 16; i++) {
+        u32 e = (u32)((b14 >> (4 * i)) & 0xFu);
+        u32 r0 = (e == 0u) ? 0u : ((e >= ref0) ? 7u : ((ref0 - e >= 6u) ? 1u : (7u - (ref0 - e))));
+        u32 r3 = (e == 0u) ? 0u : ((e >= ref3) ? 7u : ((ref3 - e >= 6u) ? 1u : (7u - (ref3 - e))));
+        bq0 |= ((u64)r0) << (4 * i);
+        bq3 |= ((u64)r3) << (4 * i);
+    }
+    u64 b0 = 3705236288ULL + (u64)st43 * 67108864ULL;
+    u64 b1 = b0 + (1ULL << 24);
+    u64 b2 = b0 + (2ULL << 24);
+    u64 b3 = b0 + (3ULL << 24);
+    float acc = 0.0f;
+    #define ACC_REL8_SYM(q0v, q3v) do { \
+        acc += bf16_to_f32(__ldg(&lin6_w[b0 + (u64)pack8x3_u32_dp((u32)(q0v))])); \
+        acc += bf16_to_f32(__ldg(&lin6_w[b1 + (u64)pack8x3_u32_dp((u32)(q3v))])); \
+        acc += bf16_to_f32(__ldg(&lin6_w[b2 + (u64)pack8x3_u32_dp((u32)((q3v) >> 16))])); \
+        acc += bf16_to_f32(__ldg(&lin6_w[b3 + (u64)pack8x3_u32_dp((u32)((q0v) & 0x00FFFFFFULL) | ((u32)(((q0v) >> 32) & 0xFFULL) << 24))])); \
+    } while (0)
+    u64 q0_fv = flip_v_u64(bq0), q3_fv = flip_v_u64(bq3);
+    ACC_REL8_SYM(bq0, bq3);
+    ACC_REL8_SYM(flip_h_u64(bq0), flip_h_u64(bq3));
+    ACC_REL8_SYM(q0_fv, q3_fv);
+    ACC_REL8_SYM(flip_h_u64(q0_fv), flip_h_u64(q3_fv));
+    u64 q0_t = transpose_u64(bq0), q3_t = transpose_u64(bq3);
+    u64 q0_tv = flip_v_u64(q0_t), q3_tv = flip_v_u64(q3_t);
+    ACC_REL8_SYM(q0_t, q3_t);
+    ACC_REL8_SYM(flip_h_u64(q0_t), flip_h_u64(q3_t));
+    ACC_REL8_SYM(q0_tv, q3_tv);
+    ACC_REL8_SYM(flip_h_u64(q0_tv), flip_h_u64(q3_tv));
+    #undef ACC_REL8_SYM
+    return acc;
+}
+
+__device__ __noinline__ float eval_lin49_core(
+    u64 b_eff,
+    int lin_bits,
+    const u16 *__restrict__ lin6_w,
+    float head_b0
+) {
+    // Zero-spill register-only evaluation: NO local byte arrays (0 LDL stack spills!).
+    // Clamp every 0xF nibble to 0xE in 4 bitwise ops (15 ^ 1 = 14).
+    u64 is15 = b_eff & (b_eff >> 1) & (b_eff >> 2) & (b_eff >> 3) & 0x1111111111111111ULL;
+    u64 b14 = b_eff ^ is15;
+    int max_e = 0;
+    int empty_cnt = 0;
+    u32 tsum = 0u;
+    float phi_sum = 0.0f;
+    #pragma unroll
+    for (int i = 0; i < 16; i++) {
+        u32 e = (u32)((b_eff >> (4 * i)) & 0xFu);
+        if (e == 0u) {
+            empty_cnt++;
+        } else {
+            tsum += (1u << e);
+            u32 ep = (e > 14u) ? 14u : e;
+            if (ep >= 2u) phi_sum += (float)((int)(ep - 1u) * (int)(1u << ep));
+            if ((int)e > max_e) max_e = (int)e;
+        }
+    }
+
+    // Precompute all 8 D4 orientations of b14 in scalar registers (0 stack spills, 16x fewer const reads!)
+    u64 s0 = b14;
+    u64 s1 = flip_h_u64(b14);
+    u64 s2 = flip_v_u64(b14);
+    u64 s3 = flip_h_u64(s2);
+    u64 s4 = transpose_u64(b14);
+    u64 s5 = flip_h_u64(s4);
+    u64 s6 = flip_v_u64(s4);
+    u64 s7 = flip_h_u64(s6);
+
+    float lin6_acc = 0.0f;
+    if (max_e < 14) {
+        #define HORNER14(sv) \
+            (((((((u32)(((sv) >> c5) & 0xFu) * 14u + (u32)(((sv) >> c4) & 0xFu)) * 14u \
+                + (u32)(((sv) >> c3) & 0xFu)) * 14u + (u32)(((sv) >> c2) & 0xFu)) * 14u \
+                + (u32)(((sv) >> c1) & 0xFu)) * 14u + (u32)(((sv) >> c0) & 0xFu)))
+        for (int pat = 0; pat < 8; pat++) {
+            u64 pbase = (u64)pat * 7529536ULL;
+            int c0 = 4 * (int)C_TUPLE6[pat][0];
+            int c1 = 4 * (int)C_TUPLE6[pat][1];
+            int c2 = 4 * (int)C_TUPLE6[pat][2];
+            int c3 = 4 * (int)C_TUPLE6[pat][3];
+            int c4 = 4 * (int)C_TUPLE6[pat][4];
+            int c5 = 4 * (int)C_TUPLE6[pat][5];
+            lin6_acc += bf16_to_f32(__ldg(&lin6_w[pbase + (u64)HORNER14(s0)]));
+            lin6_acc += bf16_to_f32(__ldg(&lin6_w[pbase + (u64)HORNER14(s1)]));
+            lin6_acc += bf16_to_f32(__ldg(&lin6_w[pbase + (u64)HORNER14(s2)]));
+            lin6_acc += bf16_to_f32(__ldg(&lin6_w[pbase + (u64)HORNER14(s3)]));
+            lin6_acc += bf16_to_f32(__ldg(&lin6_w[pbase + (u64)HORNER14(s4)]));
+            lin6_acc += bf16_to_f32(__ldg(&lin6_w[pbase + (u64)HORNER14(s5)]));
+            lin6_acc += bf16_to_f32(__ldg(&lin6_w[pbase + (u64)HORNER14(s6)]));
+            lin6_acc += bf16_to_f32(__ldg(&lin6_w[pbase + (u64)HORNER14(s7)]));
+        }
+        #undef HORNER14
+        float base_lin = fminf(0.25f, fmaxf(1e-5f, (lin6_acc + phi_sum * 1.0e-5f + 3.20f) * 0.05f));
+        return prob_to_log_s(base_lin + head_b0);
+    }
+
+    int st43 = (lin_bits == 44)
+        ? ((max_e > 14) ? 0 : (((u32)tsum >= 24576u) + ((u32)tsum >= 28672u) + ((u32)tsum >= 30720u) + ((u32)tsum >= 31744u)))
+        : ((lin_bits == 45)
+        ? ((max_e > 14) ? 0 : ((empty_cnt <= 3 ? 3 : 0) + (((u32)tsum >= 28672u) + ((u32)tsum >= 30720u))))
+        : ((max_e > 14)
+        ? 9
+        : ((empty_cnt <= 3 ? 5 : 0)
+            + (((u32)tsum >= 24576u) + ((u32)tsum >= 28672u) + ((u32)tsum >= 30720u) + ((u32)tsum >= 31744u)))));
+    // s0_off47 = 60,236,288 u16 = 120,472,576 bytes (64-byte aligned on 256B-aligned cudaMalloc)
+    const float *__restrict__ lin6_f32 = (const float *)(lin6_w + 60236288ULL);
+    int npats = (lin_bits == 44 || lin_bits == 45 || lin_bits == 46) ? 8 : 16;
+    u64 st_base = (u64)st43 * ((u64)npats * 11390625ULL);
+    #define HORNER15(sv) \
+        (((((((u32)(((sv) >> c5) & 0xFu) * 15u + (u32)(((sv) >> c4) & 0xFu)) * 15u \
+            + (u32)(((sv) >> c3) & 0xFu)) * 15u + (u32)(((sv) >> c2) & 0xFu)) * 15u \
+            + (u32)(((sv) >> c1) & 0xFu)) * 15u + (u32)(((sv) >> c0) & 0xFu)))
+    for (int pat = 0; pat < npats; pat++) {
+        u64 pbase = st_base + (u64)pat * 11390625ULL;
+        int c0 = 4 * (int)C_TUPLE16X6[pat][0];
+        int c1 = 4 * (int)C_TUPLE16X6[pat][1];
+        int c2 = 4 * (int)C_TUPLE16X6[pat][2];
+        int c3 = 4 * (int)C_TUPLE16X6[pat][3];
+        int c4 = 4 * (int)C_TUPLE16X6[pat][4];
+        int c5 = 4 * (int)C_TUPLE16X6[pat][5];
+        lin6_acc += __ldg(&lin6_f32[pbase + (u64)HORNER15(s0)]);
+        lin6_acc += __ldg(&lin6_f32[pbase + (u64)HORNER15(s1)]);
+        lin6_acc += __ldg(&lin6_f32[pbase + (u64)HORNER15(s2)]);
+        lin6_acc += __ldg(&lin6_f32[pbase + (u64)HORNER15(s3)]);
+        lin6_acc += __ldg(&lin6_f32[pbase + (u64)HORNER15(s4)]);
+        lin6_acc += __ldg(&lin6_f32[pbase + (u64)HORNER15(s5)]);
+        lin6_acc += __ldg(&lin6_f32[pbase + (u64)HORNER15(s6)]);
+        lin6_acc += __ldg(&lin6_f32[pbase + (u64)HORNER15(s7)]);
+    }
+    #undef HORNER15
+    if (lin_bits == 49) {
+        lin6_acc += eval_rel8_49_u64(b14, max_e, st43, lin6_w);
+    }
+    float base_lin = fminf(0.9999f, fmaxf(1e-5f, lin6_acc));
+    return prob_to_log_s(base_lin + head_b0);
+}
+
+__device__ __noinline__ float eval_lin6_legacy(
     u64 b_eff,
     int lin_bits,
     int r24_bits,
@@ -984,6 +1450,7 @@ __device__ __noinline__ float eval_lin6_log_s(
 ) {
     u8 cells[16];
     int max_e = 0;
+    int has13 = 0;
     int empty_cnt = 0;
     u32 tsum = 0u;
     u32 tsum_c14 = 0u;
@@ -996,24 +1463,42 @@ __device__ __noinline__ float eval_lin6_log_s(
             empty_cnt++;
         } else {
             tsum += (1u << e);
-            u8 ep = ((lin_bits == 32 || lin_bits == 33 || lin_bits == 35 || lin_bits == 36) && e > 14u) ? 14u : e;
+            u8 ep = ((lin_bits == 32 || lin_bits == 33 || lin_bits == 35 || lin_bits == 36 || lin_bits == 37 || lin_bits == 38 || lin_bits == 39 || lin_bits == 40 || lin_bits == 41 || lin_bits == 42 || lin_bits == 43 || lin_bits == 44 || lin_bits == 45 || lin_bits == 46 || lin_bits == 47 || lin_bits == 48 || lin_bits == 49) && e > 14u) ? 14u : e;
             tsum_c14 += (1u << ep);
             if (ep >= 2u) phi_sum += (float)((int)(ep - 1u) * (int)(1u << ep));
+            if (e == 13u) has13 = 1;
             if ((int)e > max_e) max_e = (int)e;
         }
     }
 
     int use_var2_35 = (lin_bits == 35);
     int use_var2_36 = (lin_bits == 36);
+    int use_s3_37 = (lin_bits == 37);
+    int use_s3_38 = (lin_bits == 38);
+    int use_3s_41 = (lin_bits == 41);
+    int use_7s_42 = (lin_bits == 42);
+    int use_6s_43 = (lin_bits == 43);
+    int use_6s_44 = (lin_bits == 44 || lin_bits == 45 || lin_bits == 46);
+    int use_16x6_47 = (lin_bits == 47 || lin_bits == 48 || lin_bits == 49);
+    int use_s0_16x6_48 = (lin_bits == 48);
+    int st42 = use_7s_42 ? ((max_e < 14) ? -1 : ((max_e > 14) ? 0 : (((u32)tsum >= 28672u) + ((u32)tsum >= 30720u) + ((u32)tsum >= 31744u)))) : 0;
+    int st43 = (lin_bits == 46 || lin_bits == 47 || lin_bits == 48 || lin_bits == 49)
+        ? ((max_e < 14) ? -1 : ((max_e > 14) ? 9 : ((empty_cnt <= 3 ? 5 : 0) + (((u32)tsum >= 24576u) + ((u32)tsum >= 28672u) + ((u32)tsum >= 30720u) + ((u32)tsum >= 31744u)))))
+        : ((lin_bits == 45)
+        ? ((max_e < 14) ? -1 : ((max_e > 14) ? 0 : ((empty_cnt <= 3 ? 3 : 0) + (((u32)tsum >= 28672u) + ((u32)tsum >= 30720u)))))
+        : ((use_6s_43 || use_6s_44) ? ((max_e < 14) ? -1 : ((max_e > 14) ? 0 : (((u32)tsum >= 24576u) + ((u32)tsum >= 28672u) + ((u32)tsum >= 30720u) + ((u32)tsum >= 31744u)))) : 0));
+    int st41 = use_3s_41 ? ((max_e < 14) ? 0 : ((tsum_c14 >= 28672.0f) ? 2 : 1)) : 0;
+    float A41 = use_3s_41 ? bf16_to_f32(__ldg(&lin6_w[121243144ULL + (u64)(st41 * 4)])) : 0.0f;
+    float B41 = use_3s_41 ? bf16_to_f32(__ldg(&lin6_w[121243144ULL + (u64)(st41 * 4 + 1)])) : 0.0f;
     int use_cal33 = (lin_bits == 33);
-    int is_c33_early = (use_cal33 && max_e < 14);
+    int is_c33_early = ((use_cal33 && max_e < 14) || use_s3_37);
     int is_c33_late  = ((use_cal33 || use_var2_35 || use_var2_36) && max_e >= 14);
     int use_4x6_s3 = (lin_bits == 29 || lin_bits == 30);
     int use_z6_s14 = (lin_bits == 28 || lin_bits == 31);
-    int use_hybrid = (lin_bits == 26);
+    int use_hybrid = (lin_bits == 26 || lin_bits == 39 || lin_bits == 40);
     int use_11stage_h20 = (lin_bits == 25);
     int use_exact_2stage = (lin_bits == 24 || lin_bits == 27 || lin_bits == 32 || lin_bits == 34);
-    int use_phi_fp32 = (lin_bits == 26 || lin_bits == 27 || lin_bits == 28 || lin_bits == 29 || lin_bits == 32 || lin_bits == 33 || lin_bits == 35 || lin_bits == 36);
+    int use_phi_fp32 = (lin_bits == 26 || lin_bits == 27 || lin_bits == 28 || lin_bits == 29 || lin_bits == 32 || lin_bits == 33 || lin_bits == 35 || lin_bits == 36 || lin_bits == 37 || lin_bits == 38 || (lin_bits == 39 && max_e < 14) || lin_bits == 40);
     int use_exact_base15 = (lin_bits == 23);
     int is_z6_early = (use_z6_s14 && max_e < 14);
     int is_z6_late  = (use_z6_s14 && max_e >= 14);
@@ -1023,6 +1508,7 @@ __device__ __noinline__ float eval_lin6_log_s(
     int use_h20 = (use_11stage_h20 || is_hyb_late);
     int use_exact_base = (use_exact_2stage || use_exact_base15 || is_hyb_early || use_z6_s14 || use_4x6_s3 || is_c33_late);
     int is_s1 = (max_e >= 13);
+    int st3  = (use_s3_37 || use_s3_38) ? ((max_e >= 14) ? (has13 ? 2 : 1) : 0) : 0;
     int st11 = use_11stage_h20 ? stage_of_11(max_e, tsum, empty_cnt) : 0;
     int st8  = is_hyb_late ? stage_of_8late(max_e, tsum, empty_cnt) : 0;
     u64 lin_size = use_h20 ? (1ULL << 20)
@@ -1031,11 +1517,12 @@ __device__ __noinline__ float eval_lin6_log_s(
                  : ((is_z6_late || is_c33_late) ? 11390625ULL
                  : (use_exact_2stage ? (is_s1 ? 11390625ULL : 4826809ULL)
                  : (use_exact_base15 ? 11390625ULL : (1ULL << lin_bits))))));
-    u64 lin_stage_base = use_11stage_h20 ? ((u64)st11 * (8ULL << 20))
+    u64 lin_stage_base = use_s3_37 ? ((u64)st3 * (8ULL << 22))
+                       : (use_11stage_h20 ? ((u64)st11 * (8ULL << 20))
                        : (is_hyb_late ? (60236288ULL + (u64)(st8 - 1) * (8ULL << 20))
                        : (is_c33_late ? LIN33_S1_OFF
                        : (is_z6_late ? 30118144ULL
-                       : ((use_exact_2stage && is_s1) ? 38614472ULL : 0ULL))));
+                       : ((use_exact_2stage && is_s1) ? 38614472ULL : 0ULL)))));
     u64 lin_mask = lin_size - 1ULL;
     u64 base_ex = (is_hyb_early || is_z6_early) ? 14ULL : ((use_exact_2stage && !is_s1) ? 13ULL : 15ULL);
     u64 cap_ex = base_ex - 1ULL;
@@ -1068,6 +1555,108 @@ __device__ __noinline__ float eval_lin6_log_s(
         u64 off_lin = lin_stage_base + (u64)pat * lin_size;
         #pragma unroll
         for (int s = 0; s < 8; s++) {
+            if (use_16x6_47) {
+                if (st43 < 0) {
+                    if (use_s0_16x6_48) {
+                        u64 k14 = 0ULL, p14 = 1ULL;
+                        #pragma unroll
+                        for (int j = 0; j < 6; j++) { u64 ej = (u64)cells[C_D4_PERMS[s][C_TUPLE16X6[pat][j]]]; if (ej > 13ULL) ej = 13ULL; k14 += ej * p14; p14 *= 14ULL; }
+                        u64 pidx0 = 2ULL * ((u64)pat * 7529536ULL + k14);
+                        lin6_acc += __uint_as_float((u32)__ldg(&lin6_w[pidx0]) | ((u32)__ldg(&lin6_w[pidx0 + 1ULL]) << 16));
+                        u64 k14b = 0ULL, p14b = 1ULL;
+                        #pragma unroll
+                        for (int j = 0; j < 6; j++) { u64 ej = (u64)cells[C_D4_PERMS[s][C_TUPLE16X6[pat + 8][j]]]; if (ej > 13ULL) ej = 13ULL; k14b += ej * p14b; p14b *= 14ULL; }
+                        u64 pidx0b = 2ULL * ((u64)(pat + 8) * 7529536ULL + k14b);
+                        lin6_acc += __uint_as_float((u32)__ldg(&lin6_w[pidx0b]) | ((u32)__ldg(&lin6_w[pidx0b + 1ULL]) << 16));
+                    } else {
+                        u64 k14 = 0ULL, p14 = 1ULL;
+                        #pragma unroll
+                        for (int j = 0; j < 6; j++) { u64 ej = (u64)cells[C_D4_PERMS[s][C_TUPLE6[pat][j]]]; if (ej > 13ULL) ej = 13ULL; k14 += ej * p14; p14 *= 14ULL; }
+                        lin6_acc += bf16_to_f32(__ldg(&lin6_w[(u64)pat * 7529536ULL + k14]));
+                    }
+                } else {
+                    u64 s0_off47 = use_s0_16x6_48 ? 240945152ULL : 60236288ULL;
+                    u64 k15 = 0ULL, p15 = 1ULL;
+                    #pragma unroll
+                    for (int j = 0; j < 6; j++) { u64 ej = (u64)cells[C_D4_PERMS[s][C_TUPLE16X6[pat][j]]]; if (ej > 14ULL) ej = 14ULL; k15 += ej * p15; p15 *= 15ULL; }
+                    u64 pidx = s0_off47 + 2ULL * (((u64)st43 * 182250000ULL) + ((u64)pat * 11390625ULL) + k15);
+                    u32 lo = (u32)__ldg(&lin6_w[pidx]);
+                    u32 hi = (u32)__ldg(&lin6_w[pidx + 1ULL]);
+                    lin6_acc += __uint_as_float(lo | (hi << 16));
+                    u64 k15b = 0ULL, p15b = 1ULL;
+                    #pragma unroll
+                    for (int j = 0; j < 6; j++) { u64 ej = (u64)cells[C_D4_PERMS[s][C_TUPLE16X6[pat + 8][j]]]; if (ej > 14ULL) ej = 14ULL; k15b += ej * p15b; p15b *= 15ULL; }
+                    u64 pidxb = s0_off47 + 2ULL * (((u64)st43 * 182250000ULL) + ((u64)(pat + 8) * 11390625ULL) + k15b);
+                    u32 lob = (u32)__ldg(&lin6_w[pidxb]);
+                    u32 hib = (u32)__ldg(&lin6_w[pidxb + 1ULL]);
+                    lin6_acc += __uint_as_float(lob | (hib << 16));
+                }
+                continue;
+            }
+            if (use_6s_44) {
+                if (st43 < 0) {
+                    u64 k14 = 0ULL, p14 = 1ULL;
+                    #pragma unroll
+                    for (int j = 0; j < 6; j++) { u64 ej = (u64)cells[C_D4_PERMS[s][C_TUPLE6[pat][j]]]; if (ej > 13ULL) ej = 13ULL; k14 += ej * p14; p14 *= 14ULL; }
+                    lin6_acc += bf16_to_f32(__ldg(&lin6_w[(u64)pat * 7529536ULL + k14]));
+                } else {
+                    u64 k15 = 0ULL, p15 = 1ULL;
+                    #pragma unroll
+                    for (int j = 0; j < 6; j++) { u64 ej = (u64)cells[C_D4_PERMS[s][C_TUPLE6[pat][j]]]; if (ej > 14ULL) ej = 14ULL; k15 += ej * p15; p15 *= 15ULL; }
+                    u64 pidx = 60236288ULL + 2ULL * (((u64)st43 * 91125000ULL) + ((u64)pat * 11390625ULL) + k15);
+                    u32 lo = (u32)__ldg(&lin6_w[pidx]);
+                    u32 hi = (u32)__ldg(&lin6_w[pidx + 1ULL]);
+                    lin6_acc += __uint_as_float(lo | (hi << 16));
+                }
+                continue;
+            }
+            if (use_6s_43) {
+                u64 lidx43;
+                if (st43 < 0) {
+                    u64 k14 = 0ULL, p14 = 1ULL;
+                    #pragma unroll
+                    for (int j = 0; j < 6; j++) { u64 ej = (u64)cells[C_D4_PERMS[s][C_TUPLE6[pat][j]]]; if (ej > 13ULL) ej = 13ULL; k14 += ej * p14; p14 *= 14ULL; }
+                    lidx43 = (u64)pat * 7529536ULL + k14;
+                } else {
+                    u64 k15 = 0ULL, p15 = 1ULL;
+                    #pragma unroll
+                    for (int j = 0; j < 6; j++) { u64 ej = (u64)cells[C_D4_PERMS[s][C_TUPLE6[pat][j]]]; if (ej > 14ULL) ej = 14ULL; k15 += ej * p15; p15 *= 15ULL; }
+                    lidx43 = 60236288ULL + ((u64)st43 * 91125000ULL) + ((u64)pat * 11390625ULL) + k15;
+                }
+                lin6_acc += bf16_to_f32(__ldg(&lin6_w[lidx43]));
+                continue;
+            }
+            if (use_7s_42) {
+                u64 lidx42;
+                if (st42 < 0) {
+                    u64 k14 = 0ULL, p14 = 1ULL;
+                    #pragma unroll
+                    for (int j = 0; j < 6; j++) { u64 ej = (u64)cells[C_D4_PERMS[s][C_TUPLE6[pat][j]]]; if (ej > 13ULL) ej = 13ULL; k14 += ej * p14; p14 *= 14ULL; }
+                    lidx42 = (u64)pat * 7529536ULL + k14;
+                } else {
+                    u32 k32 = 0u;
+                    #pragma unroll
+                    for (int j = 0; j < 6; j++) k32 |= ((u32)cells[C_D4_PERMS[s][C_TUPLE6[pat][j]]]) << (4 * j);
+                    u32 h21 = ((k32 * 2654435761u) ^ (k32 >> 11)) & ((1u << 21) - 1u);
+                    lidx42 = 60236288ULL + ((u64)st42 * (8ULL << 21)) + ((u64)pat << 21) + (u64)h21;
+                }
+                lin6_acc += bf16_to_f32(__ldg(&lin6_w[lidx42]));
+                continue;
+            }
+            if (use_3s_41) {
+                u8 es[6];
+                #pragma unroll
+                for (int j = 0; j < 6; j++) es[j] = cells[C_D4_PERMS[s][C_TUPLE6[pat][j]]];
+                lin6_acc += lin41_lookup_val(lin6_w, st41, pat, es, A41, B41);
+                continue;
+            }
+            if (use_s3_38) {
+                u8 es[6];
+                #pragma unroll
+                for (int j = 0; j < 6; j++) es[j] = cells[C_D4_PERMS[s][C_TUPLE6[pat][j]]];
+                lin6_acc += lin38_lookup_val(lin6_w, st3, pat, es);
+                continue;
+            }
             u64 lidx;
             if (use_var2_35 || use_var2_36) {
                 u8 es[6];
@@ -1130,8 +1719,11 @@ __device__ __noinline__ float eval_lin6_log_s(
         }
     }
 
+    if (lin_bits == 49 && st43 >= 0) {
+        lin6_acc += eval_rel8_49(cells, max_e, st43, lin6_w);
+    }
     float phi_scale = (lin_bits == 28 || lin_bits == 29) ? 2.0e-5f : (use_phi_fp32 ? 1.0e-5f : 0.0f);
-    float base_lin = ((use_h20 || use_exact_base || is_c33_early || use_var2_35 || use_var2_36) ? lin6_acc : (lin6_acc * 0.125f))
+    float base_lin = ((use_h20 || use_exact_base || is_c33_early || use_var2_35 || use_var2_36 || use_s3_38 || use_3s_41 || use_7s_42 || use_6s_43 || use_6s_44 || use_16x6_47) ? lin6_acc : (lin6_acc * 0.125f))
                    + (phi_sum * phi_scale);
     if (lin_bits == 32) {
         base_lin = cal32_wtot_to_prob(base_lin, (float)tsum_c14);
@@ -1141,25 +1733,161 @@ __device__ __noinline__ float eval_lin6_log_s(
         base_lin = cal35_wtot_to_prob(base_lin, (float)tsum_c14);
     } else if (lin_bits == 36) {
         base_lin = cal36_wtot_to_prob(base_lin, (float)tsum_c14);
+    } else if (lin_bits == 37) {
+        base_lin = fminf(0.999f, fmaxf(1e-5f, base_lin * 0.10f));
+    } else if (lin_bits == 38) {
+        base_lin = fminf(0.999f, fmaxf(1e-5f, (base_lin + 3.20f) * 0.10f));
+    } else if (lin_bits == 39) {
+        base_lin = (max_e < 14)
+            ? fminf(0.49f, fmaxf(1e-5f, (base_lin + 3.20f) * 0.10f))
+            : fminf(0.9999f, fmaxf(1e-5f, base_lin));
+    } else if (lin_bits == 40) {
+        base_lin = (max_e < 14)
+            ? fminf(0.25f, fmaxf(1e-5f, (base_lin + 3.20f) * 0.05f))
+            : fminf(0.999f, fmaxf(1e-5f, base_lin * 0.10f));
+    } else if (lin_bits == 41) {
+        float phi_m = bf16_to_f32(__ldg(&lin6_w[121243144ULL + 12ULL + (u64)st41]));
+        float sc41  = bf16_to_f32(__ldg(&lin6_w[121243144ULL + (u64)(st41 * 4 + 2)]));
+        float bi41  = bf16_to_f32(__ldg(&lin6_w[121243144ULL + (u64)(st41 * 4 + 3)]));
+        float pmax  = (st41 == 0) ? 0.35f : ((st41 == 1) ? 0.999f : 0.9999f);
+        base_lin = fminf(pmax, fmaxf(1e-5f, (base_lin + phi_sum * 1.0e-5f * phi_m) * sc41 + bi41));
+    } else if (lin_bits == 42) {
+        base_lin = (max_e < 14)
+            ? fminf(0.25f, fmaxf(1e-5f, (base_lin + phi_sum * 1.0e-5f + 3.20f) * 0.05f))
+            : fminf(0.9999f, fmaxf(1e-5f, base_lin * 0.33333334f));
+    } else if (lin_bits == 43 || lin_bits == 44 || lin_bits == 45 || lin_bits == 46 || lin_bits == 47 || lin_bits == 49) {
+        base_lin = (max_e < 14)
+            ? fminf(0.25f, fmaxf(1e-5f, (base_lin + phi_sum * 1.0e-5f + 3.20f) * 0.05f))
+            : fminf(0.9999f, fmaxf(1e-5f, base_lin));
+    } else if (lin_bits == 48) {
+        base_lin = fminf(0.9999f, fmaxf(1e-5f, base_lin));
     }
     float logit = base_lin + (lin_r24_acc * 0.125f) + head_b0;
-    return (lin_bits >= 30 && lin_bits <= 36) ? prob_to_log_s(logit) : logsigmoid_clamped(logit);
+    return (lin_bits >= 30 && lin_bits <= 49) ? prob_to_log_s(logit) : logsigmoid_clamped(logit);
 }
 
-__device__ __forceinline__ float eval_carry_win_u64(
-    u64 b,
+__device__ __forceinline__ float eval_lin6_log_s(
+    u64 b_eff,
     int lin_bits,
     int r24_bits,
     const u16 *__restrict__ lin6_w,
     const u16 *__restrict__ lin_r24_w,
-    float head_b0
+    float head_b0,
+    u64 *leaf_cache,
+    u64 leaf_cache_mask
 ) {
-    u64 b_eff = apply_ghi_u64(b);
-    float pl = eval_lin6_log_s(b_eff, lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0);
-    if (pl > -0.35f) {
-        return fminf(0.0f, fmaxf(-0.1225f, 0.35f * pl));
+    u64 cb_eff = canon_u64(b_eff);
+    u64 lc_idx = 0ULL;
+    u32 lc_tag = 0u;
+    if (leaf_cache_mask != 0ULL) {
+        u64 h = vht_mix64(cb_eff);
+        lc_idx = h & leaf_cache_mask;
+        lc_tag = (u32)(h >> 32);
+        if (lc_tag == 0u) lc_tag = 1u;
+        u64 slot = ld_u64_cg(&leaf_cache[lc_idx]);
+        if ((u32)(slot >> 32) == lc_tag) {
+            return __uint_as_float((u32)slot);
+        }
     }
-    return fminf(-0.1225f, fmaxf(-10.0f, pl + 0.2275f));
+    float out_val = ((lin_bits == 44 || lin_bits == 45 || lin_bits == 46 || lin_bits == 47 || lin_bits == 49) && (lin_r24_w == nullptr || r24_bits == 0))
+        ? eval_lin49_core(cb_eff, lin_bits, lin6_w, head_b0)
+        : eval_lin6_legacy(cb_eff, lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0);
+    if (leaf_cache_mask != 0ULL) {
+        st_u64_cg(&leaf_cache[lc_idx], ((u64)lc_tag << 32) | (u64)__float_as_uint(out_val));
+    }
+    return out_val;
+}
+
+__device__ __forceinline__ bool giant_chain_clean_u64(u64 b, u32 rank) {
+    if (rank == 0u) return true;
+    static const u8 EDGES[8][4] = {
+        {0, 1, 2, 3}, {0, 4, 8, 12},
+        {3, 2, 1, 0}, {3, 7, 11, 15},
+        {12, 13, 14, 15}, {12, 8, 4, 0},
+        {15, 14, 13, 12}, {15, 11, 7, 3}
+    };
+    u32 k = (rank < 4u) ? rank : 4u;
+    #pragma unroll
+    for (int li = 0; li < 8; li++) {
+        bool ok = true;
+        #pragma unroll
+        for (u32 j = 0; j < 4u; j++) {
+            if (j < k) {
+                u32 e = (u32)((b >> (4 * EDGES[li][j])) & 0xFu);
+                if (e != (15u - j)) { ok = false; break; }
+            }
+        }
+        if (ok) return true;
+    }
+    return false;
+}
+
+__device__ __forceinline__ float post32k_wall_penalty_u64(u64 b, u32 rank) {
+    if (rank == 0u) return 0.0f;
+    if (giant_chain_clean_u64(b, rank)) return 0.0f;
+    if (rank == 1u) return 0.18f;                                      // 32k left corner during 32K->48K build
+    if (rank >= 4u && giant_chain_clean_u64(b, 3u)) return 0.06f;      // 32k-16k-8k clean on Row 0 (preserves #1 J-Hook Cave!)
+    if (giant_chain_clean_u64(b, 2u)) return 0.22f;                    // 8k detached from 32k-16k (-21.8pp L3 collapse!)
+    if (giant_chain_clean_u64(b, 1u)) return 0.35f;                    // 32k in corner, 16k detached (G059/G065)
+    return 0.65f;                                                      // 32k left corner! (G049/G050/G051/G010)
+}
+
+__device__ __forceinline__ bool has_orth_adj_u64(u64 b, u32 e1, u32 e2) {
+    #pragma unroll
+    for (int i = 0; i < 16; i++) {
+        if (((u32)((b >> (4 * i)) & 0xFu)) == e1) {
+            int r = i >> 2, c = i & 3;
+            if ((c < 3 && ((u32)((b >> (4 * (i + 1))) & 0xFu)) == e2)
+                || (c > 0 && ((u32)((b >> (4 * (i - 1))) & 0xFu)) == e2)
+                || (r < 3 && ((u32)((b >> (4 * (i + 4))) & 0xFu)) == e2)
+                || (r > 0 && ((u32)((b >> (4 * (i - 4))) & 0xFu)) == e2)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+__device__ __forceinline__ u32 giant_chain_tier_u64(u64 b, u32 rank) {
+    if (giant_chain_clean_u64(b, rank)) return 3u;
+    if (rank >= 4u && giant_chain_clean_u64(b, 3u) && has_orth_adj_u64(b, 13u, 12u)) return 2u; // True F-E-D edge + orth-adj L-shape 4K (J-Hook Cave!); detached 4K drops to tier 1!
+    if (rank >= 3u && giant_chain_clean_u64(b, 2u)) return 1u; // F-E edge, 8K or 4K detached
+    if (rank == 2u && giant_chain_clean_u64(b, 1u)) return 1u; // 32K in corner, 16K detached
+    return 0u; // Truly shattered 32K off corner (G020/G066/G074/G114 0% cliff!)
+}
+
+__device__ __forceinline__ float eval_carry_win_u64(
+    u64 b,
+    u32 root_rank,
+    int lin_bits,
+    int r24_bits,
+    const u16 *__restrict__ lin6_w,
+    const u16 *__restrict__ lin_r24_w,
+    float head_b0,
+    u64 *leaf_cache,
+    u64 leaf_cache_mask
+) {
+    u32 new_rank = gauge_rank_u64(b);
+    u32 tier = giant_chain_tier_u64(b, new_rank);
+    u64 b_eff = apply_ghi_u64(b);
+    float pl = eval_lin6_log_s(b_eff, lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0, leaf_cache, leaf_cache_mask);
+    float p_carry = __expf(fminf(0.0f, fmaxf(-20.0f, pl)));
+    if (root_rank == 0u) {
+        // Making 32,768: NEVER sacrifice P(32768), while gently preferring corner-locked 32768!
+        return __logf((tier >= 3u ? 0.990f : 0.988f) + 0.009f * p_carry);
+    }
+    if (root_rank == 1u) {
+        // Making 16,384 next to 32,768: strongly prefer clean F-E corner lock, penalize center-board 32K (G020/G066/G074/G114)!
+        if (tier >= 3u) return __logf(0.970f + 0.028f * p_carry);
+        if (tier >= 1u) return __logf(0.850f + 0.100f * p_carry);
+        return __logf(0.550f + 0.250f * p_carry);
+    }
+    // Empirically calibrated Rank >= 2 Carry Gate (256-game VRS1 law: straight 4K/8K = 81.2% survival,
+    // L-shape 4K birth = 0/5 [0%], detached 8K/4K = 0/13 [0%], p = 3.5e-8!):
+    if (tier >= 3u) return __logf(0.965f + 0.033f * p_carry);
+    if (tier == 2u) return __logf(0.680f + 0.100f * p_carry);
+    if (tier == 1u) return __logf(0.550f + 0.120f * p_carry);
+    return __logf(0.200f + 0.250f * p_carry);
 }
 
 __device__ __forceinline__ void lse_accum(float &max_l, float &exp_sum, float p, float lv) {
@@ -1176,20 +1904,65 @@ __device__ __forceinline__ void lse_accum(float &max_l, float &exp_sum, float p,
     }
 }
 
+// Compact 32-byte ChanceFrame (down from 64B: cuts st[4] local stack spill in half & removes duplicate lse_accum!)
+// flags bit layout:
+//   bits  0..1 : pass (1=tile-2 0.9, 2=tile-4 0.1)
+//   bit   2    : phase (0=pick spawn, 1=eval 4 moves)
+//   bits  3..5 : dir (0..4)
+//   bit   6    : any_legal
+//   bit   7    : exact (1 iff no child received parent-tightened p_alpha)
+//   bits  8..11: cur_cell (0..15)
+//   bits 12..19: ord[0..3] (2 bits each; default 0,1,2,3 = 0xE4)
 struct ChanceFrame {
-    u64 a;          // afterstate at this chance node
-    u64 b;          // current spawned board
-    float prob;     // cumulative probability reaching this chance node
-    float inv_ne;   // 1.0f / ne
-    float max_l;    // online LSE max_l
-    float exp_sum;  // online LSE exp_sum
-    float best_q;   // best move log_s for current spawned board b
-    u16 emp_mask;   // remaining empty cells
-    u8 cur_cell;
-    u8 phase;       // 0=pick cell, 1=tile-2, 2=tile-4
-    u8 dir;         // 0..4
-    u8 any_legal;
+    u64 a;          // 8B: afterstate at this chance node
+    float prob;     // 4B: cumulative probability reaching this chance node
+    float acc_p;    // 4B: exact survival expectation sum(w_p * exp(v)) (used for both exact return & Star1 UB!)
+    float alpha_p;  // 4B: parent MAX node's exact lower bound (P in [0,1]) for Star1 cutoff
+    float best_q;   // 4B: best move log_s for current spawned board
+    u16 emp_orig;   // 2B: original empty cells
+    u16 emp_mask;   // 2B: remaining empty cells in current pass
+    u32 flags;      // 4B: packed state + 4-move order
 };
+
+__device__ __forceinline__ u32 cf_pass(u32 fl) { return fl & 3u; }
+__device__ __forceinline__ u32 cf_phase(u32 fl) { return (fl >> 2) & 1u; }
+__device__ __forceinline__ u32 cf_dir(u32 fl) { return (fl >> 3) & 7u; }
+__device__ __forceinline__ u32 cf_any(u32 fl) { return (fl >> 6) & 1u; }
+__device__ __forceinline__ u32 cf_exact(u32 fl) { return (fl >> 7) & 1u; }
+__device__ __forceinline__ u32 cf_cell(u32 fl) { return (fl >> 8) & 15u; }
+__device__ __forceinline__ u32 cf_ord(u32 fl, u32 idx) { return (fl >> (12u + 2u * idx)) & 3u; }
+__device__ __forceinline__ u32 cf_init_flags() { return 1u | (1u << 7) | (0xE4u << 12); }
+
+__device__ __forceinline__ u64 interior_tt_hash(u64 a, u32 root_rank, int rem_depth) {
+    u64 cb = canon_u64(a);
+    u64 salt = (rem_depth == 1) ? 0x517CC1B727220A95ULL : 0xD6E8FEB86659FD93ULL;
+    return vht_mix64(cb ^ salt ^ ((u64)(root_rank + 1u) * 0x9E3779B97F4A7C15ULL));
+}
+
+__device__ __forceinline__ bool interior_tt_probe(
+    u64 a, u32 root_rank, int rem_depth, u64 *leaf_cache, u64 leaf_cache_mask, float &out_val
+) {
+    if (leaf_cache_mask == 0ULL) return false;
+    u64 h = interior_tt_hash(a, root_rank, rem_depth);
+    u32 tag = (u32)(h >> 32);
+    if (tag == 0u) tag = 1u;
+    u64 slot = ld_u64_cg(&leaf_cache[h & leaf_cache_mask]);
+    if ((u32)(slot >> 32) == tag) {
+        out_val = __uint_as_float((u32)slot);
+        return true;
+    }
+    return false;
+}
+
+__device__ __forceinline__ void interior_tt_store(
+    u64 a, u32 root_rank, int rem_depth, float val, u64 *leaf_cache, u64 leaf_cache_mask
+) {
+    if (leaf_cache_mask == 0ULL) return;
+    u64 h = interior_tt_hash(a, root_rank, rem_depth);
+    u32 tag = (u32)(h >> 32);
+    if (tag == 0u) tag = 1u;
+    st_u64_cg(&leaf_cache[h & leaf_cache_mask], ((u64)tag << 32) | (u64)__float_as_uint(val));
+}
 
 __device__ __noinline__ float eval_chance_subtree(
     u64 a0,
@@ -1197,6 +1970,7 @@ __device__ __noinline__ float eval_chance_subtree(
     int max_depth,
     float prob0,
     float min_prob,
+    float alpha_p0,
     int lin_bits,
     int r24_bits,
     const u16 *__restrict__ lin6_w,
@@ -1204,7 +1978,14 @@ __device__ __noinline__ float eval_chance_subtree(
     float head_b0,
     const u32 *__restrict__ vht_slots,
     u64 vht_mask,
+    const u32 *__restrict__ vht_post_slots,
+    u64 vht_post_mask,
+    const Gdr1GpuMeta *__restrict__ gdr_pre,
+    const Gdr1GpuMeta *__restrict__ gdr_pre2,
+    const Gdr1GpuMeta *__restrict__ gdr_post,
     u64 vht_min_sum,
+    u64 *leaf_cache,
+    u64 leaf_cache_mask,
     const u16 *__restrict__ tl,
     const u16 *__restrict__ tr,
     unsigned long long &leaf_cnt
@@ -1216,16 +1997,25 @@ __device__ __noinline__ float eval_chance_subtree(
         if (((a0 >> (4 * i)) & 0xFu) == 0u) { em0 |= (u16)(1u << i); ne0++; }
     }
     if (ne0 == 0) return -30.0f;
+    // Exact 56-bit lock-free interior TT probe for sp=0 (rem_depth=1 always exact; rem_depth=2 exact iff no 4-spawn truncates!)
+    {
+        int rd0 = (max_depth <= 1) ? 1 : ((max_depth == 2 && (prob0 * (0.1f / (float)ne0) >= min_prob)) ? 2 : 0);
+        float tt_v = 0.0f;
+        if (rd0 > 0 && interior_tt_probe(a0, root_rank, rd0, leaf_cache, leaf_cache_mask, tt_v)) {
+            return tt_v;
+        }
+    }
 
-    ChanceFrame st[3];
+    ChanceFrame st[4];
     int sp = 0;
     st[0].a = a0;
     st[0].prob = prob0;
-    st[0].inv_ne = 1.0f / (float)ne0;
-    st[0].max_l = -30.0f;
-    st[0].exp_sum = 0.0f;
+    st[0].acc_p = 0.0f;
+    st[0].alpha_p = alpha_p0;
+    st[0].best_q = -30.0f;
+    st[0].emp_orig = em0;
     st[0].emp_mask = em0;
-    st[0].phase = 0;
+    st[0].flags = cf_init_flags();
 
     float ret_val = -30.0f;
     bool has_ret = false;
@@ -1237,48 +2027,121 @@ __device__ __noinline__ float eval_chance_subtree(
             has_ret = false;
         }
 
-        if (f.phase == 0) {
+        u32 fl = f.flags;
+        float inv_ne = __frcp_rn((float)__popc((u32)f.emp_orig));
+        if (cf_phase(fl) == 0u) {
             if (f.emp_mask == 0u) {
-                ret_val = (f.exp_sum > 0.0f)
-                    ? fminf(0.0f, fmaxf(-30.0f, f.max_l + __logf(f.exp_sum)))
+                if (cf_pass(fl) == 1u) {
+                    // Heavy-Spawn-First Star1: finished all 2-spawns (90% mass); now run 4-spawns (10% mass)
+                    f.flags = (fl & ~3u) | 2u;
+                    f.emp_mask = f.emp_orig;
+                    continue;
+                }
+                ret_val = (f.acc_p > 0.0f)
+                    ? fminf(0.0f, fmaxf(-30.0f, __logf(f.acc_p)))
                     : -30.0f;
+                // Store 100% exact non-Star1-cutoff chance value into 56-bit lock-free interior TT!
+                if (sp + 1 >= max_depth || sp >= 3) {
+                    interior_tt_store(f.a, root_rank, 1, ret_val, leaf_cache, leaf_cache_mask);
+                } else if (cf_exact(fl) && sp + 2 == max_depth && (f.prob * inv_ne * 0.1f >= min_prob)) {
+                    interior_tt_store(f.a, root_rank, 2, ret_val, leaf_cache, leaf_cache_mask);
+                }
                 has_ret = true;
                 sp--;
                 continue;
             }
-            int c = __ffs((int)f.emp_mask) - 1;
+            u32 c = (u32)(__ffs((int)f.emp_mask) - 1);
             f.emp_mask &= (u16)(f.emp_mask - 1u);
-            f.cur_cell = (u8)c;
-            f.b = f.a | (1ULL << (4 * c));
-            f.phase = 1;
-            f.dir = 0;
-            f.any_legal = 0;
+            u32 cur_pass = cf_pass(fl);
+            u64 cur_b = f.a | (((cur_pass == 1u) ? 1ULL : 2ULL) << (4u * c));
+            fl = (fl & 0x00000083u) | (1u << 2) | (c << 8) | (0xE4u << 12); // phase=1, dir=0, any=0, cell=c, ord=0,1,2,3
             f.best_q = -30.0f;
 
-            // Check immediate VHT2 hit or CarryWin on spawned board f.b!
-            if (gauge_rank_u64(f.b) > root_rank) {
+            // Unified immediate CarryWin / Dual-VHT2 hit check on spawned board cur_b
+            if (gauge_rank_u64(cur_b) > root_rank) {
                 leaf_cnt++;
-                f.best_q = eval_carry_win_u64(f.b, lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0);
-                f.any_legal = 1;
-                f.dir = 4;
-            } else {
-                u64 b_eff = apply_ghi_u64(f.b);
+                f.best_q = eval_carry_win_u64(cur_b, root_rank, lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0, leaf_cache, leaf_cache_mask);
+                fl |= (1u << 6) | (4u << 3); // any_legal=1, dir=4
+            } else if (root_rank <= 1u || ((vht_min_sum >> 63) != 0ULL)) {
+                u64 b_eff = apply_ghi_u64(cur_b);
                 float vht_l = -30.0f;
-                if (vht2_probe_u64(vht_slots, vht_mask, vht_min_sum, b_eff, vht_l)) {
+                if ((gdr_pre != nullptr && gdr1_probe_log_s_u64(*gdr_pre, b_eff, vht_l))
+                    || (gdr_pre2 != nullptr && gdr1_probe_log_s_u64(*gdr_pre2, b_eff, vht_l))
+                    || vht2_probe_u64(vht_slots, vht_mask, vht_min_sum & 0x7FFFFFFFFFFFFFFFULL, b_eff, vht_l)) {
+                    if (root_rank >= 1u) vht_l -= post32k_wall_penalty_u64(cur_b, gauge_rank_u64(cur_b));
                     f.best_q = vht_l;
-                    f.any_legal = 1;
-                    f.dir = 4;
+                    fl |= (1u << 6) | (4u << 3);
+                }
+            } else if (gdr_post != nullptr || vht_post_mask != 0ULL) {
+                u64 b_eff = apply_ghi_u64(cur_b);
+                float vht_l = -30.0f;
+                if ((gdr_post != nullptr && gdr1_probe_log_s_u64(*gdr_post, b_eff, vht_l))
+                    || (vht_post_mask != 0ULL && vht2_probe_u64(vht_post_slots, vht_post_mask, vht_min_sum & 0x7FFFFFFFFFFFFFFFULL, b_eff, vht_l))) {
+                    vht_l -= post32k_wall_penalty_u64(cur_b, gauge_rank_u64(cur_b));
+                    f.best_q = vht_l;
+                    fl |= (1u << 6) | (4u << 3);
                 }
             }
+
+            // Interior-Node 1-Ply Move Ordering for 4.5/5.5/6.5-ply exact Star1 pruning:
+            if (cf_dir(fl) == 0u && sp + 1 < max_depth && sp < 3) {
+                float cp_ord = f.prob * inv_ne * ((cur_pass == 1u) ? 0.9f : 0.1f);
+                if (cp_ord >= min_prob) {
+                    u64 nb_ord[4];
+                    bool mk_ord[4];
+                    bool leg_ord[4];
+                    int nleg_ord = 0;
+                    #pragma unroll
+                    for (int md = 0; md < 4; md++) {
+                        bool mk_o = false;
+                        u64 nb_o = move_u64_fast(cur_b, md, tl, tr, mk_o);
+                        nb_ord[md] = nb_o;
+                        mk_ord[md] = mk_o;
+                        leg_ord[md] = (nb_o != cur_b);
+                        if (leg_ord[md]) nleg_ord++;
+                    }
+                    if (nleg_ord >= 2) {
+                        float est[4];
+                        #pragma unroll
+                        for (int md = 0; md < 4; md++) {
+                            if (!leg_ord[md]) {
+                                est[md] = -1e30f;
+                            } else if (mk_ord[md]) {
+                                est[md] = 10.0f;
+                            } else if (gauge_rank_u64(nb_ord[md]) > root_rank) {
+                                est[md] = 5.0f;
+                            } else {
+                                float ev_o = eval_lin6_log_s(apply_ghi_u64(nb_ord[md]), lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0, leaf_cache, leaf_cache_mask);
+                                if (root_rank >= 1u) ev_o -= post32k_wall_penalty_u64(nb_ord[md], gauge_rank_u64(nb_ord[md]));
+                                est[md] = ev_o;
+                            }
+                        }
+                        u8 ord_tmp[4] = {0, 1, 2, 3};
+                        for (int oi = 1; oi < 4; oi++) {
+                            u8 key = ord_tmp[oi];
+                            float kv = est[key];
+                            int oj = oi - 1;
+                            while (oj >= 0 && est[ord_tmp[oj]] < kv) { ord_tmp[oj + 1] = ord_tmp[oj]; oj--; }
+                            ord_tmp[oj + 1] = key;
+                        }
+                        u32 opack = (u32)ord_tmp[0] | ((u32)ord_tmp[1] << 2) | ((u32)ord_tmp[2] << 4) | ((u32)ord_tmp[3] << 6);
+                        fl = (fl & ~(0xFFu << 12)) | (opack << 12);
+                    }
+                }
+            }
+            f.flags = fl;
         }
 
+        u32 cur_pass = cf_pass(fl);
+        u64 cur_b = f.a | (((cur_pass == 1u) ? 1ULL : 2ULL) << (4u * cf_cell(fl)));
         bool pushed = false;
-        while (f.dir < 4) {
-            int d = f.dir++;
+        u32 dir_i = cf_dir(fl);
+        while (dir_i < 4u) {
+            int d = (int)cf_ord(fl, dir_i++);
             bool made_65k = false;
-            u64 nb = move_u64_fast(f.b, d, tl, tr, made_65k);
-            if (nb == f.b) continue;
-            f.any_legal = 1;
+            u64 nb = move_u64_fast(cur_b, d, tl, tr, made_65k);
+            if (nb == cur_b) continue;
+            fl |= (1u << 6); // any_legal = 1
 
             if (made_65k) {
                 if (-0.0005f > f.best_q) f.best_q = -0.0005f;
@@ -1286,15 +2149,16 @@ __device__ __noinline__ float eval_chance_subtree(
             }
             if (gauge_rank_u64(nb) > root_rank) {
                 leaf_cnt++;
-                float cv = eval_carry_win_u64(nb, lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0);
+                float cv = eval_carry_win_u64(nb, root_rank, lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0, leaf_cache, leaf_cache_mask);
                 if (cv > f.best_q) f.best_q = cv;
                 continue;
             }
 
-            float child_prob = f.prob * f.inv_ne * ((f.phase == 1) ? 0.9f : 0.1f);
-            if (sp + 1 >= max_depth || child_prob < min_prob || sp >= 2) {
+            float child_prob = f.prob * inv_ne * ((cur_pass == 1u) ? 0.9f : 0.1f);
+            if (sp + 1 >= max_depth || child_prob < min_prob || sp >= 3) {
                 leaf_cnt++;
-                float lv = eval_lin6_log_s(apply_ghi_u64(nb), lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0);
+                float lv = eval_lin6_log_s(apply_ghi_u64(nb), lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0, leaf_cache, leaf_cache_mask);
+                if (root_rank >= 1u) lv -= post32k_wall_penalty_u64(nb, gauge_rank_u64(nb));
                 if (lv > f.best_q) f.best_q = lv;
             } else {
                 u16 em = 0u;
@@ -1306,47 +2170,61 @@ __device__ __noinline__ float eval_chance_subtree(
                 if (ne == 0) {
                     continue;
                 }
+                // Exact 56-bit lock-free interior TT probe before pushing child frame sp+1!
+                {
+                    int nsp = sp + 1;
+                    int nrd = (nsp + 1 >= max_depth || nsp >= 3)
+                        ? 1
+                        : ((nsp + 2 == max_depth && (child_prob * (0.1f / (float)ne) >= min_prob)) ? 2 : 0);
+                    float tt_v = 0.0f;
+                    if (nrd > 0 && interior_tt_probe(nb, root_rank, nrd, leaf_cache, leaf_cache_mask, tt_v)) {
+                        if (tt_v > f.best_q) f.best_q = tt_v;
+                        continue;
+                    }
+                }
+                float child_alpha = (f.best_q > -29.0f) ? __expf(f.best_q) : 0.0f;
+                if (f.alpha_p > 0.0f) {
+                    float w_cur = inv_ne * ((cur_pass == 1u) ? 0.9f : 0.1f);
+                    float rem_after = ((cur_pass == 1u) ? 0.1f : 0.0f)
+                        + ((cur_pass == 1u) ? 0.9f : 0.1f) * (float)__popc((u32)f.emp_mask) * inv_ne;
+                    float p_alpha = (f.alpha_p - f.acc_p - rem_after - 2e-5f) / w_cur;
+                    if (p_alpha > child_alpha) {
+                        child_alpha = fminf(1.0f, p_alpha);
+                        fl &= ~(1u << 7); // exact = 0
+                    }
+                }
+                f.flags = (fl & ~(7u << 3)) | (dir_i << 3);
                 sp++;
                 st[sp].a = nb;
                 st[sp].prob = child_prob;
-                st[sp].inv_ne = 1.0f / (float)ne;
-                st[sp].max_l = -30.0f;
-                st[sp].exp_sum = 0.0f;
+                st[sp].acc_p = 0.0f;
+                st[sp].alpha_p = child_alpha;
+                st[sp].best_q = -30.0f;
+                st[sp].emp_orig = em;
                 st[sp].emp_mask = em;
-                st[sp].phase = 0;
+                st[sp].flags = cf_init_flags();
                 pushed = true;
                 break;
             }
         }
         if (pushed) continue;
 
-        float v = f.any_legal ? f.best_q : -30.0f;
-        float w_p = f.inv_ne * ((f.phase == 1) ? 0.9f : 0.1f);
-        lse_accum(f.max_l, f.exp_sum, w_p, v);
-
-        if (f.phase == 1) {
-            f.b = f.a | (2ULL << (4 * f.cur_cell));
-            f.phase = 2;
-            f.dir = 0;
-            f.any_legal = 0;
-            f.best_q = -30.0f;
-            if (gauge_rank_u64(f.b) > root_rank) {
-                leaf_cnt++;
-                f.best_q = eval_carry_win_u64(f.b, lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0);
-                f.any_legal = 1;
-                f.dir = 4;
-            } else {
-                u64 b_eff = apply_ghi_u64(f.b);
-                float vht_l = -30.0f;
-                if (vht2_probe_u64(vht_slots, vht_mask, vht_min_sum, b_eff, vht_l)) {
-                    f.best_q = vht_l;
-                    f.any_legal = 1;
-                    f.dir = 4;
-                }
+        float v = cf_any(fl) ? f.best_q : -30.0f;
+        float w_p = inv_ne * ((cur_pass == 1u) ? 0.9f : 0.1f);
+        if (v > -29.999f) f.acc_p += w_p * __expf(v);
+        // Exact Probability-Space Heavy-Spawn-First Star1 Cutoff: every leaf P in [0,1], so final P <= acc_p + rem_after!
+        if (f.alpha_p > 0.0f) {
+            float rem_after = ((cur_pass == 1u) ? 0.1f : 0.0f)
+                + ((cur_pass == 1u) ? 0.9f : 0.1f) * (float)__popc((u32)f.emp_mask) * inv_ne;
+            float ub_p = f.acc_p + rem_after;
+            if (ub_p < f.alpha_p - 1e-5f) {
+                ret_val = __logf(fmaxf(1e-13f, ub_p));
+                has_ret = true;
+                sp--;
+                continue;
             }
-        } else {
-            f.phase = 0;
         }
+        f.flags = (fl & ~((7u << 3) | (1u << 2))); // phase=0, dir=0
     }
     return ret_val;
 }
@@ -1361,7 +2239,14 @@ extern "C" __global__ void sngp_cprob_search(
     const u16 *__restrict__ out_head_b,
     const u32 *__restrict__ vht_slots,
     u64 vht_mask,
+    const u32 *__restrict__ vht_post_slots,
+    u64 vht_post_mask,
+    const Gdr1GpuMeta *__restrict__ gdr_pre,
+    const Gdr1GpuMeta *__restrict__ gdr_pre2,
+    const Gdr1GpuMeta *__restrict__ gdr_post,
     u64 vht_min_sum,
+    u64 *leaf_cache,
+    u64 leaf_cache_mask,
     const u16 *__restrict__ tl,
     const u16 *__restrict__ tr,
     float *__restrict__ out_l,
@@ -1377,39 +2262,91 @@ extern "C" __global__ void sngp_cprob_search(
     // 1. Check immediate CarryWin or VHT2 hit on depth-1 spawned board
     if (gauge_rank_u64(tk.board) > tk.root_rank) {
         lc++;
-        out_l[tid] = eval_carry_win_u64(tk.board, lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0);
+        out_l[tid] = eval_carry_win_u64(tk.board, tk.root_rank, lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0, leaf_cache, leaf_cache_mask);
         atomicAdd(out_evals, lc);
         return;
     }
     float vht_l = -30.0f;
-    if (vht2_probe_u64(vht_slots, vht_mask, vht_min_sum, apply_ghi_u64(tk.board), vht_l)) {
+    u64 tk_eff = apply_ghi_u64(tk.board);
+    if ((tk.root_rank <= 1u || ((vht_min_sum >> 63) != 0ULL))
+        && ((gdr_pre != nullptr && gdr1_probe_log_s_u64(*gdr_pre, tk_eff, vht_l))
+            || (gdr_pre2 != nullptr && gdr1_probe_log_s_u64(*gdr_pre2, tk_eff, vht_l))
+            || vht2_probe_u64(vht_slots, vht_mask, vht_min_sum & 0x7FFFFFFFFFFFFFFFULL, tk_eff, vht_l))) {
+        if (tk.root_rank >= 1u) vht_l -= post32k_wall_penalty_u64(tk.board, gauge_rank_u64(tk.board));
+        out_l[tid] = vht_l;
+        return;
+    } else if (tk.root_rank >= 2u && (gdr_post != nullptr || vht_post_mask != 0ULL)
+        && ((gdr_post != nullptr && gdr1_probe_log_s_u64(*gdr_post, tk_eff, vht_l))
+            || (vht_post_mask != 0ULL && vht2_probe_u64(vht_post_slots, vht_post_mask, vht_min_sum & 0x7FFFFFFFFFFFFFFFULL, tk_eff, vht_l)))) {
+        vht_l -= post32k_wall_penalty_u64(tk.board, gauge_rank_u64(tk.board));
         out_l[tid] = vht_l;
         return;
     }
 
-    // 2. Maximize over 4 legal moves on tk.board
-    float best_q = -30.0f;
-    bool any_legal = false;
+    // 2. Maximize over 4 legal moves on tk.board with 1-ply move ordering for exact Star1 pruning!
+    // Per-depth cprob threshold: at max_depth >= 2 (4.5/5.5-ply), NEVER amputate 3.5-ply on 4-spawns!
+    float entry_min_prob = (tk.max_depth >= 2u) ? fminf(tk.min_prob, 0.002f) : tk.min_prob;
+    int ord[4] = {0, 1, 2, 3};
+    u64 nbs[4];
+    bool leg[4];
+    bool m65[4];
+    float est[4];
+    int nleg = 0;
     for (int d = 0; d < 4; d++) {
-        bool made_65k = false;
-        u64 nb = move_u64_fast(tk.board, d, tl, tr, made_65k);
-        if (nb == tk.board) continue;
-        any_legal = true;
+        bool mk = false;
+        u64 nb = move_u64_fast(tk.board, d, tl, tr, mk);
+        nbs[d] = nb;
+        m65[d] = mk;
+        leg[d] = (nb != tk.board);
+        est[d] = -1e30f;
+        if (leg[d]) nleg++;
+    }
+    if (nleg >= 2 && tk.max_depth >= 2u && tk.init_prob >= entry_min_prob) {
+        for (int d = 0; d < 4; d++) {
+            if (!leg[d]) continue;
+            if (m65[d]) {
+                est[d] = 10.0f;
+            } else if (gauge_rank_u64(nbs[d]) > tk.root_rank) {
+                est[d] = 5.0f;
+            } else {
+                float ev = eval_lin6_log_s(apply_ghi_u64(nbs[d]), lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0, leaf_cache, leaf_cache_mask);
+                if (tk.root_rank >= 1u) ev -= post32k_wall_penalty_u64(nbs[d], gauge_rank_u64(nbs[d]));
+                est[d] = ev;
+            }
+        }
+        // Insertion sort 4 elements descending by est[] so strongest move sets tight Star1 alpha_p first!
+        for (int i = 1; i < 4; i++) {
+            int key = ord[i];
+            float kv = est[key];
+            int j = i - 1;
+            while (j >= 0 && est[ord[j]] < kv) { ord[j + 1] = ord[j]; j--; }
+            ord[j + 1] = key;
+        }
+    }
+    float best_q = -30.0f;
+    bool any_legal = (nleg > 0);
+    for (int oi = 0; oi < 4; oi++) {
+        int d = ord[oi];
+        if (!leg[d]) continue;
+        u64 nb = nbs[d];
+        bool made_65k = m65[d];
 
         float qv;
         if (made_65k) {
             qv = -0.0005f;
         } else if (gauge_rank_u64(nb) > tk.root_rank) {
             lc++;
-            qv = eval_carry_win_u64(nb, lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0);
-        } else if (tk.max_depth == 0u || tk.init_prob < tk.min_prob) {
+            qv = eval_carry_win_u64(nb, tk.root_rank, lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0, leaf_cache, leaf_cache_mask);
+        } else if (tk.max_depth == 0u || tk.init_prob < entry_min_prob) {
             lc++;
-            qv = eval_lin6_log_s(apply_ghi_u64(nb), lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0);
+            qv = eval_lin6_log_s(apply_ghi_u64(nb), lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0, leaf_cache, leaf_cache_mask);
+            if (tk.root_rank >= 1u) qv -= post32k_wall_penalty_u64(nb, gauge_rank_u64(nb));
         } else {
+            float alpha_p0 = (best_q > -29.0f) ? __expf(best_q) : 0.0f;
             qv = eval_chance_subtree(
-                nb, tk.root_rank, (int)tk.max_depth, tk.init_prob, tk.min_prob,
+                nb, tk.root_rank, (int)tk.max_depth, tk.init_prob, tk.min_prob, alpha_p0,
                 lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0,
-                vht_slots, vht_mask, vht_min_sum, tl, tr, lc
+                vht_slots, vht_mask, vht_post_slots, vht_post_mask, gdr_pre, gdr_pre2, gdr_post, vht_min_sum, leaf_cache, leaf_cache_mask, tl, tr, lc
             );
         }
         if (qv > best_q) best_q = qv;
@@ -1417,4 +2354,437 @@ extern "C" __global__ void sngp_cprob_search(
 
     out_l[tid] = any_legal ? best_q : -30.0f;
     if (lc) atomicAdd(out_evals, lc);
+}
+
+extern "C" __global__ void sngp_eval_lin6_only(
+    const u64 *__restrict__ boards,
+    int B,
+    int lin_bits,
+    int r24_bits,
+    const u16 *__restrict__ lin6_w,
+    const u16 *__restrict__ lin_r24_w,
+    const u16 *__restrict__ out_head_b,
+    float *__restrict__ out_l
+) {
+    int bi = blockIdx.x * blockDim.x + threadIdx.x;
+    if (bi >= B) return;
+    float head_b0 = bf16_to_f32(__ldg(&out_head_b[0]));
+    out_l[bi] = eval_lin6_log_s(boards[bi], lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0, nullptr, 0ULL);
+}
+
+__device__ __forceinline__ u64 sym_u64(u64 x, int s) {
+    if (s & 4) x = transpose_u64(x);
+    if (s & 2) x = flip_v_u64(x);
+    if (s & 1) x = flip_h_u64(x);
+    return x;
+}
+
+// Evaluate up to 4 boards concurrently in one 32-lane warp (8 lanes per board, lane%8 = D4 symmetry).
+// ALL 32 lanes MUST execute this function uniformly (no divergent early returns inside).
+__device__ __forceinline__ float eval_4boards_warp_sub8(
+    u64 b_eff_lane,
+    bool do_eval_lane,
+    int lin_bits,
+    const u16 *__restrict__ lin6_w,
+    float head_b0,
+    u64 *leaf_cache,
+    u64 leaf_cache_mask
+) {
+    int my_s = (int)(threadIdx.x & 7);
+    u64 cb_eff = do_eval_lane ? canon_u64(b_eff_lane) : 0ULL;
+
+    u64 lc_idx = 0ULL;
+    u32 lc_tag = 0u;
+    bool lc_hit = false;
+    float lc_val = 0.0f;
+    if (do_eval_lane && leaf_cache_mask != 0ULL && my_s == 0) {
+        u64 h = vht_mix64(cb_eff);
+        lc_idx = h & leaf_cache_mask;
+        lc_tag = (u32)(h >> 32);
+        if (lc_tag == 0u) lc_tag = 1u;
+        u64 slot = ld_u64_cg(&leaf_cache[lc_idx]);
+        if ((u32)(slot >> 32) == lc_tag) {
+            lc_hit = true;
+            lc_val = __uint_as_float((u32)slot);
+        }
+    }
+    int leader = (int)(threadIdx.x & ~7u);
+    lc_hit = (__shfl_sync(0xFFFFFFFFu, lc_hit ? 1 : 0, leader) != 0);
+    lc_val = __shfl_sync(0xFFFFFFFFu, lc_val, leader);
+
+    float my_acc = 0.0f;
+    int max_e = 0;
+    int empty_cnt = 0;
+    u32 tsum = 0u;
+    float phi_sum = 0.0f;
+    u64 b14 = 0ULL;
+    bool compute = (do_eval_lane && !lc_hit);
+    if (compute) {
+        u64 is15 = cb_eff & (cb_eff >> 1) & (cb_eff >> 2) & (cb_eff >> 3) & 0x1111111111111111ULL;
+        b14 = cb_eff ^ is15;
+        #pragma unroll
+        for (int i = 0; i < 16; i++) {
+            u32 e = (u32)((cb_eff >> (4 * i)) & 0xFu);
+            if (e == 0u) {
+                empty_cnt++;
+            } else {
+                tsum += (1u << e);
+                u32 ep = (e > 14u) ? 14u : e;
+                if (ep >= 2u) phi_sum += (float)((int)(ep - 1u) * (int)(1u << ep));
+                if ((int)e > max_e) max_e = (int)e;
+            }
+        }
+        u64 bs = sym_u64(b14, my_s);
+        if (max_e < 14) {
+            #define HORNER14_W(sv) \
+                (((((((u32)(((sv) >> c5) & 0xFu) * 14u + (u32)(((sv) >> c4) & 0xFu)) * 14u \
+                    + (u32)(((sv) >> c3) & 0xFu)) * 14u + (u32)(((sv) >> c2) & 0xFu)) * 14u \
+                    + (u32)(((sv) >> c1) & 0xFu)) * 14u + (u32)(((sv) >> c0) & 0xFu)))
+            for (int pat = 0; pat < 8; pat++) {
+                u64 pbase = (u64)pat * 7529536ULL;
+                int c0 = 4 * (int)C_TUPLE6[pat][0];
+                int c1 = 4 * (int)C_TUPLE6[pat][1];
+                int c2 = 4 * (int)C_TUPLE6[pat][2];
+                int c3 = 4 * (int)C_TUPLE6[pat][3];
+                int c4 = 4 * (int)C_TUPLE6[pat][4];
+                int c5 = 4 * (int)C_TUPLE6[pat][5];
+                my_acc += bf16_to_f32(__ldg(&lin6_w[pbase + (u64)HORNER14_W(bs)]));
+            }
+            #undef HORNER14_W
+        } else {
+            int st43 = (lin_bits == 44)
+                ? ((max_e > 14) ? 0 : (((u32)tsum >= 24576u) + ((u32)tsum >= 28672u) + ((u32)tsum >= 30720u) + ((u32)tsum >= 31744u)))
+                : ((lin_bits == 45)
+                ? ((max_e > 14) ? 0 : ((empty_cnt <= 3 ? 3 : 0) + (((u32)tsum >= 28672u) + ((u32)tsum >= 30720u))))
+                : ((max_e > 14)
+                ? 9
+                : ((empty_cnt <= 3 ? 5 : 0)
+                    + (((u32)tsum >= 24576u) + ((u32)tsum >= 28672u) + ((u32)tsum >= 30720u) + ((u32)tsum >= 31744u)))));
+            const float *__restrict__ lin6_f32 = (const float *)(lin6_w + 60236288ULL);
+            int npats = (lin_bits == 44 || lin_bits == 45 || lin_bits == 46) ? 8 : 16;
+            u64 st_base = (u64)st43 * ((u64)npats * 11390625ULL);
+            #define HORNER15_W(sv) \
+                (((((((u32)(((sv) >> c5) & 0xFu) * 15u + (u32)(((sv) >> c4) & 0xFu)) * 15u \
+                    + (u32)(((sv) >> c3) & 0xFu)) * 15u + (u32)(((sv) >> c2) & 0xFu)) * 15u \
+                    + (u32)(((sv) >> c1) & 0xFu)) * 15u + (u32)(((sv) >> c0) & 0xFu)))
+            for (int pat = 0; pat < npats; pat++) {
+                u64 pbase = st_base + (u64)pat * 11390625ULL;
+                int c0 = 4 * (int)C_TUPLE16X6[pat][0];
+                int c1 = 4 * (int)C_TUPLE16X6[pat][1];
+                int c2 = 4 * (int)C_TUPLE16X6[pat][2];
+                int c3 = 4 * (int)C_TUPLE16X6[pat][3];
+                int c4 = 4 * (int)C_TUPLE16X6[pat][4];
+                int c5 = 4 * (int)C_TUPLE16X6[pat][5];
+                my_acc += __ldg(&lin6_f32[pbase + (u64)HORNER15_W(bs)]);
+            }
+            #undef HORNER15_W
+            if (lin_bits == 49) {
+                u32 mx = (max_e < 6) ? 6u : ((max_e > 14) ? 14u : (u32)max_e);
+                u32 ref0 = mx;
+                u32 ref3 = (mx > 3u) ? (mx - 3u) : 6u;
+                if (ref3 < 6u) ref3 = 6u;
+                u64 bq0 = 0ULL, bq3 = 0ULL;
+                #pragma unroll
+                for (int i = 0; i < 16; i++) {
+                    u32 e = (u32)((b14 >> (4 * i)) & 0xFu);
+                    u32 r0 = (e == 0u) ? 0u : ((e >= ref0) ? 7u : ((ref0 - e >= 6u) ? 1u : (7u - (ref0 - e))));
+                    u32 r3 = (e == 0u) ? 0u : ((e >= ref3) ? 7u : ((ref3 - e >= 6u) ? 1u : (7u - (ref3 - e))));
+                    bq0 |= ((u64)r0) << (4 * i);
+                    bq3 |= ((u64)r3) << (4 * i);
+                }
+                u64 q0s = sym_u64(bq0, my_s);
+                u64 q3s = sym_u64(bq3, my_s);
+                u64 b0 = 3705236288ULL + (u64)st43 * 67108864ULL;
+                my_acc += bf16_to_f32(__ldg(&lin6_w[b0 + (u64)pack8x3_u32_dp((u32)q0s)]));
+                my_acc += bf16_to_f32(__ldg(&lin6_w[b0 + (1ULL << 24) + (u64)pack8x3_u32_dp((u32)q3s)]));
+                my_acc += bf16_to_f32(__ldg(&lin6_w[b0 + (2ULL << 24) + (u64)pack8x3_u32_dp((u32)(q3s >> 16))]));
+                my_acc += bf16_to_f32(__ldg(&lin6_w[b0 + (3ULL << 24) + (u64)pack8x3_u32_dp((u32)(q0s & 0x00FFFFFFULL) | ((u32)((q0s >> 32) & 0xFFULL) << 24))]));
+            }
+        }
+    }
+
+    my_acc += __shfl_xor_sync(0xFFFFFFFFu, my_acc, 4);
+    my_acc += __shfl_xor_sync(0xFFFFFFFFu, my_acc, 2);
+    my_acc += __shfl_xor_sync(0xFFFFFFFFu, my_acc, 1);
+
+    if (!do_eval_lane) return -30.0f;
+    if (lc_hit) return lc_val;
+    float base_lin = (max_e < 14)
+        ? fminf(0.25f, fmaxf(1e-5f, (my_acc + phi_sum * 1.0e-5f + 3.20f) * 0.05f))
+        : fminf(0.9999f, fmaxf(1e-5f, my_acc));
+    float out_val = prob_to_log_s(base_lin + head_b0);
+    if (leaf_cache_mask != 0ULL && my_s == 0) {
+        st_u64_cg(&leaf_cache[lc_idx], ((u64)lc_tag << 32) | (u64)__float_as_uint(out_val));
+    }
+    return out_val;
+}
+
+// Warp-cooperative GPU cprob Expectimax (1 warp = 32 lanes per SearchTask, supports lin_bits 44,45,46,47,49)
+extern "C" __global__ void sngp_cprob_search_warp(
+    const SearchTask *__restrict__ tasks,
+    int n_tasks,
+    int lin_bits,
+    int r24_bits,
+    const u16 *__restrict__ lin6_w,
+    const u16 *__restrict__ lin_r24_w,
+    const u16 *__restrict__ out_head_b,
+    const u32 *__restrict__ vht_slots,
+    u64 vht_mask,
+    const u32 *__restrict__ vht_post_slots,
+    u64 vht_post_mask,
+    const Gdr1GpuMeta *__restrict__ gdr_pre,
+    const Gdr1GpuMeta *__restrict__ gdr_pre2,
+    const Gdr1GpuMeta *__restrict__ gdr_post,
+    u64 vht_min_sum,
+    u64 *leaf_cache,
+    u64 leaf_cache_mask,
+    const u16 *__restrict__ tl,
+    const u16 *__restrict__ tr,
+    float *__restrict__ out_l,
+    unsigned long long *__restrict__ out_evals
+) {
+    int warp_id = (blockIdx.x * blockDim.x + threadIdx.x) >> 5;
+    int lane = (int)(threadIdx.x & 31);
+    if (warp_id >= n_tasks) return;
+
+    SearchTask tk = tasks[warp_id];
+    float head_b0 = bf16_to_f32(__ldg(&out_head_b[0]));
+    unsigned long long lc = 0ULL;
+
+    int hit_done = 0;
+    float hit_val = -30.0f;
+    if (lane == 0) {
+        if (gauge_rank_u64(tk.board) > tk.root_rank) {
+            lc++;
+            hit_val = eval_carry_win_u64(tk.board, tk.root_rank, lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0, leaf_cache, leaf_cache_mask);
+            hit_done = 1;
+        } else {
+            float vht_l = -30.0f;
+            u64 tk_eff = apply_ghi_u64(tk.board);
+            u64 vmin = vht_min_sum & 0x7FFFFFFFFFFFFFFFULL;
+            if ((tk.root_rank <= 1u || ((vht_min_sum >> 63) != 0ULL))
+                && ((gdr_pre != nullptr && gdr1_probe_log_s_u64(*gdr_pre, tk_eff, vht_l))
+                    || (gdr_pre2 != nullptr && gdr1_probe_log_s_u64(*gdr_pre2, tk_eff, vht_l))
+                    || vht2_probe_u64(vht_slots, vht_mask, vmin, tk_eff, vht_l))) {
+                if (tk.root_rank >= 1u) vht_l -= post32k_wall_penalty_u64(tk.board, gauge_rank_u64(tk.board));
+                hit_val = vht_l;
+                hit_done = 1;
+            } else if (tk.root_rank >= 2u && (gdr_post != nullptr || vht_post_mask != 0ULL)
+                && ((gdr_post != nullptr && gdr1_probe_log_s_u64(*gdr_post, tk_eff, vht_l))
+                    || (vht_post_mask != 0ULL && vht2_probe_u64(vht_post_slots, vht_post_mask, vmin, tk_eff, vht_l)))) {
+                vht_l -= post32k_wall_penalty_u64(tk.board, gauge_rank_u64(tk.board));
+                hit_val = vht_l;
+                hit_done = 1;
+            }
+        }
+    }
+    if (__shfl_sync(0xFFFFFFFFu, hit_done, 0)) {
+        if (lane == 0) {
+            out_l[warp_id] = hit_val;
+            if (lc) atomicAdd(out_evals, lc);
+        }
+        return;
+    }
+
+    float entry_min_prob = (tk.max_depth >= 2u) ? fminf(tk.min_prob, 0.002f) : tk.min_prob;
+    u64 nbs[4];
+    bool leg[4];
+    bool m65[4];
+    int nleg = 0;
+    #pragma unroll
+    for (int d = 0; d < 4; d++) {
+        bool mk = false;
+        u64 nb = move_u64_fast(tk.board, d, tl, tr, mk);
+        nbs[d] = nb;
+        m65[d] = mk;
+        leg[d] = (nb != tk.board);
+        if (leg[d]) nleg++;
+    }
+
+    if (nleg == 0) {
+        if (lane == 0) out_l[warp_id] = -30.0f;
+        return;
+    }
+
+    int my_d = lane >> 3;
+    int my_s = lane & 7;
+    if (tk.max_depth == 0u || tk.init_prob < entry_min_prob) {
+        bool do_ev = leg[my_d] && !m65[my_d] && (gauge_rank_u64(nbs[my_d]) <= tk.root_rank);
+        u64 b_lane = do_ev ? apply_ghi_u64(nbs[my_d]) : 0ULL;
+        float ev = eval_4boards_warp_sub8(b_lane, do_ev, lin_bits, lin6_w, head_b0, leaf_cache, leaf_cache_mask);
+        float q_cw = -30.0f;
+        bool need_cw = leg[my_d] && !m65[my_d] && (gauge_rank_u64(nbs[my_d]) > tk.root_rank);
+        if (need_cw && my_s == 0) {
+            lc++;
+            q_cw = eval_carry_win_u64(nbs[my_d], tk.root_rank, lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0, leaf_cache, leaf_cache_mask);
+        }
+        q_cw = __shfl_sync(0xFFFFFFFFu, q_cw, my_d * 8);
+        float qv = -30.0f;
+        if (leg[my_d]) {
+            if (m65[my_d]) {
+                qv = -0.0005f;
+            } else if (need_cw) {
+                qv = q_cw;
+            } else {
+                if (my_s == 0) lc++;
+                qv = ev;
+                if (tk.root_rank >= 1u) qv -= post32k_wall_penalty_u64(nbs[my_d], gauge_rank_u64(nbs[my_d]));
+            }
+        }
+        float q_other = __shfl_xor_sync(0xFFFFFFFFu, qv, 16);
+        qv = fmaxf(qv, q_other);
+        q_other = __shfl_xor_sync(0xFFFFFFFFu, qv, 8);
+        qv = fmaxf(qv, q_other);
+        for (int o = 16; o >= 1; o >>= 1) lc += __shfl_xor_sync(0xFFFFFFFFu, lc, o);
+        if (lane == 0) {
+            out_l[warp_id] = qv;
+            if (lc) atomicAdd(out_evals, lc);
+        }
+        return;
+    }
+
+    int ord[4] = {0, 1, 2, 3};
+    if (nleg >= 2 && tk.max_depth >= 2u) {
+        bool do_ev = leg[my_d] && !m65[my_d] && (gauge_rank_u64(nbs[my_d]) <= tk.root_rank);
+        u64 b_lane = do_ev ? apply_ghi_u64(nbs[my_d]) : 0ULL;
+        float ev = eval_4boards_warp_sub8(b_lane, do_ev, lin_bits, lin6_w, head_b0, leaf_cache, leaf_cache_mask);
+        float est_lane = -1e30f;
+        if (leg[my_d]) {
+            if (m65[my_d]) est_lane = 10.0f;
+            else if (gauge_rank_u64(nbs[my_d]) > tk.root_rank) est_lane = 5.0f;
+            else {
+                est_lane = ev;
+                if (tk.root_rank >= 1u) est_lane -= post32k_wall_penalty_u64(nbs[my_d], gauge_rank_u64(nbs[my_d]));
+            }
+        }
+        float est[4];
+        est[0] = __shfl_sync(0xFFFFFFFFu, est_lane, 0);
+        est[1] = __shfl_sync(0xFFFFFFFFu, est_lane, 8);
+        est[2] = __shfl_sync(0xFFFFFFFFu, est_lane, 16);
+        est[3] = __shfl_sync(0xFFFFFFFFu, est_lane, 24);
+        for (int i = 1; i < 4; i++) {
+            int key = ord[i];
+            float kv = est[key];
+            int j = i - 1;
+            while (j >= 0 && est[ord[j]] < kv) { ord[j + 1] = ord[j]; j--; }
+            ord[j + 1] = key;
+        }
+    }
+
+    u64 vmin = vht_min_sum & 0x7FFFFFFFFFFFFFFFULL;
+    float best_q = -30.0f;
+    for (int oi = 0; oi < 4; oi++) {
+        int d = ord[oi];
+        if (!leg[d]) continue;
+        u64 nb = nbs[d];
+        if (m65[d]) {
+            if (-0.0005f > best_q) best_q = -0.0005f;
+            continue;
+        }
+        if (gauge_rank_u64(nb) > tk.root_rank) {
+            float cv = -30.0f;
+            if (lane == 0) {
+                lc++;
+                cv = eval_carry_win_u64(nb, tk.root_rank, lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0, leaf_cache, leaf_cache_mask);
+            }
+            cv = __shfl_sync(0xFFFFFFFFu, cv, 0);
+            if (cv > best_q) best_q = cv;
+            continue;
+        }
+
+        u8 ecells[16];
+        int ne = 0;
+        #pragma unroll
+        for (int c = 0; c < 16; c++) {
+            if (((nb >> (4 * c)) & 0xFu) == 0u) ecells[ne++] = (u8)c;
+        }
+        if (ne == 0) continue;
+
+        int tt_hit = 0;
+        float tt_v = -30.0f;
+        int rd0 = (tk.max_depth <= 1u) ? 1 : ((tk.max_depth == 2u && (tk.init_prob * (0.1f / (float)ne) >= tk.min_prob)) ? 2 : 0);
+        if (lane == 0 && rd0 > 0 && interior_tt_probe(nb, tk.root_rank, rd0, leaf_cache, leaf_cache_mask, tt_v)) {
+            tt_hit = 1;
+        }
+        if (__shfl_sync(0xFFFFFFFFu, tt_hit, 0)) {
+            tt_v = __shfl_sync(0xFFFFFFFFu, tt_v, 0);
+            if (tt_v > best_q) best_q = tt_v;
+            continue;
+        }
+
+        float inv_ne = __frcp_rn((float)ne);
+        float alpha_p0 = (best_q > -29.0f) ? __expf(best_q) : 0.0f;
+        float my_contrib = 0.0f;
+        if (lane < 2 * ne) {
+            bool is_t2 = (lane < ne);
+            u32 cell = (u32)ecells[is_t2 ? lane : (lane - ne)];
+            u64 cur_b = nb | ((is_t2 ? 1ULL : 2ULL) << (4u * cell));
+            float w_c = inv_ne * (is_t2 ? 0.9f : 0.1f);
+            float branch_p = tk.init_prob * w_c;
+
+            float ch_q = -30.0f;
+            if (gauge_rank_u64(cur_b) > tk.root_rank) {
+                lc++;
+                ch_q = eval_carry_win_u64(cur_b, tk.root_rank, lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0, leaf_cache, leaf_cache_mask);
+            } else {
+                float vht_l = -30.0f;
+                u64 ceff = apply_ghi_u64(cur_b);
+                if ((tk.root_rank <= 1u || ((vht_min_sum >> 63) != 0ULL))
+                    && ((gdr_pre != nullptr && gdr1_probe_log_s_u64(*gdr_pre, ceff, vht_l))
+                        || (gdr_pre2 != nullptr && gdr1_probe_log_s_u64(*gdr_pre2, ceff, vht_l))
+                        || vht2_probe_u64(vht_slots, vht_mask, vmin, ceff, vht_l))) {
+                    if (tk.root_rank >= 1u) vht_l -= post32k_wall_penalty_u64(cur_b, gauge_rank_u64(cur_b));
+                    ch_q = vht_l;
+                } else if (tk.root_rank >= 2u && (gdr_post != nullptr || vht_post_mask != 0ULL)
+                    && ((gdr_post != nullptr && gdr1_probe_log_s_u64(*gdr_post, ceff, vht_l))
+                        || (vht_post_mask != 0ULL && vht2_probe_u64(vht_post_slots, vht_post_mask, vmin, ceff, vht_l)))) {
+                    vht_l -= post32k_wall_penalty_u64(cur_b, gauge_rank_u64(cur_b));
+                    ch_q = vht_l;
+                } else {
+                    float alpha_c = (alpha_p0 > 0.0f && w_c > 0.0f)
+                        ? fmaxf(0.0f, 1.0f - (1.0f - alpha_p0) / w_c)
+                        : 0.0f;
+                    for (int d2 = 0; d2 < 4; d2++) {
+                        bool mk2 = false;
+                        u64 a2 = move_u64_fast(cur_b, d2, tl, tr, mk2);
+                        if (a2 == cur_b) continue;
+                        float q2;
+                        if (mk2) {
+                            q2 = -0.0005f;
+                        } else if (gauge_rank_u64(a2) > tk.root_rank) {
+                            lc++;
+                            q2 = eval_carry_win_u64(a2, tk.root_rank, lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0, leaf_cache, leaf_cache_mask);
+                        } else if (tk.max_depth <= 1u || branch_p < tk.min_prob) {
+                            lc++;
+                            q2 = eval_lin6_log_s(apply_ghi_u64(a2), lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0, leaf_cache, leaf_cache_mask);
+                            if (tk.root_rank >= 1u) q2 -= post32k_wall_penalty_u64(a2, gauge_rank_u64(a2));
+                        } else {
+                            float ap2 = fmaxf(alpha_c, (ch_q > -29.0f) ? __expf(ch_q) : 0.0f);
+                            q2 = eval_chance_subtree(
+                                a2, tk.root_rank, (int)tk.max_depth - 1, branch_p, tk.min_prob, ap2,
+                                lin_bits, r24_bits, lin6_w, lin_r24_w, head_b0,
+                                vht_slots, vht_mask, vht_post_slots, vht_post_mask,
+                                gdr_pre, gdr_pre2, gdr_post, vht_min_sum, leaf_cache, leaf_cache_mask, tl, tr, lc
+                            );
+                        }
+                        if (q2 > ch_q) ch_q = q2;
+                    }
+                }
+            }
+            if (ch_q > -29.999f) my_contrib = w_c * __expf(ch_q);
+        }
+
+        for (int o = 16; o >= 1; o >>= 1) my_contrib += __shfl_xor_sync(0xFFFFFFFFu, my_contrib, o);
+        float qv = (my_contrib > 0.0f) ? fminf(0.0f, fmaxf(-30.0f, __logf(my_contrib))) : -30.0f;
+        if (lane == 0 && (rd0 == 1 || (rd0 == 2 && alpha_p0 == 0.0f))) {
+            interior_tt_store(nb, tk.root_rank, rd0, qv, leaf_cache, leaf_cache_mask);
+        }
+        if (qv > best_q) best_q = qv;
+    }
+
+    for (int o = 16; o >= 1; o >>= 1) lc += __shfl_xor_sync(0xFFFFFFFFu, lc, o);
+    if (lane == 0) {
+        out_l[warp_id] = best_q;
+        if (lc) atomicAdd(out_evals, lc);
+    }
 }

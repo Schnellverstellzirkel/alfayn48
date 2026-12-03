@@ -117,6 +117,26 @@ TUPLE_6 = (
     (0, 1, 4, 8, 9, 10),
 )
 
+TUPLE_16X6 = TUPLE_6 + (
+    (0, 1, 2, 3, 4, 7),
+    (0, 1, 2, 3, 5, 6),
+    (0, 1, 2, 4, 5, 8),
+    (4, 5, 6, 7, 9, 10),
+    (0, 1, 2, 5, 6, 9),
+    (0, 1, 2, 4, 8, 9),
+    (0, 1, 5, 6, 9, 10),
+    (1, 2, 5, 6, 9, 10),
+)
+
+TUPLE_REL8 = (
+    (0, 1, 2, 3, 4, 5, 6, 7),
+    (0, 1, 2, 3, 4, 5, 6, 7),
+    (4, 5, 6, 7, 8, 9, 10, 11),
+    (0, 1, 2, 3, 4, 5, 8, 9),
+)
+TUPLE_REL8_SHIFTS = (0, 3, 3, 0)
+LIN49_R8_OFF = LIN26_S0_TOTAL + 2 * 10 * 16 * LIN15_SIZE  # 3,705,236,288
+
 # 31-bit odd primes (< 2^31) so (key * prime) NEVER overflows signed int64 in PyTorch -> bit-identical to CUDA u64!
 PRIMES_8 = (
     1654435761,
@@ -207,11 +227,11 @@ class SymNGPv2(nn.Module):
         # compact default aux dims keep total SNGP .bf16 strictly <= 256 MiB even when
         # constructed with only (lin_bits, emb_dim, mlp_dim, mlp_layers).
         if emb_bits is None:
-            emb_bits = 12 if self.lin_bits == 36 else (14 if self.lin_bits in (24, 27, 32, 33, 34, 35) else 16)
+            emb_bits = 12 if self.lin_bits in (36, 38) else (14 if self.lin_bits in (24, 27, 32, 33, 34, 35, 39, 40) else 16)
         if r24_bits is None:
-            r24_bits = 15 if self.lin_bits == 36 else (16 if self.lin_bits in (24, 27, 32, 33, 34, 35) else 18)
+            r24_bits = 15 if self.lin_bits in (36, 38) else (16 if self.lin_bits in (24, 27, 32, 33, 34, 35, 39, 40) else 18)
         if kr_dim is None:
-            kr_dim = 4 if self.lin_bits == 36 else (8 if self.lin_bits in (24, 27, 32, 33, 34, 35) else 16)
+            kr_dim = 4 if self.lin_bits in (36, 38) else (8 if self.lin_bits in (24, 27, 32, 33, 34, 35, 39, 40) else 16)
         self.emb_bits = int(emb_bits)
         self.r24_bits = int(r24_bits)
         self.kr_dim = int(kr_dim)
@@ -232,19 +252,63 @@ class SymNGPv2(nn.Module):
         #   lin_bits == 24: 2-stage (max_e < 13: 8*13^6, max_e >= 13: 8*15^6)
         #   lin_bits == 23: 1-stage (8*15^6)
         #   lin_bits <= 22: hashed fallback (8 * 2^lin_bits)
+        self.use_11s_16x6_4x8r_49 = (self.lin_bits == 49)
+        self.use_11s_16x6_48 = (self.lin_bits == 48)
+        self.use_11s_16x6_47 = (self.lin_bits == 47)
+        self.use_11s_tight_46 = (self.lin_bits == 46)
+        self.use_7s_tight_45 = (self.lin_bits == 45)
+        self.use_6s_fp32_44 = (self.lin_bits == 44)
+        self.use_6s_exact_43 = (self.lin_bits == 43)
+        self.use_7s_h21_42 = (self.lin_bits == 42)
+        self.use_3s_exact_41 = (self.lin_bits == 41)
+        self.use_s3_38 = (self.lin_bits == 38)
+        self.use_s3_37 = (self.lin_bits == 37)
         self.use_var2_36 = (self.lin_bits == 36)
         self.use_var2_35 = (self.lin_bits == 35)
         self.use_cal33_hilo = (self.lin_bits == 33)
         self.use_4x6_s3 = (self.lin_bits in (29, 30))
         self.use_z6_s14 = (self.lin_bits in (28, 31))
-        self.use_prob_linear = (self.lin_bits in (30, 31, 32, 33, 34, 35, 36))
+        self.use_prob_linear = (self.lin_bits in (30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49))
         self.use_sum_cal_lin = (self.lin_bits == 32)
-        self.use_hybrid_b14_8s = (self.lin_bits == 26)
+        self.use_hybrid_b14_8s = (self.lin_bits in (26, 39, 40))
         self.use_11stage_h20 = (self.lin_bits == 25)
         self.use_exact_2stage = (self.lin_bits in (24, 27, 32, 34))
         self.use_exact_2stage_phi = (self.lin_bits in (27, 32))
         self.use_exact_base15 = (self.lin_bits == 23)
-        if self.use_var2_36:
+        if self.use_11s_16x6_4x8r_49:
+            self.lin_size = LIN15_SIZE
+            self.lin_total = LIN49_R8_OFF + 10 * 4 * (1 << 24)  # 60.24M BF16 S0 + 10*16x6 FP32 + 10*4x8r BF16 = 8.15 GiB!
+        elif self.use_11s_16x6_48:
+            self.lin_size = LIN15_SIZE
+            self.lin_total = 2 * 16 * LIN14_SIZE + 2 * 10 * 16 * LIN15_SIZE  # 16x6 FP32 S0 (459.6 MiB) + 10 * 16x6 FP32 Late = 7.24 GiB, ZERO cliff!
+        elif self.use_11s_16x6_47:
+            self.lin_size = LIN15_SIZE
+            self.lin_total = LIN26_S0_TOTAL + 2 * 10 * 16 * LIN15_SIZE  # 60.24M BF16 S0 + 10 * 182.25M FP32 (16x6, TIGHT=3) = 6.90 GiB!
+        elif self.use_11s_tight_46:
+            self.lin_size = LIN15_SIZE
+            self.lin_total = LIN26_S0_TOTAL + 2 * 10 * 8 * LIN15_SIZE  # 60.24M BF16 S0 + 10 * 91.125M FP32 (8x6, TIGHT=3) = 3.51 GiB!
+        elif self.use_7s_tight_45:
+            self.lin_size = LIN15_SIZE
+            self.lin_total = LIN26_S0_TOTAL + 2 * 6 * 8 * LIN15_SIZE  # 60.24M BF16 S0 + 6 * 91.125M FP32 (TIGHT=3, TMAP=1..6) = 2.15 GiB!
+        elif self.use_6s_fp32_44:
+            self.lin_size = LIN15_SIZE
+            self.lin_total = LIN26_S0_TOTAL + 2 * 5 * 8 * LIN15_SIZE  # 60.24M BF16 S0 + 5 * 91.125M IEEE-754 FP32 (as u16 pairs) = 1.85 GiB, ZERO quantization!
+        elif self.use_6s_exact_43:
+            self.lin_size = LIN15_SIZE
+            self.lin_total = LIN26_S0_TOTAL + 5 * 8 * LIN15_SIZE  # 60.24M (Exact B14 S0) + 5 * 91.125M (Exact B15 S1..S5) = 515.86M BF16 (983.9 MiB, ZERO collisions!)
+        elif self.use_7s_h21_42:
+            self.lin_size = 1 << 21
+            self.lin_total = LIN26_S0_TOTAL + 4 * 8 * (1 << 21)  # 60,236,288 (Exact B14 S0) + 67,108,864 (4x H21 Late) = 242.89 MiB (+ 4.41 MiB MLP = 247.30 MiB <= 256 MiB!)
+        elif self.use_3s_exact_41:
+            self.lin_size = LIN15_SIZE
+            self.lin_total = 121_243_176  # 30,118,144 (S0:B14) + 45,562,500 (S1:B15) + 45,562,500 (S2:B15) + 32 meta
+        elif self.use_s3_38:
+            self.lin_size = LIN15_SIZE
+            self.lin_total = 133_033_548
+        elif self.use_s3_37:
+            self.lin_size = LIN33_S0_SIZE
+            self.lin_total = 3 * 8 * LIN33_S0_SIZE
+        elif self.use_var2_36:
             self.lin_size = LIN15_SIZE
             self.lin_total = LIN36_TOTAL
         elif self.use_var2_35:
@@ -283,6 +347,9 @@ class SymNGPv2(nn.Module):
         perms = _d4_cell_perms()
         self.register_buffer("d4_perms", torch.tensor(perms, dtype=torch.int64), persistent=False)  # (8, 16)
         self.register_buffer("idx64", torch.tensor(_build_all64_indices(), dtype=torch.int64), persistent=False)  # (64, 6)
+        self.register_buffer("idx128_16x6", torch.tensor([[perms[s][c] for c in pat] for s in range(8) for pat in TUPLE_16X6], dtype=torch.int64), persistent=False)  # (128, 6)
+        self.register_buffer("idx32_rel8", torch.tensor([[perms[s][c] for c in pat] for pat in TUPLE_REL8 for s in range(8)], dtype=torch.int64), persistent=False)  # (32, 8)
+        self.register_buffer("sh8_3b", torch.tensor([0, 3, 6, 9, 12, 15, 18, 21], dtype=torch.int64), persistent=False)
         self.register_buffer("idx32_4x6", torch.tensor(_build_all32_4x6_indices(), dtype=torch.int64), persistent=False)  # (32, 6)
         self.register_buffer("sh6", torch.tensor([0, 4, 8, 12, 16, 20], dtype=torch.int64), persistent=False)
         self.register_buffer("pow13", torch.tensor(BASE13_POW, dtype=torch.int64), persistent=False)
@@ -459,7 +526,257 @@ class SymNGPv2(nn.Module):
         k64 = (v64 << self.sh6).sum(dim=-1)  # (B, 64), 0..2^24-1
         h64 = (k64 * self.primes64) ^ (k64 >> 11)  # strictly >= 0, identical in CUDA u64!
 
-        if self.use_var2_36:
+        if self.use_11s_16x6_48:
+            v128 = flat[:, self.idx128_16x6]
+            pat128 = torch.arange(16, device=flat.device, dtype=torch.int64).repeat(8).unsqueeze(0)
+            k14_idx = (v128.clamp(max=13) * self.pow14).sum(dim=-1) + pat128 * LIN14_SIZE
+            k15_idx = (v128.clamp(max=14) * self.pow15).sum(dim=-1) + pat128 * LIN15_SIZE
+            tsum_i = tsum_raw.to(torch.int64)
+            emp_i = (flat == 0).sum(dim=-1).to(torch.int64)
+            k_sum = (tsum_i >= 24576).to(torch.int64) + (tsum_i >= 28672).to(torch.int64) + (tsum_i >= 30720).to(torch.int64) + (tsum_i >= 31744).to(torch.int64)
+            st_late = torch.where(max_e_int > 14, torch.zeros_like(max_e_int), torch.where(emp_i <= 3, k_sum + 5, k_sum))
+            raw_u16 = self.lin6.weight.detach().to(torch.bfloat16).view(torch.int16).squeeze(-1)
+            s0_u16 = 2 * 16 * LIN14_SIZE
+            fp32_s0 = raw_u16[:s0_u16].contiguous().view(torch.float32)
+            fp32_late = raw_u16[s0_u16:].contiguous().view(torch.float32)
+            w_s0 = fp32_s0[k14_idx].sum(dim=-1)
+            late_f32_idx = (st_late.unsqueeze(1) * (16 * LIN15_SIZE)) + k15_idx
+            w_late = fp32_late[late_f32_idx].sum(dim=-1)
+            lin6_sum = torch.where(max_e_int < 14, w_s0, w_late).clamp(min=1e-5, max=0.9999)
+        elif self.use_11s_16x6_47 or self.use_11s_16x6_4x8r_49:
+            # 11-stage Exact FP32 16x6 (+ optional 4x8r Zero-Collision 3-Bit Relative 8-Tuples in BF16 for lin49!)
+            pat64 = torch.arange(8, device=flat.device, dtype=torch.int64).repeat(8).unsqueeze(0)
+            k14_idx = (v64.clamp(max=13) * self.pow14).sum(dim=-1) + pat64 * LIN14_SIZE
+            v128 = flat[:, self.idx128_16x6]
+            pat128 = torch.arange(16, device=flat.device, dtype=torch.int64).repeat(8).unsqueeze(0)
+            k15_idx = (v128.clamp(max=14) * self.pow15).sum(dim=-1) + pat128 * LIN15_SIZE
+            tsum_i = tsum_raw.to(torch.int64)
+            emp_i = (flat == 0).sum(dim=-1).to(torch.int64)
+            k_sum = (tsum_i >= 24576).to(torch.int64) + (tsum_i >= 28672).to(torch.int64) + (tsum_i >= 30720).to(torch.int64) + (tsum_i >= 31744).to(torch.int64)
+            st_late = torch.where(max_e_int > 14, torch.zeros_like(max_e_int), torch.where(emp_i <= 3, k_sum + 5, k_sum))
+            w_s0 = self.lin6(k14_idx).squeeze(-1).to(torch.bfloat16).float().sum(dim=-1)
+            raw_u16 = self.lin6.weight.detach().to(torch.bfloat16).view(torch.int16).squeeze(-1)
+            fp32_tbl = raw_u16[LIN26_S0_TOTAL:LIN49_R8_OFF].contiguous().view(torch.float32)
+            late_f32_idx = (st_late.unsqueeze(1) * (16 * LIN15_SIZE)) + k15_idx
+            w_late = fp32_tbl[late_f32_idx].sum(dim=-1)
+            if self.use_11s_16x6_4x8r_49:
+                mx = max_e_int.clamp(min=6, max=14)
+                r8_bf16 = self.lin6.weight.detach()[LIN49_R8_OFF:, 0]
+                for r in range(4):
+                    ref = (mx - TUPLE_REL8_SHIFTS[r]).clamp(min=6).unsqueeze(1).unsqueeze(2)
+                    vr = flat[:, self.idx32_rel8[r * 8 : (r + 1) * 8]].clamp(max=14)  # (B, 8, 8)
+                    d = ref - vr
+                    b3 = torch.where(vr == 0, torch.zeros_like(vr), torch.where(vr >= ref, torch.full_like(vr, 7), torch.where(d >= 6, torch.ones_like(vr), 7 - d)))
+                    idx_r = (b3 << self.sh8_3b).sum(dim=-1)  # (B, 8)
+                    gidx = (st_late * 4 + r).unsqueeze(1) * (1 << 24) + idx_r
+                    w_late = w_late + r8_bf16[gidx].float().sum(dim=-1)
+            phi_fp32 = self.phi_vals[flat.clamp(max=14)].sum(dim=-1) * 1.0e-5
+            s0_p = ((w_s0 + phi_fp32 + 3.20) * 0.05).clamp(min=1e-5, max=0.25)
+            s1_p = w_late.clamp(min=1e-5, max=0.9999)
+            lin6_sum = torch.where(max_e_int < 14, s0_p, s1_p)
+        elif self.use_11s_tight_46:
+            # 11-stage Exact FP32 8x6 with TIGHT=3 (SUMSPLIT=24576,28672,30720,31744, TMAP=1..10):
+            pat64 = torch.arange(8, device=flat.device, dtype=torch.int64).repeat(8).unsqueeze(0)
+            k14_idx = (v64.clamp(max=13) * self.pow14).sum(dim=-1) + pat64 * LIN14_SIZE
+            k15_idx = (v64.clamp(max=14) * self.pow15).sum(dim=-1) + pat64 * LIN15_SIZE
+            tsum_i = tsum_raw.to(torch.int64)
+            emp_i = (flat == 0).sum(dim=-1).to(torch.int64)
+            k_sum = (tsum_i >= 24576).to(torch.int64) + (tsum_i >= 28672).to(torch.int64) + (tsum_i >= 30720).to(torch.int64) + (tsum_i >= 31744).to(torch.int64)
+            st_late = torch.where(max_e_int > 14, torch.zeros_like(max_e_int), torch.where(emp_i <= 3, k_sum + 5, k_sum))
+            w_s0 = self.lin6(k14_idx).squeeze(-1).to(torch.bfloat16).float().sum(dim=-1)
+            raw_u16 = self.lin6.weight.detach().to(torch.bfloat16).view(torch.int16).squeeze(-1)
+            fp32_tbl = raw_u16[LIN26_S0_TOTAL:].contiguous().view(torch.float32)
+            late_f32_idx = (st_late.unsqueeze(1) * (8 * LIN15_SIZE)) + k15_idx
+            w_late = fp32_tbl[late_f32_idx].sum(dim=-1)
+            phi_fp32 = self.phi_vals[flat.clamp(max=14)].sum(dim=-1) * 1.0e-5
+            s0_p = ((w_s0 + phi_fp32 + 3.20) * 0.05).clamp(min=1e-5, max=0.25)
+            s1_p = w_late.clamp(min=1e-5, max=0.9999)
+            lin6_sum = torch.where(max_e_int < 14, s0_p, s1_p)
+        elif self.use_7s_tight_45:
+            # 7-stage Exact FP32 with TIGHT=3 (SUMSPLIT=28672,30720, TMAP=1,2,3,4,5,6):
+            pat64 = torch.arange(8, device=flat.device, dtype=torch.int64).repeat(8).unsqueeze(0)
+            k14_idx = (v64.clamp(max=13) * self.pow14).sum(dim=-1) + pat64 * LIN14_SIZE
+            k15_idx = (v64.clamp(max=14) * self.pow15).sum(dim=-1) + pat64 * LIN15_SIZE
+            tsum_i = tsum_raw.to(torch.int64)
+            emp_i = (flat == 0).sum(dim=-1).to(torch.int64)
+            k_sum = (tsum_i >= 28672).to(torch.int64) + (tsum_i >= 30720).to(torch.int64)
+            st_late = torch.where(max_e_int > 14, torch.zeros_like(max_e_int), torch.where(emp_i <= 3, k_sum + 3, k_sum))
+            w_s0 = self.lin6(k14_idx).squeeze(-1).to(torch.bfloat16).float().sum(dim=-1)
+            raw_u16 = self.lin6.weight.detach().to(torch.bfloat16).view(torch.int16).squeeze(-1)
+            fp32_tbl = raw_u16[LIN26_S0_TOTAL:].contiguous().view(torch.float32)
+            late_f32_idx = (st_late.unsqueeze(1) * (8 * LIN15_SIZE)) + k15_idx
+            w_late = fp32_tbl[late_f32_idx].sum(dim=-1)
+            phi_fp32 = self.phi_vals[flat.clamp(max=14)].sum(dim=-1) * 1.0e-5
+            s0_p = ((w_s0 + phi_fp32 + 3.20) * 0.05).clamp(min=1e-5, max=0.25)
+            s1_p = w_late.clamp(min=1e-5, max=0.9999)
+            lin6_sum = torch.where(max_e_int < 14, s0_p, s1_p)
+        elif self.use_6s_fp32_44:
+            # Unconstrained 6-stage 100% Exact 8x6 with FULL IEEE-754 FP32 S1..S5 (stored as u16 pairs in lin6.weight):
+            #   S0 (max_e < 14): Exact Base-14 8*14^6 BF16 (scaled * 1e-5, + phi_sum * 1e-5, mapped via (wt + 3.20)*0.05)
+            #   S1..S5 (max_e >= 14): 5x Exact Base-15 8*15^6 FP32 (SUMSPLIT=24576,28672,30720,31744), stored directly as P(32k) in [0,1]
+            is_late = (max_e_int >= 14).unsqueeze(1)
+            pat64 = torch.arange(8, device=flat.device, dtype=torch.int64).repeat(8).unsqueeze(0)
+            k14_idx = (v64.clamp(max=13) * self.pow14).sum(dim=-1) + pat64 * LIN14_SIZE
+            k15_idx = (v64.clamp(max=14) * self.pow15).sum(dim=-1) + pat64 * LIN15_SIZE
+            tsum_i = tsum_raw.to(torch.int64)
+            k_sum = (
+                (tsum_i >= 24576).to(torch.int64)
+                + (tsum_i >= 28672).to(torch.int64)
+                + (tsum_i >= 30720).to(torch.int64)
+                + (tsum_i >= 31744).to(torch.int64)
+            )
+            st_late = torch.where(max_e_int > 14, torch.zeros_like(max_e_int), k_sum)
+            w_s0 = self.lin6(k14_idx).squeeze(-1).to(torch.bfloat16).float().sum(dim=-1)
+            raw_u16 = self.lin6.weight.detach().to(torch.bfloat16).view(torch.int16).squeeze(-1)
+            fp32_tbl = raw_u16[LIN26_S0_TOTAL:].contiguous().view(torch.float32)
+            late_f32_idx = (st_late.unsqueeze(1) * (8 * LIN15_SIZE)) + k15_idx
+            w_late = fp32_tbl[late_f32_idx].sum(dim=-1)
+            phi_fp32 = self.phi_vals[flat.clamp(max=14)].sum(dim=-1) * 1.0e-5
+            s0_p = ((w_s0 + phi_fp32 + 3.20) * 0.05).clamp(min=1e-5, max=0.25)
+            s1_p = w_late.clamp(min=1e-5, max=0.9999)
+            lin6_sum = torch.where(max_e_int < 14, s0_p, s1_p)
+        elif self.use_6s_exact_43:
+            # Unconstrained 6-stage 100% Exact 8x6 (ZERO hash collisions, ZERO quantization):
+            #   S0 (max_e < 14): Exact Base-14 8*14^6 (scaled * 1e-5, + phi_sum * 1e-5, mapped via (wt + 3.20)*0.05)
+            #   S1..S5 (max_e >= 14): 5x Exact Base-15 8*15^6 (SUMSPLIT=24576,28672,30720,31744), stored directly as P(32k) in [0,1] (NO phi_sum!)
+            is_late = (max_e_int >= 14).unsqueeze(1)
+            pat64 = torch.arange(8, device=flat.device, dtype=torch.int64).repeat(8).unsqueeze(0)
+            k14_idx = (v64.clamp(max=13) * self.pow14).sum(dim=-1) + pat64 * LIN14_SIZE
+            k15_idx = (v64.clamp(max=14) * self.pow15).sum(dim=-1) + pat64 * LIN15_SIZE
+            tsum_i = tsum_raw.to(torch.int64)
+            k_sum = (
+                (tsum_i >= 24576).to(torch.int64)
+                + (tsum_i >= 28672).to(torch.int64)
+                + (tsum_i >= 30720).to(torch.int64)
+                + (tsum_i >= 31744).to(torch.int64)
+            )  # 0..4
+            st_late = torch.where(max_e_int > 14, torch.zeros_like(max_e_int), k_sum)  # 0..4
+            late_idx = LIN26_S0_TOTAL + (st_late.unsqueeze(1) * (8 * LIN15_SIZE)) + k15_idx
+            lin_idx = torch.where(is_late, late_idx, k14_idx)
+            w_raw = self.lin6(lin_idx).squeeze(-1).float()
+            w_q = w_raw.to(torch.bfloat16).float()
+            w_sum = w_q.sum(dim=-1)
+            phi_fp32 = self.phi_vals[flat.clamp(max=14)].sum(dim=-1) * 1.0e-5
+            s0_p = ((w_sum + phi_fp32 + 3.20) * 0.05).clamp(min=1e-5, max=0.25)
+            s1_p = w_sum.clamp(min=1e-5, max=0.9999)
+            lin6_sum = torch.where(max_e_int < 14, s0_p, s1_p)
+        elif self.use_7s_h21_42:
+            # Exact Base-14 S0 (8*14^6 = 60.24M BF16) + 4 Full H21 Late Stages (4*8*2^21 = 67.11M BF16) = 247.30 MiB <= 256 MiB!
+            # Matches train_gpu HASHBITS=21, STAGES=5, SUMSPLIT=28672,30720,31744 bit-for-bit on max_e >= 14!
+            is_late = (max_e_int >= 14).unsqueeze(1)
+            pat64 = torch.arange(8, device=flat.device, dtype=torch.int64).repeat(8).unsqueeze(0)
+            k14_idx = (v64.clamp(max=13) * self.pow14).sum(dim=-1) + pat64 * LIN14_SIZE
+            tsum_i = tsum_raw.to(torch.int64)
+            k_sum = (
+                (tsum_i >= 28672).to(torch.int64)
+                + (tsum_i >= 30720).to(torch.int64)
+                + (tsum_i >= 31744).to(torch.int64)
+            )  # 0..3
+            st_late = torch.where(max_e_int > 14, torch.zeros_like(max_e_int), k_sum)  # 0..3
+            h21 = (((k64 * LIN25_HASH_MUL) & 0xFFFFFFFF) ^ (k64 >> 11)) & ((1 << 21) - 1)
+            late_idx = LIN26_S0_TOTAL + (st_late.unsqueeze(1) * (8 * (1 << 21))) + (pat64 * (1 << 21)) + h21
+            lin_idx = torch.where(is_late, late_idx, k14_idx)
+            w_raw = self.lin6(lin_idx).squeeze(-1).float()
+            w_q = w_raw.to(torch.bfloat16).float()
+            w_sum = w_q.sum(dim=-1)
+            phi_fp32 = self.phi_vals[flat.clamp(max=14)].sum(dim=-1) * 1.0e-5
+            s0_p = ((w_sum + phi_fp32 + 3.20) * 0.05).clamp(min=1e-5, max=0.25)
+            s1_p = (w_sum * 0.33333334).clamp(min=1e-5, max=0.9999)
+            lin6_sum = torch.where(max_e_int < 14, s0_p, s1_p)
+        elif self.use_3s_exact_41:
+            # 3-Stage 100% Zero-Collision 8x6 Q7-sinh packed in finite bf16 (235.66 MiB <= 256 MiB):
+            #   Stage 0 (max_e < 14): Base-14 8*14^6 = 60,236,288 weights -> 30,118,144 bf16 pairs
+            #   Stage 1 (max_e >= 14, sum < 28672): Base-15 8*15^6 = 91,125,000 weights -> 45,562,500 bf16 pairs
+            #   Stage 2 (max_e >= 14, sum >= 28672): Base-15 8*15^6 = 91,125,000 weights -> 45,562,500 bf16 pairs
+            #   Meta [121,243,144..+32]: BF16 [A0, B0, scale0, bias0, A1, B1, scale1, bias1, A2, B2, scale2, bias2, phi0, phi1, phi2, ...]
+            META_OFF = 121_243_144
+            S1_PAIR_OFF = 30_118_144
+            S2_PAIR_OFF = 75_680_644
+            raw_u16 = self.lin6.weight.detach().to(torch.bfloat16).view(torch.int16).squeeze(-1).to(torch.int64) & 0xFFFF
+            meta = self.lin6.weight.detach().to(torch.bfloat16)[META_OFF : META_OFF + 16, 0].float()
+            tsum_c14 = self.tile_vals[flat.clamp(max=14)].sum(dim=-1)
+            st3 = torch.where(
+                max_e_int < 14,
+                torch.zeros_like(max_e_int),
+                torch.where(tsum_c14 >= 28672.0, torch.full_like(max_e_int, 2), torch.ones_like(max_e_int)),
+            )
+            pat64 = torch.arange(8, device=flat.device, dtype=torch.int64).repeat(8).unsqueeze(0)  # (1, 64)
+            k14 = (v64.clamp(max=13) * self.pow14).sum(dim=-1) + pat64 * LIN14_SIZE
+            k15 = (v64.clamp(max=14) * self.pow15).sum(dim=-1) + pat64 * LIN15_SIZE
+            is_s0 = (st3 == 0).unsqueeze(1)
+            idx_w = torch.where(is_s0, k14, k15)
+            pair_base = torch.where(
+                st3 == 0,
+                torch.zeros_like(st3),
+                torch.where(st3 == 1, torch.full_like(st3, S1_PAIR_OFF), torch.full_like(st3, S2_PAIR_OFF)),
+            ).unsqueeze(1)
+            raw = raw_u16[pair_base + (idx_w >> 1)]
+            u = torch.where((idx_w & 1) != 0, (raw >> 7) & 0x7F, raw & 0x7F)
+            q = (u - 64).float()
+            A_st = torch.where(st3 == 0, meta[0], torch.where(st3 == 1, meta[4], meta[8])).unsqueeze(1)
+            B_st = torch.where(st3 == 0, meta[1], torch.where(st3 == 1, meta[5], meta[9])).unsqueeze(1)
+            w_q = 0.5 * A_st * (torch.exp(B_st * q) - torch.exp(-B_st * q))
+            phi_m = torch.where(st3 == 0, meta[12], torch.where(st3 == 1, meta[13], meta[14]))
+            phi_fp32 = self.phi_vals[flat.clamp(max=14)].sum(dim=-1) * 1.0e-5 * phi_m
+            w_tot = w_q.sum(dim=-1) + phi_fp32
+            sc_st = torch.where(st3 == 0, meta[2], torch.where(st3 == 1, meta[6], meta[10]))
+            bi_st = torch.where(st3 == 0, meta[3], torch.where(st3 == 1, meta[7], meta[11]))
+            p_max = torch.where(st3 == 0, torch.full_like(w_tot, 0.35), torch.where(st3 == 1, torch.full_like(w_tot, 0.999), torch.full_like(w_tot, 0.9999)))
+            lin6_sum = (w_tot * sc_st + bi_st).clamp(min=1e-5).minimum(p_max)
+        elif self.use_s3_38:
+            # 3-Stage 100% Zero-Collision Q9(S0:B14, S1:B14[14->13]) + Q10(S2:B15) packed in finite bf16!
+            has13 = (flat == 13).any(dim=-1)  # (B,)
+            st3 = torch.where(max_e_int >= 14, torch.where(has13, torch.full_like(max_e_int, 2), torch.ones_like(max_e_int)), torch.zeros_like(max_e_int))
+            raw_u16 = self.lin6.weight.detach().to(torch.bfloat16).view(torch.int16).squeeze(-1).to(torch.int64) & 0xFFFF
+            # Unpack 15 bits: bit 15 -> bit 14, bits 13..0 -> bits 13..0
+            pat64 = torch.arange(8, device=flat.device, dtype=torch.int64).repeat(8).unsqueeze(0)  # (1, 64)
+            is_s1 = (st3 == 1).unsqueeze(1).unsqueeze(2)
+            is_s2 = (st3 == 2).unsqueeze(1)
+            # Q9 lookup (st3 in {0, 1}): Base-14 (for st3==1: e>=14 -> 13; for st3==0: clamp max 13)
+            v_q9 = torch.where(is_s1, torch.where(v64 >= 14, torch.full_like(v64, 13), v64), v64.clamp(max=13))
+            k14 = (v_q9 * self.pow14).sum(dim=-1) + pat64 * LIN14_SIZE  # (B, 64)
+            g9 = k14 // 5
+            r9 = k14 % 5
+            base9 = torch.where(st3 == 1, torch.full_like(st3, 36_141_774), torch.zeros_like(st3)).unsqueeze(1)
+            u0_9 = raw_u16[base9 + g9 * 3]
+            u1_9 = raw_u16[base9 + g9 * 3 + 1]
+            u2_9 = raw_u16[base9 + g9 * 3 + 2]
+            w0_9 = ((u0_9 & 0x8000) >> 1) | (u0_9 & 0x3FFF)
+            w1_9 = ((u1_9 & 0x8000) >> 1) | (u1_9 & 0x3FFF)
+            w2_9 = ((u2_9 & 0x8000) >> 1) | (u2_9 & 0x3FFF)
+            acc9 = w0_9 | (w1_9 << 15) | (w2_9 << 30)
+            q9 = ((acc9 >> (9 * r9)) & 0x1FF) - 255
+            val9 = torch.sign(q9.float()) * 0.005779347933568 * (torch.exp(q9.abs().float() / 42.0) - 1.0)
+            # Q10 lookup (st3 == 2): Base-15
+            k15 = (v64.clamp(max=14) * self.pow15).sum(dim=-1) + pat64 * LIN15_SIZE  # (B, 64)
+            g10 = k15 // 3
+            r10 = k15 % 3
+            u0_10 = raw_u16[72_283_548 + g10 * 2]
+            u1_10 = raw_u16[72_283_548 + g10 * 2 + 1]
+            w0_10 = ((u0_10 & 0x8000) >> 1) | (u0_10 & 0x3FFF)
+            w1_10 = ((u1_10 & 0x8000) >> 1) | (u1_10 & 0x3FFF)
+            acc10 = w0_10 | (w1_10 << 15)
+            q10 = ((acc10 >> (10 * r10)) & 0x3FF) - 511
+            val10 = torch.sign(q10.float()) * 0.003406650938606 * (torch.exp(q10.abs().float() / 64.0) - 1.0)
+            w_q = torch.where(is_s2, val10, val9)
+            phi_fp32 = self.phi_vals[flat.clamp(max=14)].sum(dim=-1) * 1.0e-5
+            w_tot = w_q.sum(dim=-1) + phi_fp32
+            lin6_sum = ((w_tot + 3.20) * 0.10).clamp(min=1e-5, max=0.999)
+        elif self.use_s3_37:
+            # 3-Stage 8x6 HASHBITS=22 (3 * 8 * 2^22 = 100,663,296 BF16 = 192.00 MiB <= 256 MiB):
+            has13 = (flat == 13).any(dim=-1)  # (B,)
+            st3 = torch.where(max_e_int >= 14, torch.where(has13, torch.full_like(max_e_int, 2), torch.ones_like(max_e_int)), torch.zeros_like(max_e_int))
+            h22 = (((k64 * LIN25_HASH_MUL) & 0xFFFFFFFF) ^ (k64 >> 11)) & (LIN33_S0_SIZE - 1)
+            lin_idx = h22 + self.off_lin33_s0_64 + (st3.unsqueeze(1) * (8 * LIN33_S0_SIZE))
+            w_raw = self.lin6(lin_idx).squeeze(-1).float()
+            if self.training:
+                w_q = w_raw + (w_raw.to(torch.bfloat16).float() - w_raw).detach()
+            else:
+                w_q = w_raw.to(torch.bfloat16).float()
+            phi_fp32 = self.phi_vals[flat.clamp(max=14)].sum(dim=-1) * 1.0e-5
+            w_tot = w_q.sum(dim=-1) + phi_fp32
+            lin6_sum = (w_tot * 0.10).clamp(min=1e-5, max=0.999)
+        elif self.use_var2_36:
             # VAR2-S1-EXACT + S0_has13_H18 (131,836,624 BF16 = 251.46 MiB <= 256 MiB):
             is_late = max_e_int >= 14  # (B,)
             vc = v64.clamp(max=14)  # (B, 64, 6)
@@ -516,16 +833,7 @@ class SymNGPv2(nn.Module):
             phi_fp32 = self.phi_vals[flat.clamp(max=14)].sum(dim=-1) * 1.0e-5
             tsum_c14 = self.tile_vals[flat.clamp(max=14)].sum(dim=-1).clamp(min=0.0, max=32768.0)
             w_tot = w_q.sum(dim=-1) + phi_fp32
-            v_adj = w_tot + 3.20 - 1.20e-4 * tsum_c14
-            u_hi = ((tsum_c14 - 30720.0).clamp(min=0.0)) * (1.0 / 2048.0)
-            v_ref = torch.where(
-                tsum_c14 <= 28672.0,
-                3.80 - 8.4751674e-5 * tsum_c14,
-                torch.where(tsum_c14 <= 30720.0, torch.full_like(tsum_c14, 1.37), 1.37 + 0.65 * u_hi * u_hi),
-            )
-            p_raw = 0.78 * (v_adj / v_ref)
-            p_sat = 0.94 + 0.05 * torch.tanh((p_raw - 0.94) * (1.0 / 0.05))
-            lin6_sum = torch.where(p_raw > 0.94, p_sat, p_raw)
+            lin6_sum = ((w_tot + 3.20) * 0.10).clamp(min=1e-5, max=0.999)
         elif self.use_cal33_hilo:
             # Stage 0 (max_e < 14): 8x6 HASHBITS=22 (8*2^22 = 64.00 MiB)
             # Stage 1 (max_e >= 14): 8x6 exact Base-15 (8*15^6 = 173.81 MiB)
@@ -614,9 +922,21 @@ class SymNGPv2(nn.Module):
                 w_q = w_raw + (w_raw.to(torch.bfloat16).float() - w_raw).detach()
             else:
                 w_q = w_raw.to(torch.bfloat16).float()
-            # Add exact FP32 merge-invariant Phi(b) * 1e-5 on the fly (ZERO BF16 Phi quantization error!)
-            phi_fp32 = self.phi_vals[flat].sum(dim=-1) * 1.0e-5
-            lin6_sum = w_q.sum(dim=-1) + phi_fp32
+            if self.lin_bits == 39:
+                phi_fp32 = self.phi_vals[flat.clamp(max=14)].sum(dim=-1) * 1.0e-5
+                s0_p = ((w_q.sum(dim=-1) + phi_fp32 + 3.20) * 0.10).clamp(min=1e-5, max=0.49)
+                s1_p = w_q.sum(dim=-1).clamp(min=1e-5, max=0.9999)
+                lin6_sum = torch.where(max_e_int < 14, s0_p, s1_p)
+            elif self.lin_bits == 40:
+                phi_fp32 = self.phi_vals[flat.clamp(max=14)].sum(dim=-1) * 1.0e-5
+                w_tot = w_q.sum(dim=-1) + phi_fp32
+                s0_p = ((w_tot + 3.20) * 0.05).clamp(min=1e-5, max=0.25)
+                s1_p = (w_tot * 0.10).clamp(min=1e-5, max=0.999)
+                lin6_sum = torch.where(max_e_int < 14, s0_p, s1_p)
+            else:
+                # Add exact FP32 merge-invariant Phi(b) * 1e-5 on the fly (ZERO BF16 Phi quantization error!)
+                phi_fp32 = self.phi_vals[flat].sum(dim=-1) * 1.0e-5
+                lin6_sum = w_q.sum(dim=-1) + phi_fp32
         elif self.use_11stage_h20:
             # 11-stage L2-resident HASHBITS=20 matching train_gpu STAGES=11, SUMSPLIT, TIGHT=3, TMAP
             tsum_i = tsum_raw.to(torch.int64)
@@ -1073,8 +1393,8 @@ def save_sngp(model: SymNGPv2, path: Union[str, Path]) -> Path:
     header_bytes = (raw_hdr + 63) & ~63
 
     dir_buf = bytearray()
-    payload_buf = bytearray()
     cur_off = header_bytes
+    meta_entries: list[tuple[str, int, int]] = []
 
     for name in names:
         t = sd[name]
@@ -1084,13 +1404,23 @@ def save_sngp(model: SymNGPv2, path: Union[str, Path]) -> Path:
         shape = tuple(int(d) for d in t.shape)
         if not (1 <= len(shape) <= 4):
             raise ValueError(f"SNGP tensor {name!r} ndim={len(shape)} out of 1..4")
-        raw = _tensor_to_bf16_bytes(t)
-        byte_len = len(raw)
-        padded_shape = list(shape) + [0] * (4 - len(shape))
+        store_shape = shape
+        if any(d > 0xFFFFFFFF for d in store_shape):
+            numel = 1
+            for d in store_shape:
+                numel *= d
+            k = 16
+            while k <= 65536 and (numel % k != 0 or (numel // k) > 0xFFFFFFFF):
+                k *= 2
+            if numel % k != 0 or (numel // k) > 0xFFFFFFFF:
+                raise ValueError(f"SNGP tensor {name!r} shape={shape} exceeds u32 dims and cannot factor")
+            store_shape = (numel // k, k)
+        byte_len = int(t.numel()) * 2
+        padded_shape = list(store_shape) + [0] * (4 - len(store_shape))
         dir_buf.extend(
             SNGP_TENSOR_STRUCT.pack(
                 name_b.ljust(28, b"\x00"),
-                len(shape),
+                len(store_shape),
                 padded_shape[0],
                 padded_shape[1],
                 padded_shape[2],
@@ -1099,10 +1429,8 @@ def save_sngp(model: SymNGPv2, path: Union[str, Path]) -> Path:
                 byte_len,
             )
         )
-        payload_buf.extend(raw)
         pad = (-byte_len) & 63
-        if pad:
-            payload_buf.extend(b"\x00" * pad)
+        meta_entries.append((name, byte_len, pad))
         cur_off += byte_len + pad
 
     hdr = SNGP_HEADER_STRUCT.pack(
@@ -1117,7 +1445,20 @@ def save_sngp(model: SymNGPv2, path: Union[str, Path]) -> Path:
     )
     hdr_pad = b"\x00" * (header_bytes - raw_hdr)
     tmp = p.with_suffix(p.suffix + ".tmp")
-    tmp.write_bytes(hdr + bytes(dir_buf) + hdr_pad + bytes(payload_buf))
+    with open(tmp, "wb") as f:
+        f.write(hdr)
+        f.write(dir_buf)
+        if hdr_pad:
+            f.write(hdr_pad)
+        for name, byte_len, pad in meta_entries:
+            t = sd[name].detach().cpu().contiguous()
+            if t.dtype != torch.bfloat16:
+                t = t.to(torch.bfloat16)
+            arr = t.view(torch.uint16).numpy().astype("<u2", copy=False)
+            assert arr.nbytes == byte_len
+            arr.tofile(f)
+            if pad:
+                f.write(b"\x00" * pad)
     tmp.replace(p)
     return p
 
@@ -1176,7 +1517,10 @@ def load_sngp_into(
         if name not in sd:
             raise ValueError(f"Unexpected SNGP tensor {name!r} not in SymNGPv2 state_dict")
         if tuple(sd[name].shape) != tuple(t.shape):
-            raise ValueError(f"Shape mismatch for {name!r}: file {tuple(t.shape)} != model {tuple(sd[name].shape)}")
+            if sd[name].numel() == t.numel():
+                t = t.reshape(sd[name].shape)
+            else:
+                raise ValueError(f"Shape mismatch for {name!r}: file {tuple(t.shape)} != model {tuple(sd[name].shape)}")
         sd[name] = t.to(dtype=sd[name].dtype)
     model.load_state_dict(sd, strict=True)
     if device is not None:
@@ -1208,11 +1552,20 @@ def load_sngp(path: Union[str, Path], device: Union[str, torch.device] = "cpu") 
         r24_bits=r24_bits,
         kr_dim=kr_dim,
     )
+    if meta["lin_bits"] in (44, 45, 46, 47, 48, 49):
+        model = model.to(torch.bfloat16)
     sd = model.state_dict()
     for name, t in tensors.items():
         if name not in sd:
             raise ValueError(f"Unexpected SNGP tensor {name!r}")
-        sd[name] = t.to(dtype=sd[name].dtype)
+        if tuple(sd[name].shape) != tuple(t.shape):
+            if sd[name].numel() == t.numel():
+                t = t.reshape(sd[name].shape)
+            else:
+                raise ValueError(
+                    f"Shape mismatch for {name!r}: file {tuple(t.shape)} != model {tuple(sd[name].shape)}"
+                )
+        sd[name] = t if t.dtype == sd[name].dtype else t.to(dtype=sd[name].dtype)
     model.load_state_dict(sd, strict=True)
     return model.to(device).eval()
 

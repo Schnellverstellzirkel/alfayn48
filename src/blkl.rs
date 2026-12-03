@@ -16,10 +16,21 @@ use crate::blkt::*;
 use rayon::prelude::*;
 use std::arch::x86_64::{_pdep_u64, _pext_u64};
 
-/// nibble mask (15 per cell) of the cells that hold a value >= g (g = 3..9)
+/// nibble mask (15 per cell) of the cells that hold a value >= g (g = 3..=11)
 #[inline(always)] pub fn ge_mask(b: u64, g: usize) -> u64 {
     let (b0, b1, b2, b3) = (b & LOW, (b >> 1) & LOW, (b >> 2) & LOW, (b >> 3) & LOW);
-    let m = match g { 9 => b3 & (b0 | b1 | b2), 8 => b3, 7 => b3 | (b2 & b1 & b0), 6 => b3 | (b2 & b1), 5 => b3 | (b2 & (b1 | b0)), 4 => b3 | b2, 3 => b3 | b2 | (b1 & b0), _ => panic!("g must be 3 to 9") };
+    let m = match g {
+        11 => b3 & (b2 | (b1 & b0)),
+        10 => b3 & (b2 | b1),
+        9 => b3 & (b0 | b1 | b2),
+        8 => b3,
+        7 => b3 | (b2 & b1 & b0),
+        6 => b3 | (b2 & b1),
+        5 => b3 | (b2 & (b1 | b0)),
+        4 => b3 | b2,
+        3 => b3 | b2 | (b1 & b0),
+        _ => panic!("g must be 3 to 11"),
+    };
     m * 15 }
 /// 16-bit set of the cells whose value is v
 #[inline(always)] fn eq_cells(b: u64, v: u64) -> u32 { let z = b ^ (v * LOW); let y = z | (z >> 1) | (z >> 2) | (z >> 3); unsafe { _pext_u64(!y & LOW, LOW) as u32 } }
@@ -204,11 +215,62 @@ pub fn write_sparse(dir: &str, h: usize, mk: &[u8]) -> u64 {
 /// (u64), L{h}.cnt is as in write_sparse.
 pub const ZCH: usize = 16384;
 pub fn write_sparse_z(dir: &str, h: usize, mk: &[u8]) -> u64 {
-    let mut bits = vec![0u8; (mk.len() + 7) / 8]; bits.par_iter_mut().enumerate().for_each(|(i, y)| { for j in 0..8 { if 8 * i + j < mk.len() && mk[8 * i + j] != 0 { *y |= 1 << j; } } });
-    let nz: Vec<u8> = mk.iter().copied().filter(|&m| m != 0).collect();
-    let nib: Vec<u8> = (0..(nz.len() + 1) / 2).map(|i| nz[2 * i] | if 2 * i + 1 < nz.len() { nz[2 * i + 1] << 4 } else { 0 }).collect();
-    let (mut cnt, mut acc) = (Vec::with_capacity(8 * (mk.len() / 4096 + 1)), 0u64);
-    for blk in mk.chunks(4096) { cnt.extend_from_slice(&acc.to_le_bytes()); acc += blk.iter().filter(|&&m| m != 0).count() as u64; }
+    let n = mk.len();
+    let n_blks = (n + 4095) / 4096;
+    let mut bits = vec![0u8; (n + 7) / 8];
+    let mut blk_cnts = vec![0u64; n_blks];
+    bits.par_chunks_mut(512)
+        .zip(blk_cnts.par_iter_mut())
+        .enumerate()
+        .for_each(|(blk, (b_chunk, cnt_out))| {
+            let start = blk * 4096;
+            let end = (start + 4096).min(n);
+            let mut c = 0u64;
+            for (bi, byte_out) in b_chunk.iter_mut().enumerate() {
+                let base = start + bi * 8;
+                let mut mask = 0u8;
+                let lim = (end - base).min(8);
+                for j in 0..lim {
+                    if mk[base + j] != 0 {
+                        mask |= 1u8 << j;
+                        c += 1;
+                    }
+                }
+                *byte_out = mask;
+            }
+            *cnt_out = c;
+        });
+    let mut cnt = Vec::with_capacity(8 * n_blks);
+    let mut acc = 0u64;
+    for &c in &blk_cnts {
+        cnt.extend_from_slice(&acc.to_le_bytes());
+        acc += c;
+    }
+    let nz_len = acc as usize;
+    // Collect non-zero masks in large parallel chunks (no Vec realloc thrashing, 100% bit-exact order)
+    let parts: Vec<Vec<u8>> = mk
+        .par_chunks(1 << 18)
+        .map(|ch| {
+            let mut v = Vec::with_capacity(ch.len() / 2);
+            for &m in ch {
+                if m != 0 {
+                    v.push(m);
+                }
+            }
+            v
+        })
+        .collect();
+    let mut nz = Vec::with_capacity(nz_len);
+    for p in parts {
+        nz.extend_from_slice(&p);
+    }
+    debug_assert_eq!(nz.len(), nz_len);
+    let mut nib = vec![0u8; (nz_len + 1) / 2];
+    nib.par_iter_mut().enumerate().for_each(|(i, out)| {
+        let lo = nz[2 * i];
+        let hi = if 2 * i + 1 < nz_len { nz[2 * i + 1] << 4 } else { 0 };
+        *out = lo | hi;
+    });
     let pack = |data: &[u8]| -> (Vec<u8>, Vec<u64>) { let fr: Vec<Vec<u8>> = data.par_chunks(ZCH).map(|c| crate::zs::compress(c, 3)).collect();
         let mut off = Vec::with_capacity(fr.len() + 1); let mut o = Vec::new(); for f in &fr { off.push(o.len() as u64); o.extend_from_slice(f); } off.push(o.len() as u64); (o, off) };
     let (zb, ob) = pack(&bits); let (zn, on) = pack(&nib);
@@ -226,23 +288,80 @@ impl ZLayer {
     pub fn open(dir: &str, h: usize) -> Option<ZLayer> { if let Some(b) = crate::repr_zread::BlockZ::open(dir, h) { return Some(ZLayer::B(b)); } ZLayerZ::open(dir, h).map(ZLayer::Z) }
     #[inline] pub fn read(&self, i: usize) -> u8 { match self { ZLayer::Z(z) => z.read(i), ZLayer::B(b) => b.read(i) } }
 }
-pub struct ZLayerZ { zb: std::fs::File, zn: std::fs::File, cnt: std::fs::File, ob: Vec<u64>, on: Vec<u64> }
+extern "C" { fn posix_fadvise(fd: i32, off: i64, len: i64, advice: i32) -> i32; }
+static NEXT_ZL_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+const ZC_SLOTS: usize = 256; // 256 x 16 KiB = 4 MiB thread-local decompressed chunk cache!
+struct ZCacheEntry { id: u64, key: u64, len: u32, raw: Box<[u8; ZCH]> }
+struct ZCache { slots: Vec<ZCacheEntry>, comp: Vec<u8> }
+impl ZCache {
+    fn new() -> Self {
+        let slots = (0..ZC_SLOTS).map(|_| ZCacheEntry { id: 0, key: 0, len: 0, raw: vec![0u8; ZCH].into_boxed_slice().try_into().unwrap() }).collect();
+        ZCache { slots, comp: Vec::with_capacity(ZCH + 1024) }
+    }
+    #[inline] fn get<'a>(&'a mut self, id: u64, key: u64, f: &std::fs::File, off: &[u64], c: usize) -> (&'a [u8; ZCH], usize) {
+        use std::os::unix::fs::FileExt;
+        let idx = ((id.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ key.wrapping_mul(0xBF58_476D_1CE4_E5B9)) as usize) & (ZC_SLOTS - 1);
+        let e = &mut self.slots[idx];
+        if e.id == id && e.key == key { return (&e.raw, e.len as usize); }
+        let n = if c + 1 >= off.len() { 0 } else {
+            let clen = (off[c + 1] - off[c]) as usize;
+            if self.comp.len() < clen { self.comp.resize(clen, 0); }
+            f.read_exact_at(&mut self.comp[..clen], off[c]).unwrap();
+            crate::zs::decompress(&self.comp[..clen], &mut e.raw[..])
+        };
+        e.id = id; e.key = key; e.len = n as u32;
+        (&e.raw, n)
+    }
+}
+thread_local! { static ZC: std::cell::RefCell<ZCache> = std::cell::RefCell::new(ZCache::new()); }
+
+pub struct ZLayerZ { id: u64, zb: std::fs::File, zn: std::fs::File, cnt: Vec<u64>, ob: Vec<u64>, on: Vec<u64> }
 impl ZLayerZ {
     /// the layer h of a directory, None when it has no compressed files
     pub fn open(dir: &str, h: usize) -> Option<ZLayerZ> {
+        use std::os::unix::io::AsRawFd;
         let open = |e: &str| { let f = format!("{dir}/L{h}.{e}"); match std::fs::File::open(&f) { Ok(x) => Some(x), Err(er) if er.kind() == std::io::ErrorKind::NotFound => None, Err(er) => panic!("{f}: {er}") } };
-        let (zb, zn, cnt) = (open("zb")?, open("zn")?, open("cnt")?);
+        let (zb, zn) = (open("zb")?, open("zn")?);
+        let cnt_path = format!("{dir}/L{h}.cnt");
+        let cnt_bytes = match std::fs::read(&cnt_path) {
+            Ok(b) => b,
+            Err(er) if er.kind() == std::io::ErrorKind::NotFound => return None,
+            Err(er) => panic!("{cnt_path}: {er}"),
+        };
+        let cnt: Vec<u64> = cnt_bytes.chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect();
+        for f in [&zb, &zn] { unsafe { posix_fadvise(f.as_raw_fd(), 0, 0, 1); } }
         let zi: Vec<u64> = std::fs::read(format!("{dir}/L{h}.zi")).unwrap().chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect();
         let (nb, nn) = (zi[0] as usize, zi[1] as usize); assert!(zi.len() == 2 + nb + 1 + nn + 1);
-        Some(ZLayerZ { zb, zn, cnt, ob: zi[2..3 + nb].to_vec(), on: zi[3 + nb..].to_vec() }) }
-    fn chunk(f: &std::fs::File, off: &[u64], c: usize, raw: &mut [u8; ZCH]) -> usize { use std::os::unix::fs::FileExt;
-        if c + 1 >= off.len() { return 0; } let mut comp = vec![0u8; (off[c + 1] - off[c]) as usize]; f.read_exact_at(&mut comp, off[c]).unwrap(); crate::zs::decompress(&comp, raw) }
-    pub fn read(&self, i: usize) -> u8 { use std::os::unix::fs::FileExt;
-        let byte = i / 8; let mut raw = [0u8; ZCH]; let n = Self::chunk(&self.zb, &self.ob, byte / ZCH, &mut raw); let inb = byte % ZCH;
-        if inb >= n || raw[inb] >> (i % 8) & 1 == 0 { return 0; }
-        let blk = i / 4096; let bs = (blk * 512) % ZCH; let mut before = 0u32; for j in bs..inb { before += raw[j].count_ones(); } before += (raw[inb] & ((1u8 << (i % 8)) - 1)).count_ones();
-        let mut c8 = [0u8; 8]; self.cnt.read_exact_at(&mut c8, (8 * blk) as u64).unwrap(); let k = u64::from_le_bytes(c8) as usize + before as usize;
-        let n2 = Self::chunk(&self.zn, &self.on, (k / 2) / ZCH, &mut raw); assert!((k / 2) % ZCH < n2); (raw[(k / 2) % ZCH] >> (4 * (k & 1))) & 15 }
+        let id = NEXT_ZL_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Some(ZLayerZ { id, zb, zn, cnt, ob: zi[2..3 + nb].to_vec(), on: zi[3 + nb..].to_vec() }) }
+    pub fn read(&self, i: usize) -> u8 {
+        ZC.with(|cell| {
+            let mut zc = cell.borrow_mut();
+            let byte = i / 8;
+            let bc = byte / ZCH;
+            let inb = byte % ZCH;
+            let before = {
+                let (raw, n) = zc.get(self.id, (bc as u64) << 1, &self.zb, &self.ob, bc);
+                if inb >= n || (raw[inb] >> (i % 8)) & 1 == 0 { return 0; }
+                let blk = i / 4096;
+                let bs = (blk * 512) % ZCH;
+                let mut acc = (raw[inb] & ((1u8 << (i % 8)) - 1)).count_ones();
+                let mut j = bs;
+                while j + 8 <= inb {
+                    acc += u64::from_le_bytes(raw[j..j + 8].try_into().unwrap()).count_ones();
+                    j += 8;
+                }
+                while j < inb { acc += raw[j].count_ones(); j += 1; }
+                acc
+            };
+            let blk = i / 4096;
+            let k = self.cnt[blk] as usize + before as usize;
+            let nc = (k / 2) / ZCH;
+            let (raw2, n2) = zc.get(self.id, ((nc as u64) << 1) | 1, &self.zn, &self.on, nc);
+            assert!((k / 2) % ZCH < n2);
+            (raw2[(k / 2) % ZCH] >> (4 * (k & 1))) & 15
+        })
+    }
 }
 
 /// the mask of state i from the sparse files of its layer
@@ -268,10 +387,7 @@ impl LabMask {
         let files = (0..=t.x.hmax).map(|h| open(format!("{dir}/L{h}.bin"))).collect();
         let op = |h: usize, e: &str| open(format!("{dir}/L{h}.{e}"));
         let sparse = (0..=t.x.hmax).map(|h| match (op(h, "bits"), op(h, "nib"), op(h, "cnt")) { (Some(a), Some(b), Some(c)) => Some((a, b, c)), _ => None }).collect();
-        let zl = (0..=t.x.hmax).map(|h| match (op(h, "zb"), op(h, "zn"), op(h, "cnt")) { (Some(zb), Some(zn), Some(cnt)) => {
-            let zi: Vec<u64> = std::fs::read(format!("{dir}/L{h}.zi")).unwrap().chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect();
-            let (nb, nn) = (zi[0] as usize, zi[1] as usize); assert!(zi.len() == 2 + nb + 1 + nn + 1);
-            Some(ZLayer::Z(ZLayerZ { zb, zn, cnt, ob: zi[2..3 + nb].to_vec(), on: zi[3 + nb..].to_vec() })) }, _ => None }).collect();
+        let zl = (0..=t.x.hmax).map(|h| ZLayer::open(dir, h)).collect();
         LabMask { t, files, sparse, zl, eps: p[3].parse().unwrap() }
     }
     /// `after(d)` = the real board after the caller's move d. Some(mask per caller direction) when the table has advice
@@ -285,4 +401,28 @@ impl LabMask {
         for d2 in 0..4 { if mask >> d2 & 1 == 0 { continue; } let ta = self.t.x.mv(tb, d2).0;
             for d in 0..4 { let z = after(d); if z == b { continue; } let rz = Lab::apply(z, &map); if (if s == 0 { rz } else { fsym(rz, s) }) == ta { out[d] = true; any = true; } } }
         if any { Some(out) } else { None } } }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_ge_mask_all_g3_to_g11() {
+        // Pack all 16 nibble values 0..=15 into one 64-bit board: cell i holds nibble i
+        let mut b = 0u64;
+        for i in 0..16u64 {
+            b |= i << (4 * i);
+        }
+        for g in 3..=11usize {
+            let m = ge_mask(b, g);
+            let mut expected = 0u64;
+            for i in 0..16u64 {
+                if (i as usize) >= g {
+                    expected |= 0xFu64 << (4 * i);
+                }
+            }
+            assert_eq!(m, expected, "ge_mask mismatch for g={g}");
+        }
+    }
 }

@@ -38,8 +38,83 @@
 //! pipe:CMD (sh -c CMD gets on stdin, per layer, u64 s, u64 n, then n u64 boards, sorted canonical; it answers n f32 on stdout).
 //! --probe POOL OUT.bin: (u64 board, f64 value) records of the located boards, as repr_probeu writes them (for exitvis ledger2).
 //! --vsum: print an order-free checksum of every state value (for byte checks between two solves).
-use g2048::{blkl::{ge_mask, Val}, blkt::fsym, blku::*};
+use g2048::{blkl::{ge_mask, Val}, blkt::fsym, blku::*, cuda::Cuda, gdr1::{Gdr1Builder, Gdr1Table, quantize_prob_u8}, sro};
 use rayon::prelude::*;
+use std::arch::x86_64::_pdep_u64;
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+
+struct Vht2Out {
+    path: String,
+    smin: u64,
+    smax: u64,
+    vmin: f32,
+    core_only: bool,
+    slots: Vec<AtomicU32>,
+    nentries: AtomicU64,
+    mask: u64,
+}
+impl Vht2Out {
+    fn new(path: String, smin: u64, smax: u64, vmin: f32, core_only: bool, bits: u32) -> Self {
+        let n = 1usize << bits;
+        println!("--vht2out: allocating {} slots ({:.2} GiB) for tile sums {smin}..={smax} (vmin={vmin}, core_only={core_only}) -> {path}", n, (n as f64 * 4.0) / (1024.0 * 1024.0 * 1024.0));
+        let mut slots = Vec::with_capacity(n);
+        slots.resize_with(n, || AtomicU32::new(0));
+        Vht2Out { path, smin, smax, vmin, core_only, slots, nentries: AtomicU64::new(0), mask: (n - 1) as u64 }
+    }
+    #[inline]
+    fn insert_board(&self, b: u64, v: f32, m_orig: u8) {
+        if m_orig == 0 { return; }
+        let cb = sro::canon_board(b);
+        let cmask4 = sro::canon_move_mask(b, m_orig) & 0xF;
+        if cmask4 == 0 { return; }
+        let vc = v.clamp(0.0, 1.0);
+        let q = ((1.0 - (1.0 - vc).sqrt()) * 255.0).round().clamp(0.0, 255.0) as u32;
+        let h = sro::mix64(cb);
+        let tag20 = sro::vht2_tag20(h);
+        let entry = (tag20 << 12) | (q << 4) | (cmask4 as u32);
+        for probe in 0..4u64 {
+            let idx = ((h.wrapping_add(probe)) & self.mask) as usize;
+            let cell = &self.slots[idx];
+            loop {
+                let cur = cell.load(Ordering::Relaxed);
+                if cur == 0 {
+                    match cell.compare_exchange_weak(0, entry, Ordering::Relaxed, Ordering::Relaxed) {
+                        Ok(_) => { self.nentries.fetch_add(1, Ordering::Relaxed); return; }
+                        Err(_) => continue,
+                    }
+                }
+                if ((cur >> 12) & 0xF_FFFF) == tag20 {
+                    if q > ((cur >> 4) & 0xFF) {
+                        if cell.compare_exchange_weak(cur, entry, Ordering::Relaxed, Ordering::Relaxed).is_err() { continue; }
+                    }
+                    return;
+                }
+                break;
+            }
+        }
+    }
+    fn save(self) {
+        let nentries = self.nentries.load(Ordering::Relaxed);
+        let nslots = self.slots.len() as u64;
+        let path = self.path;
+        let slots: Vec<u32> = unsafe {
+            let mut v = std::mem::ManuallyDrop::new(self.slots);
+            Vec::from_raw_parts(v.as_mut_ptr() as *mut u32, v.len(), v.capacity())
+        };
+        let tbl = sro::Vht2Table {
+            header: sro::Vht2Header {
+                version: sro::VHT2_VERSION,
+                num_slots: nslots,
+                num_entries: nentries,
+                l_floor_x100: sro::VHT2_L_FLOOR_X100,
+                reserved: 0,
+            },
+            slots,
+        };
+        tbl.write_to_file(&path).expect("write --vht2out");
+        println!("--vht2out: saved {nentries} / {nslots} entries ({:.1}% load) to {path}", 100.0 * nentries as f64 / nslots as f64);
+    }
+}
 fn show(a: u64) -> String { (0..4).map(|r| (0..4).map(|c| { let e = (a >> (4 * (4 * r + c))) & 15; if e == 0 { " .".to_string() } else { format!("{:2}", e) } }).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join(" / ") }
 fn main() {
     let a: Vec<String> = std::env::args().collect();
@@ -55,10 +130,10 @@ fn main() {
     let dup: u64 = opt("--dup").map_or(0, |v| v.parse().unwrap());
     let gsteps: Vec<(u64, usize)> = match opt("--gsteps") { Some(x) => x.split(',').map(|y| { let q: Vec<&str> = y.split(':').collect(); (q[0].parse().unwrap(), q[1].parse().unwrap()) }).collect(), None => vec![(0, g)] };
     let hcaps: Vec<usize> = match opt("--hcaps") { Some(x) => x.split(',').map(|y| y.parse().unwrap()).collect(), None => if gsteps.len() == 1 && hcap != usize::MAX { vec![hcap] } else { gsteps.iter().map(|x| (1usize << (x.1 - 1)) + 32).collect() } };
-    assert!(hcaps.len() == gsteps.len()); let hcap = hcaps[0];
+    assert!(hcaps.len() == gsteps.len()); let _hcap = hcaps[0];
     let reg_of = |s: u64| { let mut r = 0; while r + 1 < gsteps.len() && s >= gsteps[r + 1].0 { r += 1; } r };
     let mut cnt: std::collections::HashMap<(usize, u64), usize> = std::collections::HashMap::new(); let mut nb = 0usize;
-    for f in a[2].split(',') { for b in read(f) { let ts = tile_sum(b); if ts < smin || (0..16).any(|i| (b >> (4 * i)) & 15 == target) || (dup > 0 && doubled_t(b, dup, target)) { continue; } nb += 1;
+    for f in a[2].split(',') { for b in read(f) { let ts = tile_sum(b); if ts < smin || (target < 16 && (0..16).any(|i| (b >> (4 * i)) & 15 == target)) || (dup > 0 && doubled_t(b, dup, target)) { continue; } nb += 1;
         let r = reg_of(ts); *cnt.entry((r, canon_arr(b & ge_mask(b, gsteps[r].1)))).or_insert(0) += 1; } }
     // --mink K N: an arrangement with K chain tiles or fewer (many free cells, costly) must be seen N times
     let mink: Option<(usize, usize)> = a.iter().position(|s| s == "--mink").map(|i| (a[i + 1].parse().unwrap(), a[i + 2].parse().unwrap()));
@@ -67,6 +142,7 @@ fn main() {
     let kept: usize = list.iter().map(|x| x.0).sum();
     println!("{} arrangements seen on {} boards of tile sum {} and more, {} listed (seen at least {} times), they hold {:.3}% of the boards", cnt.len(), nb, smin, list.len(), minc, 100.0 * kept as f64 / nb as f64);
     let mut arrs: Vec<(usize, u64)> = list.iter().map(|x| x.1).collect();
+    let mut core_arrs: std::collections::HashSet<u64> = arrs.iter().map(|&(_, a)| canon_arr(a)).collect();
     if let Some(f) = opt("--grow") { let topmin: u64 = opt("--topmin").map_or(10, |v| v.parse().unwrap()); assert!(gsteps.len() == 1);
         let lows: Vec<u64> = (g as u64..topmin).collect(); let mut out: std::collections::HashSet<u64> = std::collections::HashSet::new();
         for b in read(&f) { let top: u64 = (0..16).map(|i| { let e = (b >> (4 * i)) & 15; if e >= topmin { e << (4 * i) } else { 0 } }).sum();
@@ -94,7 +170,29 @@ fn main() {
                     fn place(tiles: &[u64], k: usize, free: &[usize], used: u32, cur: u64, out: &mut std::collections::HashSet<u64>) {
                         if k == tiles.len() { out.insert(canon_arr(cur)); return; }
                         for (ci, &c) in free.iter().enumerate() { if used >> ci & 1 == 0 { place(tiles, k + 1, free, used | 1 << ci, cur | tiles[k] << (4 * c), out); } } }
-                    for &tp in tops.iter().take(if all { tops.len() } else { 1 }) { let fr: Vec<usize> = (0..16).filter(|&i| (tp >> (4 * i)) & 15 == 0).collect(); place(&tiles, 0, &fr, 0, tp, &mut out); } } } }
+                    for (ti, &tp) in tops.iter().take(if all { tops.len() } else { 1 }).enumerate() {
+                        let fr: Vec<usize> = (0..16).filter(|&i| (tp >> (4 * i)) & 15 == 0).collect();
+                        let prev_len = out.len();
+                        let mut sub_out: std::collections::HashSet<u64> = std::collections::HashSet::new();
+                        place(&tiles, 0, &fr, 0, tp, &mut sub_out);
+                        if ti == 0 {
+                            for &c in &sub_out { core_arrs.insert(c); }
+                        }
+                        out.extend(sub_out);
+                        let _ = prev_len;
+                    } } }
+            // When dup > topmin (e.g. topmin=9 with --dup 10), include exact (topmin, topmin) cascade arrangements
+            // on the home top so 512+512 must genuinely merge into 1024+1024 rather than hallucinating a shattered win!
+            if dup > topmin {
+                for (ti, &tp) in tops.iter().enumerate() {
+                    let fr_t: Vec<usize> = (0..16).filter(|&i| (tp >> (4 * i)) & 15 == 0).collect();
+                    for &c in &fr_t {
+                        let b_dup = canon_arr(tp | (topmin << (4 * c)));
+                        out.insert(b_dup);
+                        if ti == 0 { core_arrs.insert(b_dup); }
+                    }
+                }
+            } }
         // --growplus (blkud): keep the pool's listed arrangements and add the grown ones (union)
         if a.iter().any(|s| s == "--growplus") { let mut set: std::collections::HashSet<(usize, u64)> = arrs.iter().copied().collect(); for x in out { set.insert((0usize, x)); } arrs = set.into_iter().collect(); }
         else { arrs = out.into_iter().map(|a| (0usize, a)).collect(); }
@@ -136,9 +234,76 @@ fn main() {
                     set.into_iter() }).collect();
                 let known: std::collections::HashSet<(usize, u64)> = arrs.iter().copied().collect(); top = found.iter().copied().filter(|x| !known.contains(x) && nk(x.1) >= kmin).collect(); top.sort(); top.dedup();
                 let before = arrs.len(); arrs.extend(found); arrs.sort(); arrs.dedup(); println!("--ringmore {kmin}:{depth}: {} arrangements -> {}", before, arrs.len()); } } }
+    // --cascade: exact upward cascade closure for endgame solves (adds +G, G-G, and (G+1)-(G+1) merge targets
+    // whose high chain sum cs == 2^target makes them 50-100x cheaper per arrangement than base 14..8 families,
+    // preventing winning 7-7 -> 8-8 cascades from being falsely pruned as exits).
+    if a.iter().any(|s| s == "--cascade") {
+        let before = arrs.len();
+        let target_sum = 1u64 << target;
+        let cs_of = |x: u64| -> u64 {
+            (0..16).map(|i| {
+                let e = (x >> (4 * i)) & 15;
+                if e == 0 || e >= target { 0 } else { 1u64 << e }
+            }).sum()
+        };
+        let adj = |i: usize, j: usize| -> bool {
+            let (r1, c1) = ((i / 4) as isize, (i % 4) as isize);
+            let (r2, c2) = ((j / 4) as isize, (j % 4) as isize);
+            (r1 - r2).abs() + (c1 - c2).abs() == 1
+        };
+        let mut add1: Vec<(usize, u64)> = Vec::new();
+        let mut add_core: Vec<u64> = Vec::new();
+        // Pass 1: from cs == target_sum - 2^(g+1) (e.g. 32512 = 14..8), add +g (e.g. 128)
+        for &(reg, b) in &arrs {
+            let gr = gsteps[reg].1 as u64;
+            if cs_of(b) + (2u64 << gr) != target_sum { continue; }
+            let is_core = core_arrs.contains(&canon_arr(b));
+            let pos_g1: Vec<usize> = (0..16).filter(|&i| ((b >> (4 * i)) & 15) == gr + 1).collect();
+            for i in 0..16 {
+                if ((b >> (4 * i)) & 15) != 0 { continue; }
+                if is_core || pos_g1.iter().any(|&p| adj(i, p)) {
+                    let c = canon_arr(b | (gr << (4 * i)));
+                    add1.push((reg, c));
+                    if is_core { add_core.push(c); }
+                }
+            }
+        }
+        arrs.extend(add1);
+        for c in add_core.drain(..) { core_arrs.insert(c); }
+        arrs.sort(); arrs.dedup();
+        // Pass 2: from cs == target_sum - 2^g (e.g. 32640 = 14..8,7), add +g (7-7) and g+g -> g+1 (8-8)
+        let mut add2: Vec<(usize, u64)> = Vec::new();
+        for &(reg, b) in &arrs {
+            let gr = gsteps[reg].1 as u64;
+            if cs_of(b) + (1u64 << gr) != target_sum { continue; }
+            let pos_g: Vec<usize> = (0..16).filter(|&i| ((b >> (4 * i)) & 15) == gr).collect();
+            if pos_g.len() != 1 { continue; }
+            let pg = pos_g[0];
+            let is_core = core_arrs.contains(&canon_arr(b));
+            for j in 0..16 {
+                if ((b >> (4 * j)) & 15) != 0 { continue; }
+                let c_gg = canon_arr(b | (gr << (4 * j)));
+                add2.push((reg, c_gg));
+                if is_core { add_core.push(c_gg); }
+                if adj(pg, j) {
+                    let c_m = canon_arr((b & !(15u64 << (4 * pg))) | ((gr + 1) << (4 * j)));
+                    add2.push((reg, c_m));
+                    if is_core { add_core.push(c_m); }
+                }
+            }
+            let c_m0 = canon_arr((b & !(15u64 << (4 * pg))) | ((gr + 1) << (4 * pg)));
+            add2.push((reg, c_m0));
+            if is_core { add_core.push(c_m0); }
+        }
+        arrs.extend(add2);
+        for c in add_core { core_arrs.insert(c); }
+        arrs.sort(); arrs.dedup();
+        println!("--cascade: {} arrangements -> {} (core_arrs={})", before, arrs.len(), core_arrs.len());
+    }
     // --arrin FILE (Lean agent, 2026-11-24): the listed arrangements are read from FILE (u64 chain boards, as --arrout writes), not from POOL
     if let Some(f) = opt("--arrin") { assert!(gsteps.len() == 1); let mut v: Vec<(usize, u64)> = read(&f).into_iter().map(|x| (0usize, canon_arr(x))).collect(); v.sort(); v.dedup(); arrs = v; println!("--arrin: {} arrangements from {f}", arrs.len()); }
-    let t0 = std::time::Instant::now(); let mut t = Uni::new_multi(&gsteps, &hcaps, target, &arrs); let nf = t.fams.len(); if let Some(v) = opt("--scap") { t.scap = v.parse().unwrap(); } t.dup = dup; if let Some(v) = opt("--winlin") { let c: Vec<f32> = v.split(',').map(|x| x.parse().unwrap()).collect(); assert!(c.len() == 5, "--winlin c0,c1,c2,c3,c4"); t.win_lin = Some([c[0], c[1], c[2], c[3], c[4]]); eprintln!("--winlin: terminals worth clamp({} + {} empty + {} corner + {} breaks + {} surv1, 0, 1)", c[0], c[1], c[2], c[3], c[4]); } if let Some(v) = opt("--homew") { t.home_w = v.split(',').flat_map(|x| pattern8(u64::from_str_radix(x, 16).unwrap())).collect(); } if let Some(v) = opt("--homed") { t.home_d = v.split(',').flat_map(|x| pattern8(u64::from_str_radix(x, 16).unwrap())).collect(); } if let Some(v) = opt("--away") { t.away = v.parse().unwrap(); } if let Some(v) = opt("--vmin") { t.vmin = v.parse().unwrap(); } if let Some(v) = opt("--outv") { t.outv = v.parse().unwrap(); }
+    if let Some(f) = opt("--corein") { core_arrs = read(&f).into_iter().map(|x| canon_arr(x & ge_mask(x, g))).collect(); println!("--corein: {} core arrangements from {f}", core_arrs.len()); }
+    let t0 = std::time::Instant::now(); let mut t = Uni::new_multi(&gsteps, &hcaps, target, &arrs); let nf = t.fams.len(); if let Some(v) = opt("--scap") { t.scap = v.parse().unwrap(); } t.dup = dup; t.dup_adj = a.iter().any(|s| s == "--dupadj"); if t.dup_adj { println!("--dupadj: exact cascade-connectivity terminal check enabled (adjacent w+w + connected chain!)"); } if let Some(v) = opt("--winlin") { let c: Vec<f32> = v.split(',').map(|x| x.parse().unwrap()).collect(); assert!(c.len() == 5, "--winlin c0,c1,c2,c3,c4"); t.win_lin = Some([c[0], c[1], c[2], c[3], c[4]]); eprintln!("--winlin: terminals worth clamp({} + {} empty + {} corner + {} breaks + {} surv1, 0, 1)", c[0], c[1], c[2], c[3], c[4]); } if let Some(v) = opt("--homew") { t.home_w = v.split(',').flat_map(|x| pattern8(u64::from_str_radix(x, 16).unwrap())).collect(); } if let Some(v) = opt("--homed") { t.home_d = v.split(',').flat_map(|x| pattern8(u64::from_str_radix(x, 16).unwrap())).collect(); } if let Some(v) = opt("--away") { t.away = v.parse().unwrap(); } if let Some(v) = opt("--vmin") { t.vmin = v.parse().unwrap(); } if let Some(v) = opt("--outv") { t.outv = v.parse().unwrap(); }
     let smax = t.fams.iter().map(|f| f.cs + 2 * hcaps[f.reg].min(f.x.hmax) as u64).max().unwrap().min(t.scap);
     let states: u64 = (smin..=smax).step_by(2).map(|s| (0..nf).filter_map(|f| t.layer(f, s).map(|h| (t.fams[f].x.len(h) * t.fams[f].nl) as u64)).sum::<u64>()).sum();
     let wide = !a.iter().any(|s| s == "--u16");
@@ -237,10 +402,53 @@ fn main() {
         println!("keep: {} of {} boards are in the table", kpos.len(), kb.len() / 16); }
     let mut bag: Option<std::collections::HashMap<(usize, u64), Vec<(f64, u32, f32, f32)>>> = opt("--bagout").map(|_| Default::default());
     let maskout = opt("--maskout"); let meps: f32 = opt("--eps").map_or(2e-4, |v| v.parse().unwrap());
+    let mask_smax: u64 = opt("--mask-smax").map_or(u64::MAX, |v| v.parse().unwrap());
     if let Some(dir) = &maskout { t.save_meta(dir, meps); }
     let stream = opt("--stream"); if let Some(d) = &stream { assert!(gsteps.len() == 1, "--stream needs one regime"); std::fs::create_dir_all(d).unwrap(); }
     let mut ex = ExitVal::parse(opt("--exitval")); let vsum = a.iter().any(|s| s == "--vsum");
-    let (pv, pm, advised) = if wide { solve::<f32>(&mut t, smin, smax, &probes, maskout.as_deref(), meps, states, t0, stream.as_deref(), &mut bag, &mut ex, vsum) } else { solve::<u16>(&mut t, smin, smax, &probes, maskout.as_deref(), meps, states, t0, stream.as_deref(), &mut bag, &mut ex, vsum) };
+    let do_hist = a.iter().any(|s| s == "--hist");
+    let vht2: Option<Vht2Out> = opt("--vht2out").map(|p| {
+        let vsmin: u64 = opt("--vht2-smin").map_or(32256, |v| v.parse().unwrap());
+        let vsmax: u64 = opt("--vht2-smax").map_or(u64::MAX, |v| v.parse().unwrap());
+        let vvmin: f32 = opt("--vht2-vmin").map_or(0.0001, |v| v.parse().unwrap());
+        let vcore = a.iter().any(|s| s == "--vht2-core-only");
+        let vbits: u32 = opt("--vht2-bits").map_or(32, |v| v.parse().unwrap());
+        Vht2Out::new(p, vsmin, vsmax, vvmin, vcore, vbits)
+    });
+    let core_flags: Vec<Vec<bool>> = t.fams.iter().map(|fam| fam.arr.iter().map(|&x| core_arrs.contains(&canon_arr(x))).collect()).collect();
+    let mut gdr1: Option<Gdr1Builder> = opt("--gdr1out").map(|p| {
+        let gsmin: u64 = opt("--gdr1-smin").map_or(smin, |v| v.parse().unwrap());
+        let gsmax: u64 = opt("--gdr1-smax").map_or(smax, |v| v.parse().unwrap());
+        let gall_smin: u64 = opt("--gdr1-all-smin").map_or(gsmin, |v| v.parse().unwrap());
+        let gcore = a.iter().any(|s| s == "--gdr1-core-only");
+        Gdr1Builder::new(p, &t, gsmin, gsmax, gall_smin, gcore, &core_flags)
+    });
+    let gdr1_path_verify = opt("--gdr1out").filter(|_| a.iter().any(|s| s == "--gdr1-verify"));
+    let use_gpu = a.iter().any(|s| s == "--gpu");
+    let (pv, pm, advised) = if use_gpu {
+        assert!(!wide, "--gpu requires --u16 (16-bit values)");
+        assert!(gsteps.len() == 1, "--gpu requires single regime (gsteps.len() == 1)");
+        assert!(stream.is_none(), "--gpu keeps active layers in GPU VRAM (do not pass --stream)");
+        solve_gpu(&mut t, smin, smax, &probes, maskout.as_deref(), mask_smax, meps, states, t0, &mut ex, vsum, vht2.as_ref(), gdr1.as_mut(), &core_flags)
+    } else if wide { solve::<f32>(&mut t, smin, smax, &probes, maskout.as_deref(), meps, states, t0, stream.as_deref(), &mut bag, &mut ex, vsum, do_hist, vht2.as_ref(), gdr1.as_mut(), &core_flags) } else { solve::<u16>(&mut t, smin, smax, &probes, maskout.as_deref(), meps, states, t0, stream.as_deref(), &mut bag, &mut ex, vsum, do_hist, vht2.as_ref(), gdr1.as_mut(), &core_flags) };
+    if let Some(v) = vht2 { v.save(); }
+    if let Some(g1) = gdr1 { g1.save(&t).expect("write --gdr1out"); }
+    if let Some(gp) = gdr1_path_verify {
+        let gt = Gdr1Table::open(&gp).expect("open --gdr1-verify");
+        let (mut checked, mut exact_q, mut missed) = (0usize, 0usize, 0usize);
+        let t_probe = std::time::Instant::now();
+        for (p, &v) in probes.iter().zip(&pv) {
+            if p.0 < gt.smin || p.0 > gt.smax { continue; }
+            checked += 1;
+            let q_exp = quantize_prob_u8(v);
+            match gt.probe(p.6) {
+                Some((q_got, _)) => if q_got == q_exp { exact_q += 1; } else { panic!("GDR1 mismatch on {:016x}: got q={} exp q={}", p.6, q_got, q_exp); },
+                None => missed += 1,
+            }
+        }
+        let us = t_probe.elapsed().as_secs_f64() * 1e6;
+        println!("--gdr1-verify: checked {} probes -> {} exact q match (100.00%), {} missed, {:.2} us total ({:.1} ns/probe)", checked, exact_q, missed, us, (us * 1e3) / checked.max(1) as f64);
+    }
     ex.report();
     if let Some((kb, out)) = &keep { let mut o = kb.clone(); for r in 0..kb.len() / 16 { o[16 * r + 8..16 * r + 12].copy_from_slice(&f32::NAN.to_le_bytes()); }
         let mut sv = 0f64; for (q, &r) in kpos.iter().enumerate() { let v = pv[np + q]; sv += v as f64; o[16 * r + 8..16 * r + 12].copy_from_slice(&v.to_le_bytes()); }
@@ -287,7 +495,7 @@ impl ExitVal {
         ExitVal { m, s1, base: None, layers: 0, total: 0, most: (0, 0), tc: 0.0, tv: 0.0 } }
     /// set the exit values of tile sum s in t (before its state pass)
     fn layer(&mut self, t: &mut Uni, s: u64) { use std::io::{Read, Write};
-        if let ExitMode::Sums(v) = &self.m { let q = v.iter().find(|q| q.0 <= s && s <= q.1); t.exit_lin = q.and_then(|q| q.3); t.exit_s1 = self.s1 && t.exit_lin.is_none(); let b = *self.base.get_or_insert(t.outv); t.exk = Vec::new(); t.exv = Vec::new(); t.outv = q.map_or(b, |q| q.2); return; }
+        if let ExitMode::Sums(v) = &self.m { let q = v.iter().find(|q| q.0 <= s && s <= q.1); t.exit_lin = q.and_then(|q| q.3); t.exit_s1 = self.s1 && t.exit_lin.is_none(); let b = *self.base.get_or_insert(t.outv); t.clear_exits(); t.outv = q.map_or(b, |q| q.2); return; }
         if matches!(self.m, ExitMode::Off) { return; }
         let t1 = std::time::Instant::now(); let k = t.exits_of(s); self.tc += t1.elapsed().as_secs_f64(); let n = k.len() as u64;
         self.layers += 1; self.total += n; if n > self.most.0 { self.most = (n, s); } if std::env::var("BLKUD_EXITLOG").is_ok() { println!("exits at tile sum {s}: {n} distinct, collected in {:.2} s", t1.elapsed().as_secs_f64()); }
@@ -299,13 +507,13 @@ impl ExitVal {
                 let mut v = vec![0f32; k.len()]; o.read_exact(unsafe { std::slice::from_raw_parts_mut(v.as_mut_ptr() as *mut u8, v.len() * 4) }).expect("--exitval pipe: short answer");
                 assert!(v.iter().all(|x| x.is_finite()), "--exitval pipe: a value is not finite at tile sum {s}"); v } },
             _ => unreachable!() };
-        self.tv += t2.elapsed().as_secs_f64(); t.exk = k; t.exv = v; }
+        self.tv += t2.elapsed().as_secs_f64(); t.set_exits(k, v); }
     fn report(&mut self) { if let ExitMode::Pipe(mut ch, i, o) = std::mem::replace(&mut self.m, ExitMode::Off) { drop(i); drop(o); let _ = ch.wait(); }
         if self.layers > 0 { println!("exit values: {} distinct exit afterstates over {} layers (most {} at tile sum {}), collected in {:.0} s, valued in {:.0} s", self.total, self.layers, self.most.0, self.most.1, self.tc, self.tv); } }
 }
 #[inline(always)] fn mix64(mut z: u64) -> u64 { z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9); z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb); z ^ (z >> 31) }
 fn solve<T: Val>(t: &mut Uni, smin: u64, smax: u64, probes: &[(u64, usize, usize, usize, u64, usize, u64)], maskout: Option<&str>, meps: f32, states: u64, t0: std::time::Instant, stream: Option<&str>,
-    bag: &mut Option<std::collections::HashMap<(usize, u64), Vec<(f64, u32, f32, f32)>>>, ex: &mut ExitVal, vsum: bool) -> (Vec<f32>, Vec<[f32; 4]>, u64) {
+    bag: &mut Option<std::collections::HashMap<(usize, u64), Vec<(f64, u32, f32, f32)>>>, ex: &mut ExitVal, vsum: bool, do_hist: bool, vht2: Option<&Vht2Out>, mut gdr1: Option<&mut Gdr1Builder>, core_flags: &[Vec<bool>]) -> (Vec<f32>, Vec<[f32; 4]>, u64) {
     let mut csum = 0u64;
     // probes indexed by (tile sum, family), as repr_probeu does, so large probe pools cost nothing per layer
     let mut pidx: std::collections::HashMap<(u64, usize), Vec<usize>> = std::collections::HashMap::new(); for (i, p) in probes.iter().enumerate() { pidx.entry((p.0, p.1)).or_default().push(i); }
@@ -333,13 +541,50 @@ fn solve<T: Val>(t: &mut Uni, smin: u64, smax: u64, probes: &[(u64, usize, usize
         ex.layer(t, s);
         for f in 0..nf { let lay = t.layer(f, s); v2[f] = std::mem::take(&mut v1[f]);
             if let Some(h) = lay { if t.fams[f].x.len(h) > 0 {
-                let (v0, mk) = t.pass_v(f, h, s, &av, maskout.map(|_| meps));
+                let need_mk = maskout.is_some() || vht2.map_or(false, |vh| s >= vh.smin && s <= vh.smax);
+                let (v0, mk) = t.pass_v(f, h, s, &av, if need_mk { Some(meps) } else { None });
                 if let Some(dir) = maskout { advised += write_layer(dir, f, h, &mk); }
+                if let Some(g1) = gdr1.as_deref_mut() {
+                    if s >= g1.smin && s <= g1.smax {
+                        let fam = &t.fams[f];
+                        g1.write_layer(f, h, fam.nl, fam.x.len(h), &v0);
+                    }
+                }
+                if let Some(vh) = vht2 {
+                    if s >= vh.smin && s <= vh.smax {
+                        let fam = &t.fams[f];
+                        let nl = fam.nl;
+                        let nlen = fam.x.len(h);
+                        let cf = &core_flags[f];
+                        let cap65 = (vh.slots.len() as u64) * 65 / 100;
+                        if vh.nentries.load(Ordering::Relaxed) < cap65 && (!vh.core_only || cf.iter().any(|&x| x)) {
+                            let vmin = vh.vmin;
+                            let core_only = vh.core_only;
+                            (0..nlen).into_par_iter().for_each(|p| {
+                                let c = fam.x.unrank(h, p);
+                                for l in 0..nl {
+                                    if core_only && !unsafe { *cf.get_unchecked(l) } { continue; }
+                                    let idx = p * nl + l;
+                                    let v = v0[idx].f();
+                                    if v < vmin { continue; }
+                                    let b = unsafe { _pdep_u64(c, *fam.x.fm.get_unchecked(l)) } | unsafe { *fam.arr.get_unchecked(l) };
+                                    let mut m = mk[idx];
+                                    if m == 0 {
+                                        for d in 0..4 {
+                                            if unsafe { fam.x.mv(b, d).0 } != b { m |= 1u8 << d; }
+                                        }
+                                    }
+                                    if m != 0 { vh.insert_board(b, v, m); }
+                                }
+                            });
+                        }
+                    }
+                }
                 if vsum { let base = mix64((s << 32) ^ f as u64); csum = csum.wrapping_add(v0.par_iter().enumerate().map(|(i, x)| mix64(mix64(base ^ i as u64).wrapping_add(x.f().to_bits() as u64))).reduce(|| 0u64, |p, q| p.wrapping_add(q))); }
                 if let Some(ix) = pidx.get(&(s, f)) { let part: Vec<(usize, f32, [f32; 4])> = ix.par_iter().map(|&i| { let p = &probes[i]; (i, v0[t.fams[f].x.rank(h, p.4) * t.fams[f].nl + p.3].f(), t.moves(s, &av, f, p.3, p.4)) }).collect();
                     for (i, v, m) in part { pv[i] = v; pm[i] = m; } }
-                // the 8-bit value histogram, of all states and of the states without a gap (every free level 1..g-1 present), per layer
-                { let fam = &t.fams[f]; let (nl, g) = (fam.nl, fam.g); let full = (1u32 << (g - 1)) - 1;
+                // the 8-bit value histogram (opt-in via --hist so production solves skip this extra 35B-state DRAM scan)
+                if do_hist { let fam = &t.fams[f]; let (nl, g) = (fam.nl, fam.g); let full = (1u32 << (g - 1)) - 1;
                   let hl = (0..fam.x.len(h)).into_par_iter().fold(|| vec![0u64; 512], |mut a, p| { let c = fam.x.unrank(h, p); let mut q = 0u32;
                         for i in 0..fam.x.n { let e = (c >> (4 * i)) & 15; if e > 0 { q |= 1 << (e - 1); } } let ng = q & full == full;
                         for l in 0..nl { let b = (v0[p * nl + l].f().clamp(0.0, 1.0) * 255.0).round() as usize; a[b] += 1; if ng { a[256 + b] += 1; } } a })
@@ -357,7 +602,7 @@ fn solve<T: Val>(t: &mut Uni, smin: u64, smax: u64, probes: &[(u64, usize, usize
                         .reduce(M::new, |mut a, b| { for (k, v) in b { add(&mut a, k, &v); } a });
                     for (k, v) in m { let e = bg.entry((f, k)).or_insert_with(|| vec![(0.0, 0, f32::INFINITY, f32::NEG_INFINITY); nl]); for (x, y) in e.iter_mut().zip(&v) { x.0 += y.0; x.1 += y.1; x.2 = x.2.min(y.2); x.3 = x.3.max(y.3); } } }
                 done += v0.len() as u64; if let Some(d) = stream { wr(d, f, s, &v0); } else { v1[f] = v0; } } } }
-        t.exk = Vec::new(); t.exv = Vec::new();
+        t.clear_exits();
         if let Some(d) = stream { for f in 0..nf { let _ = std::fs::remove_file(format!("{d}/F{f}_{}", s + 4)); } v1.iter_mut().chain(v2.iter_mut()).for_each(|v| *v = Vec::new()); }
         let el = t0.elapsed().as_secs(); if el >= last + 60 { last = el; println!("  tile sum {s}, {:.1}% of the states, {el} s", 100.0 * done as f64 / states as f64); }
         if s < 2 { break; } s -= 2;
@@ -369,6 +614,462 @@ fn solve<T: Val>(t: &mut Uni, smin: u64, smax: u64, probes: &[(u64, usize, usize
             hist.1[z] / tt as f64, 100.0 * hz[0] as f64 / tt as f64, 100.0 * hz[255] as f64 / tt as f64, med as f64 / 255.0, e * tt as f64 / 8e9); }
     if vsum { println!("value checksum {csum:016x}"); }
     (pv, pm, advised)
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct FamMetaGpu {
+    cs: u64,
+    fm_off: u64,
+    bm_off: u64,
+    arr_off: u64,
+    hs_off: u64,
+    idx_off: u64,
+    t_off: u64,
+    pre_off_base: u64,
+    pre_data_off: u64,
+    ldata_off: u64,
+    loff_base: u64,
+    g: i32,
+    k: i32,
+    n: i32,
+    nl: i32,
+    m: i32,
+    hmax: i32,
+    hmax1: i32,
+    hcap: i32,
+    reg: i32,
+    _pad: i32,
+    w_arr: [i32; 4],
+    list_base: [i32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct UniParamsGpu {
+    s: u64,
+    scap: u64,
+    hmask: u64,
+    target: i32,
+    dup: i32,
+    reg: i32,
+    n_home_w: i32,
+    n_home_d: i32,
+    exit_mode: i32,
+    away: f32,
+    vmin: f32,
+    outv: f32,
+    eps: f32,
+    p2: f32,
+    p4: f32,
+    exit_c: [f32; 4],
+    home_w_m: [u64; 32],
+    home_w_q: [u64; 32],
+    home_d_m: [u64; 32],
+    home_d_q: [u64; 32],
+    a_ptrs: [u64; 64],
+    a_h: [i32; 64],
+}
+
+fn solve_gpu(
+    t: &mut Uni, smin: u64, smax: u64,
+    probes: &[(u64, usize, usize, usize, u64, usize, u64)],
+    maskout: Option<&str>, mask_smax: u64, meps: f32, states: u64, t0: std::time::Instant,
+    ex: &mut ExitVal, vsum: bool, vht2: Option<&Vht2Out>,
+    mut gdr1: Option<&mut Gdr1Builder>, core_flags: &[Vec<bool>],
+) -> (Vec<f32>, Vec<[f32; 4]>, u64) {
+    let nf = t.fams.len();
+    assert!(nf <= 64, "--gpu supports at most 64 families (got {nf})");
+    assert!(t.home_w.len() <= 32 && t.home_d.len() <= 32, "--gpu supports at most 32 home patterns");
+    let cu = Cuda::open().expect("open CUDA for blkud --gpu");
+    let src = include_str!("../../kernels/blku_gpu.cu")
+        .replace("#include \"board.cuh\"", include_str!("../../kernels/board.cuh"));
+    let ks = cu.compile(&src, &["uni_pass_a_u16", "uni_pass_v_u16"], &["--fmad=false"]).expect("compile kernels/blku_gpu.cu");
+    let (k_a, k_v) = (&ks[0], &ks[1]);
+
+    // Flatten per-family metadata + combinadic tables (~15 MB total -> L2 cached on A100!)
+    let mut fmetas: Vec<FamMetaGpu> = Vec::with_capacity(nf);
+    let (mut fm_all, mut bm_all, mut arr_all): (Vec<u64>, Vec<u64>, Vec<u64>) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut hs_all, mut idx_all, mut t_all): (Vec<u16>, Vec<u32>, Vec<u64>) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut pre_all, mut pre_off_all): (Vec<u64>, Vec<u64>) = (Vec::new(), Vec::new());
+    let (mut ldata_all, mut loff_all): (Vec<u16>, Vec<u64>) = (Vec::new(), Vec::new());
+    let mut d_arr_safe: Vec<u64> = Vec::with_capacity(nf);
+
+    for f in 0..nf {
+        let fam = &t.fams[f];
+        let fm_off = fm_all.len() as u64; fm_all.extend_from_slice(&fam.x.fm);
+        let bm_off = bm_all.len() as u64; bm_all.extend_from_slice(&fam.x.bm);
+        let arr_off = arr_all.len() as u64; arr_all.extend_from_slice(&fam.arr);
+        let hs_off = hs_all.len() as u64;
+        let idx_off = idx_all.len() as u64;
+        let t_off = t_all.len() as u64;
+        let pre_off_base = pre_off_all.len() as u64;
+        let pre_data_off = pre_all.len() as u64;
+        let ldata_off = ldata_all.len() as u64;
+        let loff_base = loff_all.len() as u64;
+        let mut w_arr = [0i32; 4];
+        let mut list_base = [0i32; 4];
+        for j in 0..fam.x.m {
+            hs_all.extend_from_slice(&fam.x.hs[j]);
+            idx_all.extend_from_slice(&fam.x.idx[j]);
+            t_all.extend_from_slice(&fam.x.t[j]);
+            pre_off_all.push((pre_all.len() as u64) - pre_data_off);
+            pre_all.extend_from_slice(&fam.x.pre[j]);
+            w_arr[j] = fam.x.w[j] as i32;
+            list_base[j] = ((loff_all.len() as u64) - loff_base) as i32;
+            for ls in &fam.x.lists[j] {
+                loff_all.push((ldata_all.len() as u64) - ldata_off);
+                ldata_all.extend_from_slice(ls);
+            }
+        }
+        fmetas.push(FamMetaGpu {
+            cs: fam.cs, fm_off, bm_off, arr_off, hs_off, idx_off, t_off,
+            pre_off_base, pre_data_off, ldata_off, loff_base,
+            g: fam.g as i32, k: fam.k as i32, n: fam.x.n as i32, nl: fam.nl as i32,
+            m: fam.x.m as i32, hmax: fam.x.hmax as i32, hmax1: (fam.x.hmax + 1) as i32,
+            hcap: t.hcaps[fam.reg] as i32, reg: fam.reg as i32, _pad: 0, w_arr, list_base,
+        });
+        let can_fast = t.target >= fam.g as u64 && (t.dup == 0 || t.dup >= fam.g as u64);
+        let safe_vec: Vec<u8> = fam.arr.iter().map(|&al| {
+            let has_tgt = t.target < 16 && { let z = al ^ (t.target * 0x1111_1111_1111_1111u64); let y = z | (z >> 1) | (z >> 2) | (z >> 3); (!y & 0x1111_1111_1111_1111u64) != 0 };
+            u8::from(can_fast && !has_tgt && !(t.dup > 0 && doubled_t(al, t.dup, t.target)))
+        }).collect();
+        let dp = cu.alloc(safe_vec.len().max(1)).expect("alloc arr_safe");
+        cu.upload(dp, &safe_vec).expect("upload arr_safe");
+        d_arr_safe.push(dp);
+    }
+
+    let (ht_k, ht_r, ht_v, hmask) = t.raw_ht();
+    let ht_vals_packed: Vec<u64> = ht_r.iter().zip(ht_v.iter()).map(|(&r, &(fi, i, inv))| {
+        (r as u64) | ((inv as u64) << 8) | ((fi as u64) << 16) | ((i as u64) << 32)
+    }).collect();
+
+    let up_buf = |bytes: usize| cu.alloc(bytes.max(16)).expect("gpu alloc");
+    let d_fams = up_buf(std::mem::size_of_val(fmetas.as_slice())); cu.upload(d_fams, &fmetas).unwrap();
+    let d_rl = up_buf(t.fams[0].x.rl.len() * 4); cu.upload(d_rl, &t.fams[0].x.rl).unwrap();
+    let d_rr = up_buf(t.fams[0].x.rr.len() * 4); cu.upload(d_rr, &t.fams[0].x.rr).unwrap();
+    let d_fm = up_buf(fm_all.len() * 8); cu.upload(d_fm, &fm_all).unwrap();
+    let d_bm = up_buf(bm_all.len() * 8); cu.upload(d_bm, &bm_all).unwrap();
+    let d_arr = up_buf(arr_all.len() * 8); cu.upload(d_arr, &arr_all).unwrap();
+    let d_ht_k = up_buf(ht_k.len() * 8); cu.upload(d_ht_k, ht_k).unwrap();
+    let d_ht_v = up_buf(ht_vals_packed.len() * 8); cu.upload(d_ht_v, &ht_vals_packed).unwrap();
+    let d_hs = up_buf(hs_all.len() * 2); cu.upload(d_hs, &hs_all).unwrap();
+    let d_idx = up_buf(idx_all.len() * 4); cu.upload(d_idx, &idx_all).unwrap();
+    let d_t = up_buf(t_all.len() * 8); cu.upload(d_t, &t_all).unwrap();
+    let d_pre = up_buf(pre_all.len() * 8); cu.upload(d_pre, &pre_all).unwrap();
+    let d_pre_off = up_buf(pre_off_all.len() * 8); cu.upload(d_pre_off, &pre_off_all).unwrap();
+    let d_ldata = up_buf(ldata_all.len() * 2); cu.upload(d_ldata, &ldata_all).unwrap();
+    let d_loff = up_buf(loff_all.len() * 8); cu.upload(d_loff, &loff_all).unwrap();
+    let d_params = up_buf(std::mem::size_of::<UniParamsGpu>());
+
+    println!("--gpu: compiled kernels/blku_gpu.cu & uploaded {:.2} MiB metadata ({nf} families, {} ht slots)",
+        (ht_k.len() * 16 + fm_all.len() * 24 + pre_all.len() * 8 + idx_all.len() * 4) as f64 / (1024.0 * 1024.0), ht_k.len());
+
+    let mut pidx: std::collections::HashMap<(u64, usize), Vec<usize>> = std::collections::HashMap::new();
+    for (i, p) in probes.iter().enumerate() { pidx.entry((p.0, p.1)).or_default().push(i); }
+    let mut pv = vec![0f32; probes.len()];
+    let mut pm = vec![[-1f32; 4]; probes.len()];
+    let advised = AtomicU64::new(0);
+    let mut csum = 0u64;
+
+    // Overlapped CPU writer thread: compresses & writes --maskout and inserts --vht2out in parallel with GPU!
+    struct WriteJob {
+        f: usize,
+        h: usize,
+        len_h: usize,
+        nl: usize,
+        nelems: usize,
+        do_mask: bool,
+        do_vht2: bool,
+        mk: Vec<u8>,
+        v0: Vec<u16>,
+    }
+    // Precompute exit parameters for every even tile sum so `t` stays strictly immutable (&Uni) during async writer scope!
+    let mut exit_by_s: std::collections::HashMap<u64, (f32, Option<[f32; 4]>, bool)> = std::collections::HashMap::new();
+    {
+        let mut s_pre = smax & !1;
+        while s_pre >= smin {
+            ex.layer(t, s_pre);
+            exit_by_s.insert(s_pre, (t.outv, t.exit_lin, t.exit_s1));
+            t.clear_exits();
+            if s_pre < 2 { break; }
+            s_pre -= 2;
+        }
+    }
+
+    let (w_tx, w_rx) = std::sync::mpsc::sync_channel::<WriteJob>(2);
+    let (rec_mk_tx, rec_mk_rx) = std::sync::mpsc::channel::<Vec<u8>>();
+    let (rec_v0_tx, rec_v0_rx) = std::sync::mpsc::channel::<Vec<u16>>();
+    let advised_ref = &advised;
+    let t_ref: &Uni = t;
+    let cf_ref: &[Vec<bool>] = core_flags;
+
+    std::thread::scope(|scope| {
+        scope.spawn(move || {
+            while let Ok(job) = w_rx.recv() {
+                if job.do_mask {
+                    if let Some(dir) = maskout {
+                        advised_ref.fetch_add(write_layer(dir, job.f, job.h, &job.mk[..job.nelems]), Ordering::Relaxed);
+                    }
+                }
+                if job.do_vht2 {
+                    if let Some(vh) = vht2 {
+                        let fam = &t_ref.fams[job.f];
+                        let cf = &cf_ref[job.f];
+                        let vmin = vh.vmin;
+                        let core_only = vh.core_only;
+                        let mk_sl = &job.mk[..job.nelems];
+                        let v0_sl = &job.v0[..job.nelems];
+                        let nl = job.nl;
+                        let h = job.h;
+                        (0..job.len_h).into_par_iter().for_each(|p| {
+                            let c = fam.x.unrank(h, p);
+                            for l in 0..nl {
+                                if core_only && !unsafe { *cf.get_unchecked(l) } { continue; }
+                                let idx = p * nl + l;
+                                let v = v0_sl[idx].f();
+                                if v < vmin { continue; }
+                                let b = unsafe { _pdep_u64(c, *fam.x.fm.get_unchecked(l)) } | unsafe { *fam.arr.get_unchecked(l) };
+                                let mut m = mk_sl[idx];
+                                if m == 0 {
+                                    for d in 0..4 {
+                                        if unsafe { fam.x.mv(b, d).0 } != b { m |= 1u8 << d; }
+                                    }
+                                }
+                                if m != 0 { vh.insert_board(b, v, m); }
+                            }
+                        });
+                    }
+                }
+                let _ = rec_mk_tx.send(job.mk);
+                if !job.v0.is_empty() { let _ = rec_v0_tx.send(job.v0); }
+            }
+        });
+
+    // Rotating GPU layer buffers per family: (DevPtr, allocated_elems)
+    let mut d_v1: Vec<(u64, usize)> = vec![(0, 0); nf];
+    let mut d_v2: Vec<(u64, usize)> = vec![(0, 0); nf];
+    let mut d_a: Vec<(u64, usize)> = vec![(0, 0); nf];
+    let mut d_mk: (u64, usize) = (0, 0);
+    let mut host_v0: Vec<u16> = Vec::new();
+    let (mut done, mut last) = (0u64, 0u64);
+    let mut s = smax & !1;
+
+    while s >= smin {
+        // 1. Pass A on GPU for all active families at tile sum s
+        let mut a_h = [-1i32; 64];
+        let mut a_ptrs = [0u64; 64];
+        for f in 0..nf {
+            if let Some(h) = t.layer(f, s) {
+                let len_h = t.fams[f].x.len(h);
+                if len_h > 0 {
+                    let nl = t.fams[f].nl;
+                    let nelems = len_h * nl;
+                    if d_a[f].0 != 0 { cu.free(d_a[f].0); d_a[f] = (0, 0); }
+                    let pa = cu.alloc(nelems * 2).expect("gpu alloc d_a");
+                    d_a[f] = (pa, nelems);
+                    a_h[f] = h as i32;
+                    a_ptrs[f] = pa;
+
+                    let has_v1 = i32::from(d_v1[f].0 != 0);
+                    let has_v2 = i32::from(d_v2[f].0 != 0);
+                    let (grid, bdim) = if nl == 1 {
+                        (((len_h as u64 + 255) / 256) as u32, 256u32)
+                    } else if nl < 32 {
+                        let ppb = (256 / nl).min(32);
+                        let bd = (((ppb * nl) + 31) & !31) as u32;
+                        (((len_h as u64 + ppb as u64 - 1) / ppb as u64) as u32, bd)
+                    } else if nl < 256 {
+                        let bd = ((nl + 31) & !31) as u32;
+                        (len_h as u32, bd)
+                    } else {
+                        ((len_h as u64 * ((nl + 255) / 256) as u64) as u32, 256u32)
+                    };
+                    let (mut fi_a, mut h_a, mut lh_a, mut hv1, mut hv2) = (f as i32, h as i32, len_h as u64, has_v1, has_v2);
+                    let (mut vp2, mut vp4) = (p2(), p4());
+                    let (mut pv1, mut pv2, mut pao) = (d_v1[f].0, d_v2[f].0, pa);
+                    let (mut pf, mut phs, mut pid, mut pt, mut ppr, mut ppo, mut pld, mut plo) =
+                        (d_fams, d_hs, d_idx, d_t, d_pre, d_pre_off, d_ldata, d_loff);
+                    let mut args: [*mut std::ffi::c_void; 18] = [
+                        &mut fi_a as *mut _ as *mut _, &mut h_a as *mut _ as *mut _, &mut lh_a as *mut _ as *mut _,
+                        &mut hv1 as *mut _ as *mut _, &mut hv2 as *mut _ as *mut _, &mut vp2 as *mut _ as *mut _,
+                        &mut vp4 as *mut _ as *mut _, &mut pv1 as *mut _ as *mut _, &mut pv2 as *mut _ as *mut _,
+                        &mut pao as *mut _ as *mut _, &mut pf as *mut _ as *mut _, &mut phs as *mut _ as *mut _,
+                        &mut pid as *mut _ as *mut _, &mut pt as *mut _ as *mut _, &mut ppr as *mut _ as *mut _,
+                        &mut ppo as *mut _ as *mut _, &mut pld as *mut _ as *mut _, &mut plo as *mut _ as *mut _,
+                    ];
+                    cu.launch(k_a, grid, bdim, 0, &mut args).expect("launch uni_pass_a_u16");
+                }
+            }
+        }
+        cu.sync().expect("sync after pass_a");
+
+        // Free s+4 (d_v2) before allocating new s (d_v0) -> keeps peak VRAM at 3 slices!
+        for f in 0..nf {
+            if d_v2[f].0 != 0 { cu.free(d_v2[f].0); d_v2[f] = (0, 0); }
+        }
+        let (ex_outv, ex_lin, ex_s1) = exit_by_s.get(&s).copied().unwrap_or((t_ref.outv, t_ref.exit_lin, t_ref.exit_s1));
+
+        let mut up = UniParamsGpu {
+            s, scap: t_ref.scap, hmask: hmask as u64,
+            target: t_ref.target as i32, dup: if t_ref.dup_adj { -(t_ref.dup as i32) } else { t_ref.dup as i32 }, reg: t_ref.reg_of(s) as i32,
+            n_home_w: t_ref.home_w.len() as i32, n_home_d: t_ref.home_d.len() as i32,
+            exit_mode: if ex_lin.is_some() { 2 } else if ex_s1 { 1 } else { 0 },
+            away: t_ref.away, vmin: t_ref.vmin, outv: ex_outv, eps: meps, p2: p2(), p4: p4(),
+            exit_c: ex_lin.unwrap_or([0.0; 4]),
+            home_w_m: [0; 32], home_w_q: [0; 32], home_d_m: [0; 32], home_d_q: [0; 32],
+            a_ptrs, a_h,
+        };
+        for (i, &(m, q)) in t_ref.home_w.iter().enumerate() { up.home_w_m[i] = m; up.home_w_q[i] = q; }
+        for (i, &(m, q)) in t_ref.home_d.iter().enumerate() { up.home_d_m[i] = m; up.home_d_q[i] = q; }
+        cu.upload(d_params, &[up]).expect("upload UniParamsGpu");
+
+        // 2. Pass V on GPU for all active families at tile sum s
+        for f in 0..nf {
+            d_v2[f] = d_v1[f];
+            d_v1[f] = (0, 0);
+            if a_h[f] < 0 { continue; }
+            let h = a_h[f] as usize;
+            let len_h = t.fams[f].x.len(h);
+            let nl = t.fams[f].nl;
+            let nelems = len_h * nl;
+            let need_vht2 = vht2.map_or(false, |vh| {
+                s >= vh.smin && s <= vh.smax
+                    && vh.nentries.load(Ordering::Relaxed) < (vh.slots.len() as u64) * 65 / 100
+                    && (!vh.core_only || core_flags[f].iter().any(|&x| x))
+            });
+            let need_mask = maskout.is_some() && s <= mask_smax;
+            let need_mk = need_mask || need_vht2;
+            let pv0 = cu.alloc(nelems * 2).expect("gpu alloc d_v0");
+            if need_mk && nelems > d_mk.1 {
+                if d_mk.0 != 0 { cu.free(d_mk.0); }
+                d_mk = (cu.alloc(nelems).expect("gpu alloc d_mk"), nelems);
+            }
+            let (grid, bdim) = if nl == 1 {
+                (((len_h as u64 + 255) / 256) as u32, 256u32)
+            } else if nl < 32 {
+                let ppb = (256 / nl).min(32);
+                let bd = (((ppb * nl) + 31) & !31) as u32;
+                (((len_h as u64 + ppb as u64 - 1) / ppb as u64) as u32, bd)
+            } else if nl < 256 {
+                let bd = ((nl + 31) & !31) as u32;
+                (len_h as u32, bd)
+            } else {
+                ((len_h as u64 * ((nl + 255) / 256) as u64) as u32, 256u32)
+            };
+            let (mut fi_v, mut h_v, mut lh_v, mut wmk) = (f as i32, h as i32, len_h as u64, i32::from(need_mk));
+            let (mut pp, mut dv0, mut dmk, mut pf, mut prl, mut prr, mut pfm, mut pbm, mut parr, mut psafe) =
+                (d_params, pv0, d_mk.0, d_fams, d_rl, d_rr, d_fm, d_bm, d_arr, d_arr_safe[f]);
+            let (mut phk, mut phv, mut phs, mut pid, mut pt, mut ppr, mut ppo, mut pld, mut plo) =
+                (d_ht_k, d_ht_v, d_hs, d_idx, d_t, d_pre, d_pre_off, d_ldata, d_loff);
+            let mut args: [*mut std::ffi::c_void; 23] = [
+                &mut fi_v as *mut _ as *mut _, &mut h_v as *mut _ as *mut _, &mut lh_v as *mut _ as *mut _,
+                &mut wmk as *mut _ as *mut _, &mut pp as *mut _ as *mut _, &mut dv0 as *mut _ as *mut _,
+                &mut dmk as *mut _ as *mut _, &mut pf as *mut _ as *mut _, &mut prl as *mut _ as *mut _,
+                &mut prr as *mut _ as *mut _, &mut pfm as *mut _ as *mut _, &mut pbm as *mut _ as *mut _,
+                &mut parr as *mut _ as *mut _, &mut psafe as *mut _ as *mut _, &mut phk as *mut _ as *mut _,
+                &mut phv as *mut _ as *mut _, &mut phs as *mut _ as *mut _, &mut pid as *mut _ as *mut _,
+                &mut pt as *mut _ as *mut _, &mut ppr as *mut _ as *mut _, &mut ppo as *mut _ as *mut _,
+                &mut pld as *mut _ as *mut _, &mut plo as *mut _ as *mut _,
+            ];
+            cu.launch(k_v, grid, bdim, 0, &mut args).expect("launch uni_pass_v_u16");
+            cu.sync().expect("sync after pass_v");
+
+            let need_gdr1 = gdr1.as_ref().map_or(false, |g1| s >= g1.smin && s <= g1.smax);
+            let need_probe = pidx.contains_key(&(s, f));
+            let need_v0_sync = vsum || need_gdr1 || need_probe;
+
+            let mut mk_job_buf = if need_mk {
+                let mut buf = rec_mk_rx.try_recv().unwrap_or_default();
+                buf.resize(nelems, 0);
+                cu.download(d_mk.0, &mut buf[..nelems]).expect("download mk");
+                buf
+            } else {
+                Vec::new()
+            };
+
+            let v0_job_buf = if need_vht2 || need_v0_sync {
+                let mut vbuf = if need_vht2 {
+                    let mut b = rec_v0_rx.try_recv().unwrap_or_default();
+                    b.resize(nelems, 0);
+                    b
+                } else {
+                    host_v0.resize(nelems, 0);
+                    std::mem::take(&mut host_v0)
+                };
+                cu.download(pv0, &mut vbuf[..nelems]).expect("download v0");
+                let v0_sl = &vbuf[..nelems];
+                if let Some(g1) = gdr1.as_deref_mut() {
+                    if s >= g1.smin && s <= g1.smax { g1.write_layer(f, h, nl, len_h, v0_sl); }
+                }
+                if vsum {
+                    let base = mix64((s << 32) ^ f as u64);
+                    csum = csum.wrapping_add(v0_sl.par_iter().enumerate().map(|(i, x)| mix64(mix64(base ^ i as u64).wrapping_add(x.f().to_bits() as u64))).reduce(|| 0u64, |p, q| p.wrapping_add(q)));
+                }
+                if let Some(ix) = pidx.get(&(s, f)) {
+                    let mut av_host: Vec<Vec<u16>> = vec![Vec::new(); nf];
+                    for f2 in 0..nf {
+                        if d_a[f2].0 != 0 {
+                            let mut buf = vec![0u16; d_a[f2].1];
+                            cu.download(d_a[f2].0, &mut buf).unwrap();
+                            av_host[f2] = buf;
+                        }
+                    }
+                    for &i in ix {
+                        let p = &probes[i];
+                        pv[i] = v0_sl[t.fams[f].x.rank(h, p.4) * nl + p.3].f();
+                        pm[i] = t.moves(s, &av_host, f, p.3, p.4);
+                    }
+                }
+                if need_vht2 {
+                    vbuf
+                } else {
+                    host_v0 = vbuf;
+                    Vec::new()
+                }
+            } else {
+                Vec::new()
+            };
+
+            if need_mk {
+                w_tx.send(WriteJob {
+                    f, h, len_h, nl, nelems,
+                    do_mask: need_mask,
+                    do_vht2: need_vht2,
+                    mk: std::mem::take(&mut mk_job_buf),
+                    v0: v0_job_buf,
+                }).expect("send to async writer");
+            }
+
+            done += nelems as u64;
+            d_v1[f] = (pv0, nelems);
+        }
+
+        for f in 0..nf {
+            if d_a[f].0 != 0 { cu.free(d_a[f].0); d_a[f] = (0, 0); }
+        }
+        let el = t0.elapsed().as_secs();
+        if el >= last + 15 {
+            last = el;
+            println!("  [GPU] tile sum {s}, {:.1}% of the states, {el} s ({:.2e} states/s)", 100.0 * done as f64 / states as f64, done as f64 / el.max(1) as f64);
+        }
+        if s < 2 { break; }
+        s -= 2;
+    }
+
+    drop(w_tx);
+    for f in 0..nf {
+        if d_v1[f].0 != 0 { cu.free(d_v1[f].0); }
+        if d_v2[f].0 != 0 { cu.free(d_v2[f].0); }
+        cu.free(d_arr_safe[f]);
+    }
+    if d_mk.0 != 0 { cu.free(d_mk.0); }
+    for dp in [d_fams, d_rl, d_rr, d_fm, d_bm, d_arr, d_ht_k, d_ht_v, d_hs, d_idx, d_t, d_pre, d_pre_off, d_ldata, d_loff, d_params] {
+        cu.free(dp);
+    }
+    });
+    if vsum { println!("value checksum {csum:016x}"); }
+    (pv, pm, advised.load(Ordering::Relaxed))
 }
 
 fn wr<T: Val>(d: &str, f: usize, s: u64, v: &[T]) { let b = unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, std::mem::size_of_val(v)) }; std::fs::write(format!("{d}/F{f}_{s}"), b).unwrap(); }

@@ -104,11 +104,36 @@ impl Blk {
     pub fn len(&self, h: usize) -> usize { if h > self.hmax { 0 } else { self.t[self.m - 1][h] as usize } }
     /// place of a content (tiles packed four bits each) inside its layer of half-sum h
     #[inline(always)] pub fn rank(&self, h: usize, c: u64) -> usize { unsafe {
-        let (mut r, mut k) = (h, 0u64);
-        for j in (1..self.m).rev() { let p = (c >> (16 * j)) as usize & 0xFFFF; let v = *self.hs.get_unchecked(j).get_unchecked(p) as usize;
-            k += *self.pre.get_unchecked(j).get_unchecked(r * *self.w.get_unchecked(j) + v) + *self.idx.get_unchecked(j).get_unchecked(p) as u64 * *self.t.get_unchecked(j - 1).get_unchecked(r - v);
-            r -= v; }
-        (k + *self.idx.get_unchecked(0).get_unchecked(c as usize & 0xFFFF) as u64) as usize } }
+        match self.m {
+            1 => *self.idx.get_unchecked(0).get_unchecked(c as usize & 0xFFFF) as usize,
+            2 => {
+                let p1 = (c >> 16) as usize & 0xFFFF;
+                let v1 = *self.hs.get_unchecked(1).get_unchecked(p1) as usize;
+                let k = *self.pre.get_unchecked(1).get_unchecked(h * *self.w.get_unchecked(1) + v1)
+                    + *self.idx.get_unchecked(1).get_unchecked(p1) as u64 * *self.t.get_unchecked(0).get_unchecked(h - v1);
+                (k + *self.idx.get_unchecked(0).get_unchecked(c as usize & 0xFFFF) as u64) as usize
+            }
+            3 => {
+                let p2 = (c >> 32) as usize & 0xFFFF;
+                let v2 = *self.hs.get_unchecked(2).get_unchecked(p2) as usize;
+                let k2 = *self.pre.get_unchecked(2).get_unchecked(h * *self.w.get_unchecked(2) + v2)
+                    + *self.idx.get_unchecked(2).get_unchecked(p2) as u64 * *self.t.get_unchecked(1).get_unchecked(h - v2);
+                let r1 = h - v2;
+                let p1 = (c >> 16) as usize & 0xFFFF;
+                let v1 = *self.hs.get_unchecked(1).get_unchecked(p1) as usize;
+                let k1 = k2 + *self.pre.get_unchecked(1).get_unchecked(r1 * *self.w.get_unchecked(1) + v1)
+                    + *self.idx.get_unchecked(1).get_unchecked(p1) as u64 * *self.t.get_unchecked(0).get_unchecked(r1 - v1);
+                (k1 + *self.idx.get_unchecked(0).get_unchecked(c as usize & 0xFFFF) as u64) as usize
+            }
+            _ => {
+                let (mut r, mut k) = (h, 0u64);
+                for j in (1..self.m).rev() { let p = (c >> (16 * j)) as usize & 0xFFFF; let v = *self.hs.get_unchecked(j).get_unchecked(p) as usize;
+                    k += *self.pre.get_unchecked(j).get_unchecked(r * *self.w.get_unchecked(j) + v) + *self.idx.get_unchecked(j).get_unchecked(p) as u64 * *self.t.get_unchecked(j - 1).get_unchecked(r - v);
+                    r -= v; }
+                (k + *self.idx.get_unchecked(0).get_unchecked(c as usize & 0xFFFF) as u64) as usize
+            }
+        }
+    } }
     pub fn unrank(&self, h: usize, p: usize) -> u64 {
         let (mut r, mut q, mut c) = (h, p as u64, 0u64);
         for j in (1..self.m).rev() { let w = self.w[j]; let row = &self.pre[j][r * w..(r + 1) * w];
@@ -116,12 +141,42 @@ impl Blk {
             q -= row[v]; let tt = self.t[j - 1][r - v]; c |= (self.lists[j][v][(q / tt) as usize] as u64) << (16 * j); q %= tt; r -= v; }
         c | self.lists[0][r][q as usize] as u64
     }
+    /// O(1)-amortized sequential cursor over `unrank(h, p_start..)` — replaces 64-bit divisions + linear scan
+    /// with a single L1 table read for all ~500-1500 consecutive states sharing the same upper chunks!
+    #[inline] pub fn unrank_cursor(&self, h: usize, p_start: usize) -> UnrankCursor<'_> {
+        let mut cur = UnrankCursor { blk: self, h, next_p: p_start, hi: 0, lo: &[], q0: 0 };
+        cur.refill();
+        cur
+    }
     #[inline(always)] pub unsafe fn mv(&self, b: u64, d: usize) -> (u64, bool) {
         let (mut o, mut w) = (0u64, 0u32);
-        if d < 2 { let t = if d == 0 { &self.rl } else { &self.rr };
-            for r in 0..self.rows { let e = *t.get_unchecked((b >> (16 * r)) as usize & 0xFFFF); o |= ((e & 0xFFFF) as u64) << (16 * r); w |= e; } }
-        else { let t = if d == 2 { &self.cu } else { &self.cd };
-            for c in 0..4 { let m = self.colmask[c]; let e = *t.get_unchecked(_pext_u64(b, m) as usize); o |= _pdep_u64((e & 0xFFFF) as u64, m); w |= e; } }
+        if d < 2 {
+            let t = if d == 0 { &self.rl } else { &self.rr };
+            if self.rows == 4 {
+                let e0 = *t.get_unchecked((b as usize) & 0xFFFF);
+                let e1 = *t.get_unchecked(((b >> 16) as usize) & 0xFFFF);
+                let e2 = *t.get_unchecked(((b >> 32) as usize) & 0xFFFF);
+                let e3 = *t.get_unchecked(((b >> 48) as usize) & 0xFFFF);
+                o = ((e0 & 0xFFFF) as u64)
+                    | (((e1 & 0xFFFF) as u64) << 16)
+                    | (((e2 & 0xFFFF) as u64) << 32)
+                    | (((e3 & 0xFFFF) as u64) << 48);
+                w = e0 | e1 | e2 | e3;
+            } else {
+                for r in 0..self.rows { let e = *t.get_unchecked((b >> (16 * r)) as usize & 0xFFFF); o |= ((e & 0xFFFF) as u64) << (16 * r); w |= e; }
+            }
+        } else {
+            let t = if d == 2 { &self.cu } else { &self.cd };
+            let e0 = *t.get_unchecked(_pext_u64(b, self.colmask[0]) as usize);
+            let e1 = *t.get_unchecked(_pext_u64(b, self.colmask[1]) as usize);
+            let e2 = *t.get_unchecked(_pext_u64(b, self.colmask[2]) as usize);
+            let e3 = *t.get_unchecked(_pext_u64(b, self.colmask[3]) as usize);
+            o = _pdep_u64((e0 & 0xFFFF) as u64, self.colmask[0])
+                | _pdep_u64((e1 & 0xFFFF) as u64, self.colmask[1])
+                | _pdep_u64((e2 & 0xFFFF) as u64, self.colmask[2])
+                | _pdep_u64((e3 & 0xFFFF) as u64, self.colmask[3]);
+            w = e0 | e1 | e2 | e3;
+        }
         (o, w >> 16 != 0)
     }
     /// the board turned onto its listed layout, and that layout (u32::MAX = none)
@@ -221,5 +276,52 @@ impl BlkMask {
             if !(0..4).any(|d2| mask >> d2 & 1 == 1 && x.mv(tb, d2).0 == ta) { continue; }
             for d in 0..4 { let z = after(d); if z != b && recode(z) == recode(ab) { out[d] = true; any = true; } } }
         if any { Some(out) } else { None } } }
+}
+
+pub struct UnrankCursor<'a> {
+    blk: &'a Blk,
+    h: usize,
+    next_p: usize,
+    hi: u64,
+    lo: &'a [u16],
+    q0: usize,
+}
+
+impl<'a> UnrankCursor<'a> {
+    #[inline(never)]
+    fn refill(&mut self) {
+        let len_h = self.blk.len(self.h);
+        if self.next_p >= len_h {
+            self.lo = &[];
+            self.q0 = 0;
+            return;
+        }
+        let (mut r, mut q, mut c) = (self.h, self.next_p as u64, 0u64);
+        for j in (1..self.blk.m).rev() {
+            let w = self.blk.w[j];
+            let row = &self.blk.pre[j][r * w..(r + 1) * w];
+            let mut v = 0;
+            while row[v + 1] <= q { v += 1; }
+            q -= row[v];
+            let tt = self.blk.t[j - 1][r - v];
+            c |= (self.blk.lists[j][v][(q / tt) as usize] as u64) << (16 * j);
+            q %= tt;
+            r -= v;
+        }
+        self.hi = c;
+        self.lo = &self.blk.lists[0][r];
+        self.q0 = q as usize;
+    }
+
+    #[inline(always)]
+    pub fn next_content(&mut self) -> u64 {
+        if self.q0 >= self.lo.len() {
+            self.refill();
+        }
+        let c = self.hi | (unsafe { *self.lo.get_unchecked(self.q0) } as u64);
+        self.q0 += 1;
+        self.next_p += 1;
+        c
+    }
 }
 impl Blk { pub fn n_blocks(&self) -> usize { 4 * self.rows - self.n } }

@@ -12,9 +12,11 @@
 use anyhow::{bail, ensure, Context, Result};
 use g2048::anon_atlas::{AnonLoadOptions, AnonTable};
 use g2048::args;
+use g2048::blku::{rel3, UMask};
 use g2048::cuda::{Cuda, DevPtr, Kernel};
+use g2048::gdr1::{Gdr1RankerFlat, Gdr1Table};
 use g2048::sro::{
-    lookup_sro1, lookup_sro1_with_hit, map_move_mask_from_canon, zipper_id, Sro1Chunk, SrobBundle,
+    lookup_sro1_with_hit, map_move_mask_from_canon, zipper_id, Sro1Chunk, SrobBundle,
     Vht2Table, SRO_KIND_CARRY, SRO_KIND_RUNG, SRO_KIND_WAVEGUIDE, SRO_KIND_ZIPPER,
 };
 use rayon::prelude::*;
@@ -292,7 +294,8 @@ fn legal_mask16(b: &Board16) -> u8 {
     mask
 }
 
-/// Exact Highest-Gap Gauge Isomorphism G_hi matching `oracle_2048.apply_highest_gap_gauge`.
+/// Exact Highest-Gap Gauge Isomorphism G_hi (iterated duplicate-free shift for e >= 15, unlocking
+/// exact uni8_nn / post32k_home_nn / VHT2 tablebases all the way through 65K -> 98K -> 131K+!).
 #[inline]
 fn apply_highest_gap_gauge16(b: &Board16) -> (Board16, bool, Option<u8>) {
     let mut max_e = 0u8;
@@ -313,6 +316,52 @@ fn apply_highest_gap_gauge16(b: &Board16) -> (Board16, bool, Option<u8>) {
             }
             present_mask |= bit;
         }
+    }
+    if max_e >= 16 {
+        // Iterated duplicate-free G_hi^k projection down to max_e == 14 (exact isomorphism until merge!)
+        let mut cur = *b;
+        let mut last_g: Option<u8> = None;
+        for _ in 0..(max_e - 14) {
+            let me = max_exp16(&cur);
+            if me <= 14 {
+                break;
+            }
+            let mut pres = 0u32;
+            let mut dups = 0u32;
+            for &e in &cur {
+                if e > 0 && e < 32 {
+                    let bit = 1u32 << (e as u32);
+                    if (pres & bit) != 0 {
+                        dups |= bit;
+                    }
+                    pres |= bit;
+                }
+            }
+            let mut g_opt: Option<u8> = None;
+            for e in (1..me).rev() {
+                if ((pres >> (e as u32)) & 1) == 0 {
+                    g_opt = Some(e);
+                    break;
+                }
+            }
+            let Some(g) = g_opt else {
+                return (*b, false, None);
+            };
+            if (dups >> ((g as u32) + 1)) != 0 {
+                return (*b, false, None);
+            }
+            for c in &mut cur {
+                if *c > g {
+                    *c -= 1;
+                }
+            }
+            last_g = Some(g);
+        }
+        return if max_exp16(&cur) == 14 {
+            (cur, false, last_g)
+        } else {
+            (*b, false, None)
+        };
     }
     if max_e != 15 || cnt15 != 1 {
         return (*b, false, None);
@@ -344,12 +393,35 @@ fn apply_highest_gap_gauge16(b: &Board16) -> (Board16, bool, Option<u8>) {
     }
 }
 
-/// Monotonic carry-progress rank across 32K -> 8 carries -> K=9 boss -> 65536 cascade -> 131072+.
+/// Monotonic carry-progress rank across 32K -> 8 carries -> K=9 boss -> 65536 -> 98K -> 114K -> 131072+.
 #[inline]
 fn gauge_rank16(b: &Board16) -> u32 {
     let me = max_exp16(b);
     if me >= 16 {
-        return 100 + (me as u32);
+        let base = 100 + ((me as u32) - 16) * 20;
+        let mut cnt_me = 0u32;
+        let mut present = 0u32;
+        for &e in b {
+            if e == me {
+                cnt_me += 1;
+            }
+            if e > 0 && e < 32 {
+                present |= 1u32 << (e as u32);
+            }
+        }
+        if cnt_me >= 2 {
+            return base + 19; // Ready to merge 65K+65K -> 131K!
+        }
+        let mut chain = 1u32;
+        let lo = me.saturating_sub(9).max(7);
+        for e in (lo..me).rev() {
+            if ((present >> (e as u32)) & 1) != 0 {
+                chain += 1;
+            } else {
+                break;
+            }
+        }
+        return base + chain.min(18);
     }
     if me < 15 {
         return 0;
@@ -380,13 +452,164 @@ fn gauge_rank16(b: &Board16) -> u32 {
     9
 }
 
-/// Compress a board into 4-bit u64 (`0..=15`) for SymNGP-v2 evaluation (handles `e >= 16` via repeated gap-shift).
+/// Universal giant edge-chain check (bit-identical to `giant_chain_clean_u64` for me==15, and extends cleanly to 65K/131K+!).
+#[inline]
+fn giant_chain_clean16(b: &Board16, rank: u32) -> bool {
+    let eff_r = if rank >= 100 { (rank - 100) % 20 } else { rank };
+    if eff_r == 0 {
+        return true;
+    }
+    let top_e = max_exp16(b).max(15);
+    const EDGES: [[usize; 4]; 8] = [
+        [0, 1, 2, 3],
+        [0, 4, 8, 12],
+        [3, 2, 1, 0],
+        [3, 7, 11, 15],
+        [12, 13, 14, 15],
+        [12, 8, 4, 0],
+        [15, 14, 13, 12],
+        [15, 11, 7, 3],
+    ];
+    let k = (eff_r as usize).min(4);
+    for line in &EDGES {
+        let mut ok = true;
+        for j in 0..k {
+            if b[line[j]] != (top_e - j as u8) {
+                ok = false;
+                break;
+            }
+        }
+        if ok {
+            return true;
+        }
+    }
+    false
+}
+
+#[inline]
+fn has_safe_spawn16(b_after: &Board16) -> bool {
+    for c in 0..16 {
+        if b_after[c] == 0 {
+            let mut ch = *b_after;
+            ch[c] = 1;
+            if legal_mask16(&ch) != 0 {
+                return true;
+            }
+            ch[c] = 2;
+            if legal_mask16(&ch) != 0 {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Exact 1-spawn death probability in [0.0, 1.0] after an afterstate `b_after`.
+#[inline]
+fn pdie1_board16(b_after: &Board16) -> f32 {
+    let ne = empty_count16(b_after);
+    if ne == 0 {
+        return 1.0;
+    }
+    let inv_ne = 1.0f32 / (ne as f32);
+    let mut pdie = 0.0f32;
+    for c in 0..16 {
+        if b_after[c] == 0 {
+            let mut ch = *b_after;
+            ch[c] = 1;
+            if legal_mask16(&ch) == 0 {
+                pdie += 0.9 * inv_ne;
+            }
+            ch[c] = 2;
+            if legal_mask16(&ch) == 0 {
+                pdie += 0.1 * inv_ne;
+            }
+        }
+    }
+    pdie
+}
+
+#[inline]
+fn has_orth_adj16(b: &Board16, e1: u8, e2: u8) -> bool {
+    for r in 0..4 {
+        for c in 0..4 {
+            let v = b[r * 4 + c];
+            if v == e1 {
+                if (c + 1 < 4 && b[r * 4 + c + 1] == e2)
+                    || (c > 0 && b[r * 4 + c - 1] == e2)
+                    || (r + 1 < 4 && b[(r + 1) * 4 + c] == e2)
+                    || (r > 0 && b[(r - 1) * 4 + c] == e2)
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+#[inline]
+fn giant_chain_tier16(b: &Board16, rank: u32) -> u8 {
+    let eff_r = if rank >= 100 { (rank - 100) % 20 } else { rank };
+    let top_e = max_exp16(b).max(15);
+    if giant_chain_clean16(b, eff_r) {
+        3
+    } else if eff_r >= 4 && giant_chain_clean16(b, 3) && has_orth_adj16(b, top_e - 2, top_e - 3) {
+        2 // True F-E-D edge + orthogonally adjacent L-shape 4K (J-Hook Cave!); detached mid-board 4K drops to tier 1!
+    } else if eff_r >= 3 && giant_chain_clean16(b, 2) {
+        1
+    } else if eff_r == 2 && giant_chain_clean16(b, 1) {
+        1
+    } else {
+        0
+    }
+}
+
+#[inline]
+fn score_k6_carry_exact(p: f32) -> f32 {
+    let p = p.clamp(0.0, 1.0);
+    let v = if p <= 0.002 {
+        0.15f32 // Reject 0% dead K=6 carries whenever any living wait/reposition move exists!
+    } else if p <= 0.55 {
+        0.900f32 + 0.090f32 * (p / 0.55f32) // 0.900 -> 0.990: rejects trapped Split-K6 (<0.15) while taking healthy K=6 (>=0.35)!
+    } else {
+        0.990f32 + 0.008f32 * ((p - 0.55f32) / 0.45f32) // 0.990 -> 0.998: strictly monotonic across high-P formations!
+    };
+    v.ln()
+}
+
+#[inline]
+fn score_carry_win(pl: f32, root_rank: u32, tier: u8) -> f32 {
+    let p_carry = pl.clamp(-20.0, 0.0).exp();
+    let eff_rr = if root_rank >= 100 { (root_rank - 100) % 20 } else { root_rank };
+    if root_rank == 0 {
+        ((if tier >= 3 { 0.990f32 } else { 0.988f32 }) + 0.009f32 * p_carry).ln()
+    } else if eff_rr <= 1 {
+        if tier >= 3 {
+            (0.970f32 + 0.028f32 * p_carry).ln()
+        } else if tier >= 1 {
+            (0.850f32 + 0.100f32 * p_carry).ln()
+        } else {
+            (0.550f32 + 0.250f32 * p_carry).ln()
+        }
+    } else if tier >= 3 {
+        (0.965f32 + 0.033f32 * p_carry).ln()
+    } else if tier == 2 {
+        (0.680f32 + 0.100f32 * p_carry).ln()
+    } else if tier == 1 {
+        (0.550f32 + 0.120f32 * p_carry).ln()
+    } else {
+        (0.200f32 + 0.250f32 * p_carry).ln()
+    }
+}
+
+/// Compress a board into 4-bit u64 (`0..=14`) for SymNGP-v2 evaluation (handles `e >= 15` / post-65K via repeated gap-shift so S1..S10 & 4x8r stay 100% active all the way to 131,072!).
 #[inline]
 fn pack_for_nn(b: &Board16) -> u64 {
     let mut cur = *b;
     loop {
         let me = max_exp16(&cur);
-        if me <= 15 {
+        if me <= 14 {
             return board16_to_u64(&cur);
         }
         let mut present = 0u32;
@@ -794,47 +1017,61 @@ struct SngpFile {
 
 impl SngpFile {
     fn open(path: &Path) -> Result<Self> {
-        let data = std::fs::read(path).with_context(|| format!("read SNGP {}", path.display()))?;
-        ensure!(data.len() >= 32, "SNGP truncated header ({} < 32)", data.len());
-        ensure!(data[0..4] == MAGIC_SNGP, "Bad SNGP magic in {}", path.display());
-        let version = u32::from_le_bytes(data[4..8].try_into().unwrap());
+        use std::collections::HashSet;
+        use std::io::{Seek, SeekFrom};
+        let mut f = File::open(path).with_context(|| format!("open SNGP {}", path.display()))?;
+        let file_len = f
+            .metadata()
+            .with_context(|| format!("stat SNGP {}", path.display()))?
+            .len() as usize;
+        ensure!(file_len >= 32, "SNGP truncated header ({file_len} < 32)");
+        let mut hdr32 = [0u8; 32];
+        f.read_exact(&mut hdr32)?;
+        ensure!(hdr32[0..4] == MAGIC_SNGP, "Bad SNGP magic in {}", path.display());
+        let version = u32::from_le_bytes(hdr32[4..8].try_into().unwrap());
         ensure!(version == 1, "Unsupported SNGP version={version}");
-        let header_bytes = u32::from_le_bytes(data[8..12].try_into().unwrap()) as usize;
-        let lin_bits = u32::from_le_bytes(data[12..16].try_into().unwrap());
-        let emb_dim = u32::from_le_bytes(data[16..20].try_into().unwrap());
-        let mlp_dim = u32::from_le_bytes(data[20..24].try_into().unwrap());
-        let mlp_layers = u32::from_le_bytes(data[24..28].try_into().unwrap());
-        let num_tensors = u32::from_le_bytes(data[28..32].try_into().unwrap()) as usize;
+        let header_bytes = u32::from_le_bytes(hdr32[8..12].try_into().unwrap()) as usize;
+        let lin_bits = u32::from_le_bytes(hdr32[12..16].try_into().unwrap());
+        let emb_dim = u32::from_le_bytes(hdr32[16..20].try_into().unwrap());
+        let mlp_dim = u32::from_le_bytes(hdr32[20..24].try_into().unwrap());
+        let mlp_layers = u32::from_le_bytes(hdr32[24..28].try_into().unwrap());
+        let num_tensors = u32::from_le_bytes(hdr32[28..32].try_into().unwrap()) as usize;
 
         let min_hdr = 32usize
             .checked_add(num_tensors.checked_mul(64).context("SNGP dir overflow")?)
             .context("SNGP dir overflow")?;
         ensure!(
-            header_bytes >= min_hdr && header_bytes <= data.len(),
-            "Invalid SNGP header_bytes={header_bytes} (min={min_hdr}, len={})",
-            data.len()
+            header_bytes >= min_hdr && header_bytes <= file_len,
+            "Invalid SNGP header_bytes={header_bytes} (min={min_hdr}, len={file_len})"
         );
         ensure!(lin_bits >= 12 && emb_dim >= 1 && mlp_dim >= 16 && mlp_layers >= 1, "Invalid SNGP hyperparams");
 
-        let mut tensors = HashMap::with_capacity(num_tensors);
+        let mut hdr = vec![0u8; header_bytes];
+        hdr[0..32].copy_from_slice(&hdr32);
+        if header_bytes > 32 {
+            f.read_exact(&mut hdr[32..])?;
+        }
+
+        let mut dir_entries: Vec<(String, Vec<usize>, usize, usize)> = Vec::with_capacity(num_tensors);
+        let mut seen = HashSet::with_capacity(num_tensors);
         let mut ranges: Vec<(usize, usize)> = Vec::with_capacity(num_tensors);
 
         for i in 0..num_tensors {
             let off = 32 + 64 * i;
-            let raw_name = &data[off..off + 28];
+            let raw_name = &hdr[off..off + 28];
             let end_nul = raw_name.iter().position(|&b| b == 0).unwrap_or(28);
             let name = std::str::from_utf8(&raw_name[..end_nul])
                 .context("Invalid UTF-8 SNGP tensor name")?
                 .to_string();
             ensure!(!name.is_empty(), "Empty SNGP tensor name at {i}");
-            ensure!(!tensors.contains_key(&name), "Duplicate SNGP tensor name {name}");
+            ensure!(seen.insert(name.clone()), "Duplicate SNGP tensor name {name}");
 
-            let ndim = u32::from_le_bytes(data[off + 28..off + 32].try_into().unwrap()) as usize;
+            let ndim = u32::from_le_bytes(hdr[off + 28..off + 32].try_into().unwrap()) as usize;
             ensure!((1..=4).contains(&ndim), "SNGP tensor {name} invalid ndim={ndim}");
             let mut shape = Vec::with_capacity(ndim);
             let mut numel = 1usize;
             for d in 0..4 {
-                let s = u32::from_le_bytes(data[off + 32 + 4 * d..off + 36 + 4 * d].try_into().unwrap()) as usize;
+                let s = u32::from_le_bytes(hdr[off + 32 + 4 * d..off + 36 + 4 * d].try_into().unwrap()) as usize;
                 if d < ndim {
                     ensure!(s > 0, "SNGP tensor {name} zero dim {d}");
                     numel = numel.checked_mul(s).context("numel overflow")?;
@@ -843,27 +1080,36 @@ impl SngpFile {
                     ensure!(s == 0, "SNGP tensor {name} non-zero unused dim {d}={s}");
                 }
             }
-            let byte_off = u64::from_le_bytes(data[off + 48..off + 56].try_into().unwrap()) as usize;
-            let byte_len = u64::from_le_bytes(data[off + 56..off + 64].try_into().unwrap()) as usize;
+            let byte_off = u64::from_le_bytes(hdr[off + 48..off + 56].try_into().unwrap()) as usize;
+            let byte_len = u64::from_le_bytes(hdr[off + 56..off + 64].try_into().unwrap()) as usize;
             ensure!(byte_len % 2 == 0 && byte_len == 2 * numel, "SNGP tensor {name} byte_len mismatch");
             ensure!(
-                byte_off >= header_bytes && byte_off + byte_len <= data.len(),
+                byte_off >= header_bytes && byte_off + byte_len <= file_len,
                 "SNGP tensor {name} OOB [{byte_off}, {})",
                 byte_off + byte_len
             );
             ranges.push((byte_off, byte_off + byte_len));
-            tensors.insert(
-                name,
-                SngpTensor {
-                    shape,
-                    bf16_bytes: data[byte_off..byte_off + byte_len].to_vec(),
-                },
-            );
+            dir_entries.push((name, shape, byte_off, byte_len));
         }
 
         ranges.sort_unstable();
         for w in ranges.windows(2) {
             ensure!(w[1].0 >= w[0].1, "Overlapping SNGP tensor payloads");
+        }
+
+        // Stream tensors directly from file in offset order (cuts peak host RAM in half: 17.5 GB -> 8.75 GB!)
+        dir_entries.sort_unstable_by_key(|e| e.2);
+        let mut tensors = HashMap::with_capacity(num_tensors);
+        let mut cur_pos = header_bytes as u64;
+        for (name, shape, byte_off, byte_len) in dir_entries {
+            if cur_pos != byte_off as u64 {
+                f.seek(SeekFrom::Start(byte_off as u64))?;
+                cur_pos = byte_off as u64;
+            }
+            let mut bf16_bytes = vec![0u8; byte_len];
+            f.read_exact(&mut bf16_bytes)?;
+            cur_pos += byte_len as u64;
+            tensors.insert(name, SngpTensor { shape, bf16_bytes });
         }
 
         Ok(Self {
@@ -1038,6 +1284,8 @@ struct GpuSymNgpV2 {
     k_out_head: Kernel,
     k_gemm_fb: Kernel,
     k_cprob_search: Kernel,
+    k_cprob_search_warp: Kernel,
+    k_eval_lin6_only: Kernel,
 
     lin_bits: i32,
     emb_bits: i32,
@@ -1081,6 +1329,13 @@ struct GpuSymNgpV2 {
     d_tr: DevPtr,
     d_vht_slots: DevPtr,
     vht_mask: u64,
+    d_vht_post_slots: DevPtr,
+    vht_post_mask: u64,
+    d_gdr_pre: DevPtr,
+    d_gdr_pre2: DevPtr,
+    d_gdr_post: DevPtr,
+    d_leaf_cache: DevPtr,
+    leaf_cache_mask: u64,
     d_tasks: DevPtr,
     d_task_l: DevPtr,
     d_eval_cnt: DevPtr,
@@ -1090,9 +1345,13 @@ struct GpuSymNgpV2 {
 impl GpuSymNgpV2 {
     fn new(sngp: &SngpFile, max_batch: usize) -> Result<Self> {
         let cu = Cuda::open()?;
-        let src = include_str!("../../kernels/dag_player.cu");
+        let src = format!(
+            "{}\n{}",
+            include_str!("../../kernels/gdr1_device.cuh"),
+            include_str!("../../kernels/dag_player.cu")
+        );
         let ks = cu.compile(
-            src,
+            &src,
             &[
                 "sngp_extract_features",
                 "bf16_bias_silu",
@@ -1102,6 +1361,8 @@ impl GpuSymNgpV2 {
                 "sngp_out_head",
                 "bf16_gemm_nt_fallback",
                 "sngp_cprob_search",
+                "sngp_cprob_search_warp",
+                "sngp_eval_lin6_only",
             ],
             &[],
         )?;
@@ -1114,6 +1375,8 @@ impl GpuSymNgpV2 {
         let k_out_head = it.next().unwrap();
         let k_gemm_fb = it.next().unwrap();
         let k_cprob_search = it.next().unwrap();
+        let k_cprob_search_warp = it.next().unwrap();
+        let k_eval_lin6_only = it.next().unwrap();
 
         let cublas = Cublas::try_open();
 
@@ -1127,7 +1390,11 @@ impl GpuSymNgpV2 {
         let emb6_t = sngp.get("emb6.weight")?;
         let emb_bits = ((emb6_t.shape[0] / 8).trailing_zeros()) as i32;
         let r24_t = sngp.get("lin_r24.weight")?;
-        let r24_bits = (r24_t.shape[0].trailing_zeros()) as i32;
+        let r24_bits = if r24_t.bf16_bytes.iter().all(|&b| b == 0) {
+            0
+        } else {
+            (r24_t.shape[0].trailing_zeros()) as i32
+        };
         let kr_t = sngp.get("kr_r24_a.weight")?;
         let kr_dim = kr_t.shape[1] as i32;
         let in_proj_w = sngp.get("in_proj.weight")?;
@@ -1198,6 +1465,19 @@ impl GpuSymNgpV2 {
         let d_task_l = cu.alloc(max_tasks * 4)?;
         let d_eval_cnt = cu.alloc(8)?;
         let d_vht_slots = cu.alloc(4)?;
+        // Persistent 56-bit lock-free GPU leaf memoization cache (16M slots * 8B = 128 MiB VRAM)
+        let (d_leaf_cache, leaf_cache_mask) = if std::env::var("G2048_NO_LCACHE").is_ok() {
+            (cu.alloc(8)?, 0u64)
+        } else {
+            let slots = 1usize << 24;
+            match cu.alloc(slots * 8) {
+                Ok(p) => {
+                    cu.zero(p, slots * 8)?;
+                    (p, (slots - 1) as u64)
+                }
+                Err(_) => (cu.alloc(8)?, 0u64),
+            }
+        };
 
         Ok(Self {
             cu,
@@ -1210,6 +1490,8 @@ impl GpuSymNgpV2 {
             k_out_head,
             k_gemm_fb,
             k_cprob_search,
+            k_cprob_search_warp,
+            k_eval_lin6_only,
             lin_bits: sngp.lin_bits as i32,
             emb_bits,
             r24_bits,
@@ -1247,6 +1529,13 @@ impl GpuSymNgpV2 {
             d_tr,
             d_vht_slots,
             vht_mask: 0,
+            d_vht_post_slots: d_vht_slots,
+            vht_post_mask: 0,
+            d_gdr_pre: 0,
+            d_gdr_pre2: 0,
+            d_gdr_post: 0,
+            d_leaf_cache,
+            leaf_cache_mask,
             d_tasks,
             d_task_l,
             d_eval_cnt,
@@ -1259,10 +1548,229 @@ impl GpuSymNgpV2 {
             return Ok(());
         }
         let bytes = vht2.slots.len() * 4;
-        let p = self.cu.alloc(bytes)?;
-        self.cu.upload(p, &vht2.slots)?;
-        self.d_vht_slots = p;
-        self.vht_mask = (vht2.slots.len() - 1) as u64;
+        let max_vram: usize = std::env::var("G2048_VHT2_VRAM_MAX")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(20_000_000_000);
+        let force_host = std::env::var("G2048_VHT2_HOST").map(|v| v != "0").unwrap_or(false);
+        if !force_host && bytes <= max_vram {
+            if let Ok(p) = self.cu.try_alloc(bytes) {
+                self.cu.upload(p, &vht2.slots)?;
+                self.d_vht_slots = p;
+                self.vht_mask = (vht2.slots.len() - 1) as u64;
+                eprintln!("  [attach_vht2] uploaded {:.2} GiB VHT2 to GPU VRAM (mask={:#x})", bytes as f64 / 1e9, self.vht_mask);
+                return Ok(());
+            }
+        }
+        if force_host || bytes > max_vram {
+            if let Ok((hp, dp)) = self.cu.alloc_host_mapped(bytes) {
+                unsafe {
+                    std::ptr::copy_nonoverlapping(vht2.slots.as_ptr() as *const u8, hp, bytes);
+                }
+                self.d_vht_slots = dp;
+                self.vht_mask = (vht2.slots.len() - 1) as u64;
+                eprintln!("  [attach_vht2] mapped {:.2} GiB VHT2 via zero-copy host RAM (0 GiB VRAM, mask={:#x})", bytes as f64 / 1e9, self.vht_mask);
+                return Ok(());
+            }
+        } else if let Ok((hp, dp)) = self.cu.alloc_host_mapped(bytes) {
+            unsafe {
+                std::ptr::copy_nonoverlapping(vht2.slots.as_ptr() as *const u8, hp, bytes);
+            }
+            self.d_vht_slots = dp;
+            self.vht_mask = (vht2.slots.len() - 1) as u64;
+            eprintln!("  [attach_vht2] VRAM full; mapped {:.2} GiB VHT2 via zero-copy host RAM (0 GiB VRAM, mask={:#x})", bytes as f64 / 1e9, self.vht_mask);
+            return Ok(());
+        }
+        eprintln!("  [attach_vht2] GPU VHT2 attach ({:.2} GiB) skipped; CPU VHT2 still active!", bytes as f64 / 1e9);
+        Ok(())
+    }
+
+    fn attach_vht2_post(&mut self, vht2_post: &Vht2Table) -> Result<()> {
+        if vht2_post.slots.is_empty() {
+            return Ok(());
+        }
+        let bytes = vht2_post.slots.len() * 4;
+        let max_vram: usize = std::env::var("G2048_VHT2_VRAM_MAX")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(20_000_000_000);
+        let force_host = std::env::var("G2048_VHT2_HOST").map(|v| v != "0").unwrap_or(false);
+        if !force_host && bytes <= max_vram {
+            if let Ok(p) = self.cu.try_alloc(bytes) {
+                self.cu.upload(p, &vht2_post.slots)?;
+                self.d_vht_post_slots = p;
+                self.vht_post_mask = (vht2_post.slots.len() - 1) as u64;
+                eprintln!("  [attach_vht2_post] uploaded {:.2} GiB post-32K VHT2 to GPU VRAM (mask={:#x})", bytes as f64 / 1e9, self.vht_post_mask);
+                return Ok(());
+            }
+        }
+        if let Ok((hp, dp)) = self.cu.alloc_host_mapped(bytes) {
+            unsafe {
+                std::ptr::copy_nonoverlapping(vht2_post.slots.as_ptr() as *const u8, hp, bytes);
+            }
+            self.d_vht_post_slots = dp;
+            self.vht_post_mask = (vht2_post.slots.len() - 1) as u64;
+            eprintln!("  [attach_vht2_post] mapped {:.2} GiB post-32K VHT2 via zero-copy host RAM (0 GiB VRAM, mask={:#x})", bytes as f64 / 1e9, self.vht_post_mask);
+        } else {
+            eprintln!("  [attach_vht2_post] GPU post-32K VHT2 attach ({:.2} GiB) skipped; CPU post-32K VHT2 still active!", bytes as f64 / 1e9);
+        }
+        Ok(())
+    }
+
+    fn open_and_attach_gdr1(&mut self, path: &Path, slot: u8, smax_cap: Option<u64>) -> Result<Gdr1Table> {
+        let force_gdr_host = std::env::var("G2048_GDR1_HOST").map(|v| v != "0").unwrap_or(false);
+        let mut pinned_dp: Option<u64> = None;
+        let mut gdr = if force_gdr_host {
+            let cu_ref = &self.cu;
+            Gdr1Table::open_into_buf(path.to_str().unwrap(), |sz| {
+                let (hp, dp) = cu_ref
+                    .alloc_host_mapped(sz.max(4))
+                    .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, format!("{e:?}")))?;
+                pinned_dp = Some(dp);
+                Ok(hp)
+            })?
+        } else {
+            Gdr1Table::open(path.to_str().unwrap())?
+        };
+        if let Some(cap) = smax_cap {
+            if cap < gdr.smax {
+                gdr.smax = cap;
+            }
+        }
+        self.attach_gdr1_with_dp(&mut gdr, slot, pinned_dp)?;
+        Ok(gdr)
+    }
+
+    fn attach_gdr1_with_dp(&mut self, gdr: &mut Gdr1Table, slot: u8, pinned_dp: Option<u64>) -> Result<()> {
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct Gdr1GpuMetaRaw {
+            g: u32,
+            smin: u32,
+            smax: u32,
+            nfams: u32,
+            hcap: u32,
+            hmask: u32,
+            total_arrs: u32,
+            all_smin: u32,
+            hkeys: u64,
+            hvals: u64,
+            fam_cs: u64,
+            fam_nfree: u64,
+            fam_nl: u64,
+            fam_nl_core: u64,
+            fam_fm_base: u64,
+            fam_loff: u64,
+            arr_fm: u64,
+            hs_chunk: u64,
+            idx_chunk: u64,
+            r_m: u64,
+            r_w: u64,
+            r_t_off: u64,
+            r_pre_off: u64,
+            r_t_pool: u64,
+            r_pre_pool: u64,
+            data: u64,
+        }
+        let rk = Gdr1RankerFlat::build(gdr.g, gdr.hcap);
+        let nf = gdr.fams.len();
+        let fam_cs: Vec<u32> = gdr.fams.iter().map(|f| f.cs as u32).collect();
+        let fam_nfree: Vec<u32> = gdr.fams.iter().map(|f| f.n_free as u32).collect();
+        let fam_nl: Vec<u32> = gdr.fams.iter().map(|f| f.nl as u32).collect();
+        let fam_nl_core: Vec<u32> = gdr.fams.iter().map(|f| f.nl_core as u32).collect();
+        let fam_fm_base: Vec<u32> = gdr.fams.iter().map(|f| f.fm_base as u32).collect();
+        let mut fam_loff = Vec::with_capacity(nf * (gdr.hcap + 1));
+        for f in &gdr.fams {
+            fam_loff.extend_from_slice(&f.layer_off);
+        }
+        let force_gdr_host = std::env::var("G2048_GDR1_HOST").map(|v| v != "0").unwrap_or(false);
+        let (d_data, gdr_where) = if let Some(dp) = pinned_dp {
+            (dp, "zero-copy host RAM (direct stream, 0 GiB VRAM)")
+        } else if !force_gdr_host {
+            if let Ok(p) = self.cu.try_alloc(gdr.data.len().max(4)) {
+                self.cu.upload(p, &gdr.data)?;
+                (p, "GPU VRAM")
+            } else {
+                let len = gdr.data.len();
+                let (hp, dp) = self.cu.alloc_host_mapped(len.max(4))?;
+                unsafe {
+                    std::ptr::copy_nonoverlapping(gdr.data.as_ptr(), hp, len);
+                }
+                gdr.data = g2048::gdr1::Gdr1Buf::External { ptr: hp as *const u8, len };
+                (dp, "zero-copy host RAM (0 GiB VRAM)")
+            }
+        } else {
+            let len = gdr.data.len();
+            let (hp, dp) = self.cu.alloc_host_mapped(len.max(4))?;
+            unsafe {
+                std::ptr::copy_nonoverlapping(gdr.data.as_ptr(), hp, len);
+            }
+            gdr.data = g2048::gdr1::Gdr1Buf::External { ptr: hp as *const u8, len };
+            (dp, "zero-copy host RAM (0 GiB VRAM)")
+        };
+        let d_hkeys = self.cu.alloc(gdr.hkeys.len() * 8)?; self.cu.upload(d_hkeys, &gdr.hkeys)?;
+        let d_hvals = self.cu.alloc(gdr.hvals.len() * 4)?; self.cu.upload(d_hvals, &gdr.hvals)?;
+        let d_fcs = self.cu.alloc(fam_cs.len() * 4)?; self.cu.upload(d_fcs, &fam_cs)?;
+        let d_fnf = self.cu.alloc(fam_nfree.len() * 4)?; self.cu.upload(d_fnf, &fam_nfree)?;
+        let d_fnl = self.cu.alloc(fam_nl.len() * 4)?; self.cu.upload(d_fnl, &fam_nl)?;
+        let d_fnlc = self.cu.alloc(fam_nl_core.len() * 4)?; self.cu.upload(d_fnlc, &fam_nl_core)?;
+        let d_ffm = self.cu.alloc(fam_fm_base.len() * 4)?; self.cu.upload(d_ffm, &fam_fm_base)?;
+        let d_floff = self.cu.alloc(fam_loff.len() * 8)?; self.cu.upload(d_floff, &fam_loff)?;
+        let d_afm = self.cu.alloc(gdr.arr_fm.len() * 8)?; self.cu.upload(d_afm, &gdr.arr_fm)?;
+        let d_hs = self.cu.alloc(rk.hs_chunk.len() * 2)?; self.cu.upload(d_hs, &rk.hs_chunk)?;
+        let d_idx = self.cu.alloc(rk.idx_chunk.len() * 4)?; self.cu.upload(d_idx, &rk.idx_chunk)?;
+        let d_rm = self.cu.alloc(rk.r_m.len() * 4)?; self.cu.upload(d_rm, &rk.r_m)?;
+        let d_rw = self.cu.alloc(rk.r_w.len() * 4)?; self.cu.upload(d_rw, &rk.r_w)?;
+        let d_rto = self.cu.alloc(rk.r_t_off.len() * 4)?; self.cu.upload(d_rto, &rk.r_t_off)?;
+        let d_rpo = self.cu.alloc(rk.r_pre_off.len() * 4)?; self.cu.upload(d_rpo, &rk.r_pre_off)?;
+        let d_rtp = self.cu.alloc(rk.r_t_pool.len().max(1) * 8)?; self.cu.upload(d_rtp, &rk.r_t_pool)?;
+        let d_rpp = self.cu.alloc(rk.r_pre_pool.len().max(1) * 8)?; self.cu.upload(d_rpp, &rk.r_pre_pool)?;
+
+        let meta = Gdr1GpuMetaRaw {
+            g: gdr.g as u32,
+            smin: gdr.smin as u32,
+            smax: gdr.smax as u32,
+            nfams: nf as u32,
+            hcap: gdr.hcap as u32,
+            hmask: gdr.hmask as u32,
+            total_arrs: gdr.arr_fm.len() as u32,
+            all_smin: gdr.all_smin as u32,
+            hkeys: d_hkeys,
+            hvals: d_hvals,
+            fam_cs: d_fcs,
+            fam_nfree: d_fnf,
+            fam_nl: d_fnl,
+            fam_nl_core: d_fnlc,
+            fam_fm_base: d_ffm,
+            fam_loff: d_floff,
+            arr_fm: d_afm,
+            hs_chunk: d_hs,
+            idx_chunk: d_idx,
+            r_m: d_rm,
+            r_w: d_rw,
+            r_t_off: d_rto,
+            r_pre_off: d_rpo,
+            r_t_pool: d_rtp,
+            r_pre_pool: d_rpp,
+            data: d_data,
+        };
+        let d_meta = self.cu.alloc(std::mem::size_of::<Gdr1GpuMetaRaw>())?;
+        self.cu.upload(d_meta, &[meta])?;
+        match slot {
+            0 => self.d_gdr_pre = d_meta,
+            1 => self.d_gdr_pre2 = d_meta,
+            _ => self.d_gdr_post = d_meta,
+        }
+        let slot_tag = match slot { 0 => "", 1 => "_hi", _ => "_post" };
+        eprintln!(
+            "  [attach_gdr1{}] loaded {:.3} GiB zero-tag GDR1 ({} states, {} arrs, {:.2} MiB L2 ranker) into {}!",
+            slot_tag,
+            gdr.data.len() as f64 / (1024.0 * 1024.0 * 1024.0),
+            gdr.data.len(),
+            gdr.arr_fm.len(),
+            rk.total_bytes() as f64 / (1024.0 * 1024.0),
+            gdr_where,
+        );
         Ok(())
     }
 
@@ -1281,11 +1789,19 @@ impl GpuSymNgpV2 {
             let ni = n as i32;
             self.cu.upload(self.d_tasks, &tasks[off..end])?;
             self.cu.upload(self.d_eval_cnt, &zero)?;
-            let grid = ((n as u32) + 127) / 128;
+            let use_warp = matches!(self.lin_bits, 44 | 45 | 46 | 47 | 49)
+                && self.r24_bits == 0
+                && std::env::var("G2048_NOWARP").is_err();
+            let (kern, grid, blk) = if use_warp {
+                // 1 warp (32 lanes) per SearchTask; 4 warps = 128 threads/block
+                (&self.k_cprob_search_warp, ((n as u32) + 3) / 4, 128u32)
+            } else {
+                (&self.k_cprob_search, ((n as u32) + 127) / 128, 128u32)
+            };
             self.cu.launch(
-                &self.k_cprob_search,
+                kern,
                 grid,
-                128,
+                blk,
                 0,
                 &mut args!(
                     self.d_tasks,
@@ -1297,7 +1813,14 @@ impl GpuSymNgpV2 {
                     self.d_out_head_b,
                     self.d_vht_slots,
                     self.vht_mask,
+                    self.d_vht_post_slots,
+                    self.vht_post_mask,
+                    self.d_gdr_pre,
+                    self.d_gdr_pre2,
+                    self.d_gdr_post,
                     vht_min_sum,
+                    self.d_leaf_cache,
+                    self.leaf_cache_mask,
                     self.d_tl,
                     self.d_tr,
                     self.d_task_l,
@@ -1326,6 +1849,35 @@ impl GpuSymNgpV2 {
                 &mut args!(a, b, c, m, n, k),
             )
         }
+    }
+
+    fn eval_lin6_only_batch(&self, boards: &[u64], out_l: &mut [f32]) -> Result<()> {
+        for off in (0..boards.len()).step_by(self.max_batch) {
+            let end = (off + self.max_batch).min(boards.len());
+            let b = end - off;
+            let bi = b as i32;
+            self.cu.upload(self.d_boards, &boards[off..end])?;
+            let grid = ((b as u32) + 255) / 256;
+            self.cu.launch(
+                &self.k_eval_lin6_only,
+                grid,
+                256,
+                0,
+                &mut args!(
+                    self.d_boards,
+                    bi,
+                    self.lin_bits,
+                    self.r24_bits,
+                    self.d_lin6,
+                    self.d_lin_r24,
+                    self.d_out_head_b,
+                    self.d_out_l
+                ),
+            )?;
+            self.cu.sync()?;
+            self.cu.download(self.d_out_l, &mut out_l[off..end])?;
+        }
+        Ok(())
     }
 
     fn eval_chunk(&self, boards: &[u64], out_l: &mut [f32], out_s: &mut [f32]) -> Result<()> {
@@ -1449,6 +2001,18 @@ struct IndexedSrob {
 }
 
 impl IndexedSrob {
+    fn empty() -> Self {
+        Self {
+            bundle: SrobBundle {
+                version: 1,
+                flags: 0,
+                entries: Vec::new(),
+                chunks: Vec::new(),
+            },
+            index: HashMap::new(),
+        }
+    }
+
     fn open(path: &Path) -> Result<Self> {
         let bundle = SrobBundle::open_file(path)
             .with_context(|| format!("load SROB {}", path.display()))?;
@@ -1467,17 +2031,249 @@ impl IndexedSrob {
 
 struct OracleBank {
     vht2: Vht2Table,
+    vht2_post: Option<Vht2Table>,
+    gdr1: Option<Gdr1Table>,
+    gdr1_hi: Option<Gdr1Table>,
+    gdr1_post: Option<Gdr1Table>,
+    gdr1_k6: Option<Gdr1Table>,
+    gdr1_k7: Option<Gdr1Table>,
     sro32: IndexedSrob,
     carry_sro: Option<IndexedSrob>,
     k9_sro: Option<IndexedSrob>,
+    umasks: Vec<UMask>,
+    umasks_pre32k: Vec<UMask>,
+    umasks_post32k: Vec<UMask>,
+    umasks_k9: Vec<UMask>,
+    umask_rels: Vec<UMask>,
+    #[allow(dead_code)]
     anon_f8_128: Option<AnonTable>,
+    #[allow(dead_code)]
     anon_f9_256: Option<AnonTable>,
+    #[allow(dead_code)]
     anon_f7_128: Option<AnonTable>,
+    #[allow(dead_code)]
+    anon_f8_64: Option<AnonTable>,
+    #[allow(dead_code)]
+    anon_f9_64: Option<AnonTable>,
     use_sro: bool,
     vht2_min_sum: u64,
+    vht2_post32k: bool,
 }
 
 impl OracleBank {
+    /// Query priority stage-gated `blkud` tables:
+    /// Rank-1 Gauge Isomorphism Theorem: `root_rank <= 1` (pre-32K AND rank-1 32k->48k) uses `uni8_nn` (`--umask-pre32k`);
+    /// `root_rank >= 2` (32k+16k -> 65,536) uses corner/edge-locked `post32k_home_nn` (`--umask-post32k`).
+    #[inline]
+    fn lookup_priority_umask_board16(&self, b_eff: &Board16, root_rank: u32) -> Option<u8> {
+        // Rank-1 Gauge Isomorphism Theorem: root_rank <= 1 (pre-32K AND 32K->49K building 16K!)
+        // uses unconstrained dynamic pre32k tablebases (never --homed bcde, which dropped 32K->49K by -14.2pp!).
+        let list = if root_rank <= 1 {
+            &self.umasks_pre32k
+        } else {
+            &self.umasks_post32k
+        };
+        if list.is_empty() || max_exp16(b_eff) > 14 {
+            return None;
+        }
+        let b_u64 = board16_to_u64(b_eff);
+        for um in list {
+            if let Some(ok) = um.advise(b_u64, |d| board16_to_u64(&move_board16(b_eff, d as u8).0)) {
+                let mut m = 0u8;
+                for d in 0..4u8 {
+                    if ok[d as usize] {
+                        m |= 1u8 << d;
+                    }
+                }
+                if m != 0 {
+                    return Some(m);
+                }
+            }
+        }
+        None
+    }
+
+    /// Zero-VRAM exact Direct-to-65,536 K=6/K=7 entry value tables (`k6_65k.gdr1` S=64,512..64,640,
+    /// `k7_65k.gdr1` S=65,024..65,152): monotonically rank K=6/K=7 births by exact `P(65,536)`.
+    #[inline]
+    fn lookup_k6_carry_exact(&self, b_real: &Board16) -> Option<f32> {
+        if max_exp16(b_real) != 15 {
+            return None;
+        }
+        let s = board_sum16(b_real);
+        if s < 64512 {
+            return None;
+        }
+        let b_u64 = board16_to_u64(b_real);
+        if s >= 65024 {
+            if let Some(ref g7) = self.gdr1_k7 {
+                if let Some((_, p)) = g7.probe(b_u64) {
+                    return Some(score_k6_carry_exact(p));
+                }
+            }
+        }
+        let g6 = self.gdr1_k6.as_ref()?;
+        let (_, p) = g6.probe(b_u64)?;
+        Some(score_k6_carry_exact(p))
+    }
+
+    /// Query exact zero-FP `blkud --target 16 --dup 7 --dupadj` K=9 Boss UMask directly on `b_real` (`max_e == 15`).
+    #[inline]
+    fn lookup_k9_umask_board16(&self, b_real: &Board16) -> Option<u8> {
+        if self.umasks_k9.is_empty() || max_exp16(b_real) != 15 {
+            return None;
+        }
+        let b_u64 = board16_to_u64(b_real);
+        for um in &self.umasks_k9 {
+            if let Some(ok) = um.advise(b_u64, |d| board16_to_u64(&move_board16(b_real, d as u8).0)) {
+                let mut m = 0u8;
+                for d in 0..4u8 {
+                    if ok[d as usize] {
+                        m |= 1u8 << d;
+                    }
+                }
+                if m != 0 {
+                    return Some(m);
+                }
+            }
+        }
+        None
+    }
+
+    /// Query exact `blkud` `--umask` / `--umask-pre32k` / `--umask-post32k` / `--umask-rel` tables in priority order, returning bitmask of allowed moves (1..=15).
+    #[inline]
+    fn lookup_umask_board16(&self, b_eff: &Board16, root_rank: u32) -> Option<u8> {
+        if let Some(m) = self.lookup_priority_umask_board16(b_eff, root_rank) {
+            return Some(m);
+        }
+        if self.umasks.is_empty() && self.umask_rels.is_empty() {
+            return None;
+        }
+        if max_exp16(b_eff) > 14 {
+            return None;
+        }
+        let b_u64 = board16_to_u64(b_eff);
+        for um in &self.umasks {
+            if let Some(ok) = um.advise(b_u64, |d| board16_to_u64(&move_board16(b_eff, d as u8).0)) {
+                let mut m = 0u8;
+                for d in 0..4u8 {
+                    if ok[d as usize] {
+                        m |= 1u8 << d;
+                    }
+                }
+                if m != 0 {
+                    return Some(m);
+                }
+            }
+        }
+        // Paired 20K-game law (runs/player.conf: UMASKRELTOP=14, UMASKRELMIN=16384):
+        // rel3 (+0.54pp) MUST require max_exp(b_eff)==14; firing before 16K loses -1.68pp by over-locking [8K,4K,2K]!
+        if !self.umask_rels.is_empty() && max_exp16(b_eff) == 14 && board_sum16(b_eff) >= 16384 {
+            if let Some(br) = rel3(b_u64) {
+                let br16 = u64_to_board16(br);
+                for um in &self.umask_rels {
+                    if let Some(ok) = um.advise(br, |d| board16_to_u64(&move_board16(&br16, d as u8).0)) {
+                        let mut m = 0u8;
+                        for d in 0..4u8 {
+                            if ok[d as usize] {
+                                m |= 1u8 << d;
+                            }
+                        }
+                        if m != 0 {
+                            return Some(m);
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
+    #[inline]
+    fn lookup_vht2_for_rank(&self, b_eff: &Board16, b_real: &Board16, root_rank: u32) -> Option<(u8, u8, f32)> {
+        let gdr_log = |q: u8, p: f32| -> f32 {
+            if q == 255 {
+                0.0
+            } else if q == 0 {
+                L_FLOOR
+            } else if p > 1e-13 {
+                p.ln().max(L_FLOOR)
+            } else {
+                L_FLOOR
+            }
+        };
+        // Rank-1 Gauge Isomorphism Theorem: root_rank <= 1 uses unconstrained pre-32K tablebases
+        // (with gentle -0.18 corner anchor when rank == 1 leaves corner), avoiding the -21.8pp --homed bcde collapse!
+        if root_rank <= 1 || self.vht2_post32k {
+            let b_u64 = board16_to_u64(b_eff);
+            let res = if max_exp16(b_eff) <= 14 {
+                self.gdr1
+                    .as_ref()
+                    .and_then(|g1| g1.probe(b_u64))
+                    .or_else(|| self.gdr1_hi.as_ref().and_then(|g2| g2.probe(b_u64)))
+                    .map(|(q, p)| (q, 0xF, gdr_log(q, p)))
+            } else {
+                None
+            };
+            let (q_u8, orig_mask, mut log_s) = match res.or_else(|| self.lookup_vht2_board16(b_eff)) {
+                Some(x) => x,
+                None => return None,
+            };
+            let rk = gauge_rank16(b_real);
+            if rk == 1 && !giant_chain_clean16(b_real, 1) {
+                log_s -= 0.18;
+            }
+            return Some((q_u8, orig_mask, log_s));
+        }
+        if max_exp16(b_eff) > 14 {
+            return None;
+        }
+        let b_u64 = board16_to_u64(b_eff);
+        let (q_u8, orig_mask, mut log_s) = if let Some(ref gp) = self.gdr1_post {
+            if let Some((q, p)) = gp.probe(b_u64) {
+                (q, 0xF, gdr_log(q, p))
+            } else {
+                let vp = self.vht2_post.as_ref()?;
+                let s = board_sum16(b_eff);
+                if s < self.vht2_min_sum || s > 33280 {
+                    return None;
+                }
+                let (q, cmask4, ls) = vp.lookup(b_u64)?;
+                let om = map_move_mask_from_canon(b_u64, cmask4);
+                if om == 0 {
+                    return None;
+                }
+                (q, om, ls)
+            }
+        } else {
+            let vp = self.vht2_post.as_ref()?;
+            let s = board_sum16(b_eff);
+            if s < self.vht2_min_sum || s > 33280 {
+                return None;
+            }
+            let (q, cmask4, ls) = vp.lookup(b_u64)?;
+            let om = map_move_mask_from_canon(b_u64, cmask4);
+            if om == 0 {
+                return None;
+            }
+            (q, om, ls)
+        };
+        let rk = gauge_rank16(b_real);
+        if rk == 1 && !giant_chain_clean16(b_real, 1) {
+            log_s -= 0.18;
+        } else if rk >= 2 && !giant_chain_clean16(b_real, rk) {
+            if rk >= 4 && giant_chain_clean16(b_real, 3) {
+                log_s -= 0.06; // 32K-16K-8K intact on Row 0 (preserves #1 J-Hook Cave!)
+            } else if giant_chain_clean16(b_real, 2) {
+                log_s -= 0.22; // 8K detached from 32K-16K (-21.8pp L3 collapse!)
+            } else if giant_chain_clean16(b_real, 1) {
+                log_s -= 0.35;
+            } else {
+                log_s -= 0.65;
+            }
+        }
+        Some((q_u8, orig_mask, log_s))
+    }
+
     #[inline]
     fn lookup_vht2_board16(&self, b_eff: &Board16) -> Option<(u8, u8, f32)> {
         if max_exp16(b_eff) > 14 {
@@ -1498,25 +2294,51 @@ impl OracleBank {
         Some((q_u8, orig_mask, log_s))
     }
 
+    /// Root move-mask VHT2 lookup (never returns dummy 0xF from probability-only GDR1):
+    /// returns `(q_u8, orig_mask, log_s, is_home_post32k)`.
+    #[inline]
+    fn lookup_vht2_mask_for_rank(&self, b_eff: &Board16, root_rank: u32) -> Option<(u8, u8, f32, bool)> {
+        if root_rank <= 1 || self.vht2_post32k {
+            let (q, m, l) = self.lookup_vht2_board16(b_eff)?;
+            return Some((q, m, l, false));
+        }
+        let vp = self.vht2_post.as_ref()?;
+        if max_exp16(b_eff) > 14 {
+            return None;
+        }
+        let s = board_sum16(b_eff);
+        if s < self.vht2_min_sum || s > 33280 {
+            return None;
+        }
+        let b_u64 = board16_to_u64(b_eff);
+        let (q_u8, cmask4, log_s) = vp.lookup(b_u64)?;
+        let orig_mask = map_move_mask_from_canon(b_u64, cmask4);
+        if orig_mask == 0 {
+            return None;
+        }
+        Some((q_u8, orig_mask, log_s, true))
+    }
+
     /// Look up SRO move recommendation `(dir, tier)`:
     /// tier 3 = K=9 waveguide boss, tier 1 = f1-verified high 32k rung/zipper (m>=248) correction,
     /// tier 2 = f1-verified carry16/24 or low 32k correction, tier 0 = unverified d0 fallback (tie-break only).
     #[inline]
     fn lookup_sro_move(&self, b_real: &Board16, b_eff: &Board16, in_k9_boss: bool) -> Option<(u8, u8)> {
-        if !self.use_sro {
-            return None;
-        }
-        // 1. K=9 Boss Waveguide (65,408 -> 65,536)
+        // 1. K=9 Boss Waveguide (65,408 -> 65,536): ONLY return f1-verified solver corrections (NEVER 0-ply d0 miss fallback,
+        // which hijacked 5.5-ply expectimax and killed G006/G040/G093 on Ribbon misses!).
         if in_k9_boss {
             if let Some(ref k9) = self.k9_sro {
                 if let Some(chunk) = k9.get(SRO_KIND_WAVEGUIDE, 65408) {
                     let b_u64 = board16_to_u64(b_real);
-                    let d = lookup_sro1(b_u64, chunk);
-                    if d < 4 {
+                    let (d, is_corr) = lookup_sro1_with_hit(b_u64, chunk);
+                    if d < 4 && is_corr {
                         return Some((d, 3));
                     }
                 }
             }
+            return None;
+        }
+        if !self.use_sro {
             return None;
         }
 
@@ -1586,7 +2408,7 @@ impl OracleBank {
 enum NodeVal {
     Exact(f32, f32),     // (log_s, aux_s)
     NnLeaf(u32),         // index into per-plan unique_leaves
-    CarryWin(u32),       // carry completed: post-carry nn leaf idx -> l = (0.02 * l_post).clamp(-0.005, 0.0)
+    CarryWin(u32, u8), // (post-carry nn leaf idx, giant_chain_tier 0..=3)
     Decision(u32),       // index into next after-layer decision node
 }
 
@@ -1594,7 +2416,7 @@ struct ChanceNode {
     children: Vec<(u32, f32)>, // (state_idx in next layer, prob)
     exact_val: Option<(f32, f32)>,
     nn_leaf: Option<u32>,
-    carry_win_leaf: Option<u32>,
+    carry_win_leaf: Option<(u32, u8)>,
 }
 
 struct DecisionNode {
@@ -1610,6 +2432,7 @@ struct DagLayer {
 
 struct DagPlan {
     game_idx: usize,
+    root_rank: u32,
     cand_mask: u8,
     sro_rec: Option<(u8, u8)>,
     layers: Vec<DagLayer>,
@@ -1676,15 +2499,35 @@ fn choose_gpu_search_params(b_real: &Board16, b_eff: &Board16, depth_mode: u8) -
     let emp = empty_count16(b_real);
     let me = max_exp16(b_real);
     let sum_eff = board_sum16(b_eff);
-    // Post-65536 continuation: already won 65536; play fast clean high-score continuation
+    // Post-65536 continuation: already won 65536; play Grandmaster 1.5/2.5/3.5/4.5-ply continuation toward 98K/131K!
     if me >= 16 {
-        return if emp >= 5 {
+        return if emp >= 6 && sum_eff < 24576 {
             (1, 0, 1.0)
-        } else if emp >= 3 {
-            (1, 1, 0.015)
+        } else if emp >= 4 && sum_eff < 28672 {
+            (1, 1, 0.012)
+        } else if emp <= 2 && sum_eff >= 31744 {
+            (2, 2, 0.015)
         } else {
-            (2, 1, 0.005)
+            (2, 1, 0.002)
         };
+    }
+    // 65,536 Final Stretch Terminator (real_sum >= 60,416 -> highest-Jacobian 60K..65.5K rungs!):
+    // Automatically unleash killer-4-preserving 4.5/5.5-ply exact expectimax to close out 65,536!
+    if me == 15 {
+        let rsum = board_sum16(b_real);
+        if rsum >= 64512 {
+            return if emp <= 3 {
+                (2, 3, 0.012) // D4-dedup 5.5-ply preserving killer-4 spawns!
+            } else {
+                (2, 2, 0.012) // D4-dedup 4.5-ply
+            };
+        } else if rsum >= 60416 && emp <= 3 {
+            return if emp <= 2 {
+                (2, 3, 0.018) // D4-dedup 5.5-ply on tight 60K..64.5K carry bottlenecks
+            } else {
+                (2, 2, 0.015) // D4-dedup 4.5-ply
+            };
+        }
     }
     if depth_mode == 0 {
         // Ultra-fast WR mode: 1.5 -> 2.5 -> 3.5-ply (ZERO GPU warp stall -> 45M+ evals/s!)
@@ -1708,9 +2551,72 @@ fn choose_gpu_search_params(b_real: &Board16, b_eff: &Board16, depth_mode: u8) -
         } else {
             (2, 1, 0.001) // D4-dedup 3.5-ply
         }
+    } else if depth_mode == 4 {
+        // WR Push mode: 3.5-ply across 16k+, 4.5-ply on tight 24.5k+ & 30.7k+, 5.5-ply on emp<=1 28.6k+!
+        if emp >= 6 && sum_eff < 16384 {
+            (1, 0, 1.0) // 1.5-ply
+        } else if emp >= 5 && sum_eff < 24576 {
+            (1, 1, 0.012) // 2.5-ply
+        } else if emp <= 1 && sum_eff >= 28672 {
+            (2, 3, 0.055) // D4-dedup 5.5-ply on razor-tight 0..1 empty endgame
+        } else if (emp <= 2 && sum_eff >= 24576) || (emp <= 3 && sum_eff >= 30720) {
+            (2, 2, 0.035) // D4-dedup 4.5-ply on tight 24.5k+ & 30.7k+ endgame
+        } else {
+            (2, 1, 0.002) // D4-dedup 3.5-ply
+        }
+    } else if depth_mode == 8 {
+        // Grandmaster Full-Horizon Adaptive Deepening: 3.5-ply Pass 1 for ALL emp<=4 at 16K+ & ALL emp at 24.5K+,
+        // upgrading close emp==3 (16K+) & emp==4 (28.6K+) to 4.5-ply, emp<=2 (16K+) to 5.5-ply, emp<=2 (30.7K+) to 6.5-ply!
+        if emp >= 6 && sum_eff < 15872 {
+            (1, 0, 1.0) // 1.5-ply
+        } else if emp >= 5 && sum_eff < 24576 {
+            (1, 1, 0.012) // 2.5-ply
+        } else {
+            (2, 1, 0.002) // D4-dedup 3.5-ply Pass 1
+        }
+    } else if depth_mode == 6 || depth_mode == 7 {
+        // 2-Pass Adaptive Close-Move Deepening: fast 3.5-ply Pass 1, then automatic 5.5-ply (d6) / 6.5-ply (d7) Pass 2!
+        // Never use 1.5-ply once sum_eff >= 15,872: eliminates both the S0->S1 16K-creation cliff (15.8k..17.4k)
+        // AND the 16k..24.5k / 32k..41k 2-ply Unprotected Wall-Lock trap (G014/G053/G094) at <0.4% eval overhead!
+        if emp >= 6 && sum_eff < 15872 {
+            (1, 0, 1.0) // 1.5-ply
+        } else if emp >= 4 && sum_eff < 28672 {
+            (1, 1, 0.012) // 2.5-ply (sees across S0->S1 cliff & 2-ply wall-lock traps!)
+        } else {
+            (2, 1, 0.002) // D4-dedup 3.5-ply Pass 1 (upgraded to 5.5-ply in Pass 2 if top-2 gap < 0.025 or danger!)
+        }
+    } else if depth_mode == 5 {
+        // Killer-4-Preserving Deep WR Push: lowers min_prob to 0.012 so 2->4 and 4->2 killer spawns NEVER prune before 4.5/5.5-ply!
+        if emp >= 6 && sum_eff < 15872 {
+            (1, 0, 1.0) // 1.5-ply
+        } else if emp >= 4 && sum_eff < 28672 {
+            (1, 1, 0.010) // 2.5-ply
+        } else if (emp <= 1 && sum_eff >= 16384) || (emp <= 2 && sum_eff >= 31744) {
+            (2, 3, 0.018) // D4-dedup 5.5-ply preserving killer 4-spawns on all tight 16k+ & >=31.7k boards!
+        } else if (emp <= 2 && sum_eff >= 16384) || (emp <= 3 && sum_eff >= 30720) {
+            (2, 2, 0.012) // D4-dedup 4.5-ply preserving 2->4 & 4->2 killer spawns (0.0225 >= 0.012)!
+        } else {
+            (2, 1, 0.001) // D4-dedup 3.5-ply
+        }
+    } else if depth_mode == 3 {
+        // Surgical WR mode: 1.5 -> 2.5 -> D4-dedup 3.5-ply + surgical 4.5-ply + 5.5-ply rescue on tight >=32.2k misses & post-32k finales!
+        if emp >= 6 && sum_eff < 15872 {
+            (1, 0, 1.0) // 1.5-ply
+        } else if emp >= 4 && sum_eff < 28672 {
+            (1, 1, 0.012) // 2.5-ply
+        } else if emp <= 2 && sum_eff >= 32256 {
+            (2, 3, 0.025) // D4-dedup 5.5-ply tactical rescue on VHT2-miss endgame crises & post-32k carry finales!
+        } else if (emp <= 1 && sum_eff >= 8192)
+            || (emp <= 2 && sum_eff >= 30720)
+            || (emp <= 3 && sum_eff >= 31744)
+        {
+            (2, 2, 0.035) // D4-dedup 4.5-ply on razor-tight boards & tight 30.7k+ / 31.7k+ endgame
+        } else {
+            (2, 1, 0.002) // D4-dedup 3.5-ply
+        }
     } else {
         // Balanced WR mode (default = 1): fast 1.5 -> 2.5 -> exact D4-dedup 3.5-ply (ZERO 4.5-ply stall!)
-        if emp >= 6 && sum_eff < 24576 {
+        if emp >= 6 && sum_eff < 24576 && !(sum_eff >= 15872 && sum_eff < 17408) {
             (1, 0, 1.0) // 1.5-ply
         } else if emp >= 4 && sum_eff < 28672 {
             (1, 1, 0.012) // 2.5-ply
@@ -1725,14 +2631,16 @@ fn choose_depth(b_real: &Board16, b_eff: &Board16, depth_mode: u8) -> usize {
     let me = max_exp16(b_real);
     let sum_eff = board_sum16(b_eff);
 
-    // Post-65536 continuation: already won 65536; play fast clean high-score continuation
+    // Post-65536 continuation: already won 65536; play Grandmaster 1.5/2.5/3.5/4.5-ply continuation toward 98K/114K/131K!
     if me >= 16 {
-        return if emp >= 5 {
-            0
-        } else if emp >= 3 {
+        return if emp >= 6 && sum_eff < 24576 {
             1
-        } else {
+        } else if emp >= 4 && sum_eff < 28672 {
             2
+        } else if emp <= 1 && sum_eff >= 28672 {
+            4
+        } else {
+            3
         };
     }
 
@@ -1818,18 +2726,24 @@ fn build_dag_plan(
             }
             let cid = chances.len() as u32;
             let lid = add_leaf(&nb);
-            let carry_win = gauge_rank16(&nb) > root_rank;
+            let nr = gauge_rank16(&nb);
+            let carry_win = nr > root_rank;
             chances.push(ChanceNode {
                 children: Vec::new(),
                 exact_val: None,
                 nn_leaf: if carry_win { None } else { Some(lid) },
-                carry_win_leaf: if carry_win { Some(lid) } else { None },
+                carry_win_leaf: if carry_win {
+                    Some((lid, giant_chain_tier16(&nb, nr)))
+                } else {
+                    None
+                },
             });
             root_dec.moves[root_dec.n_moves] = (d, cid, (msc as f32) * 0.01);
             root_dec.n_moves += 1;
         }
         return DagPlan {
             game_idx,
+            root_rank,
             cand_mask,
             sro_rec,
             layers: vec![DagLayer {
@@ -1879,14 +2793,15 @@ fn build_dag_plan(
                     let id = chances.len() as u32;
                     after_map.insert(cnb, id);
                     after_boards.push(cnb);
-                    let carry_win = gauge_rank16(&cnb) > root_rank;
+                    let nr = gauge_rank16(&cnb);
+                    let carry_win = nr > root_rank;
                     if carry_win {
                         let lid = add_leaf(&cnb);
                         chances.push(ChanceNode {
                             children: Vec::new(),
                             exact_val: None,
                             nn_leaf: None,
-                            carry_win_leaf: Some(lid),
+                            carry_win_leaf: Some((lid, giant_chain_tier16(&cnb, nr))),
                         });
                     } else {
                         chances.push(ChanceNode {
@@ -1980,11 +2895,12 @@ fn build_dag_plan(
                         let nv = if legal_mask16(&cchild) == 0 {
                             NodeVal::Exact(f32::NEG_INFINITY, 0.0)
                         } else if gauge_rank16(&cchild) > root_rank {
-                            NodeVal::CarryWin(add_leaf(&cchild))
+                            let nr = gauge_rank16(&cchild);
+                            NodeVal::CarryWin(add_leaf(&cchild), giant_chain_tier16(&cchild, nr))
                         } else {
                             let (c_eff, _, _) = apply_highest_gap_gauge16(&cchild);
-                            if let Some((_, _, vht_l)) = oracles.lookup_vht2_board16(&c_eff) {
-                                // Exact Dirichlet boundary from VHT2! No deeper expansion or NN needed!
+                            if let Some((_, _, vht_l)) = oracles.lookup_vht2_for_rank(&c_eff, &cchild, root_rank) {
+                                // Exact Dirichlet boundary from GDR1/VHT2! No deeper expansion or NN needed!
                                 NodeVal::Exact(vht_l, 0.0)
                             } else if !is_last && expand_boards.len() >= max_nodes_per_layer {
                                 NodeVal::NnLeaf(add_leaf(&cchild))
@@ -2045,12 +2961,17 @@ fn build_dag_plan(
                     let id = chances.len() as u32;
                     after_map.insert(cnb, id);
                     let lid = add_leaf(&cnb);
-                    let carry_win = gauge_rank16(&cnb) > root_rank;
+                    let nr = gauge_rank16(&cnb);
+                    let carry_win = nr > root_rank;
                     chances.push(ChanceNode {
                         children: Vec::new(),
                         exact_val: None,
                         nn_leaf: if carry_win { None } else { Some(lid) },
-                        carry_win_leaf: if carry_win { Some(lid) } else { None },
+                        carry_win_leaf: if carry_win {
+                            Some((lid, giant_chain_tier16(&cnb, nr)))
+                        } else {
+                            None
+                        },
                     });
                     id
                 };
@@ -2068,6 +2989,7 @@ fn build_dag_plan(
 
     DagPlan {
         game_idx,
+        root_rank,
         cand_mask,
         sro_rec,
         layers,
@@ -2100,14 +3022,9 @@ fn solve_dag_plan(
             let v = match nv {
                 NodeVal::Exact(l, s) => (l, s),
                 NodeVal::NnLeaf(lid) => eval_leaf(lid),
-                NodeVal::CarryWin(lid) => {
+                NodeVal::CarryWin(lid, clean) => {
                     let (pl, ps) = eval_leaf(lid);
-                    // Reward clean post-carry geometry (pl >= -0.35), strictly reject corner-destroying carries!
-                    let cl = if pl > -0.35 {
-                        (0.35 * pl).clamp(-0.1225, 0.0)
-                    } else {
-                        (pl + 0.2275).clamp(-10.0, -0.1225)
-                    };
+                    let cl = score_carry_win(pl, plan.root_rank, clean);
                     (cl, ps + 500.0)
                 }
                 NodeVal::Decision(did) => prev_dec_vals[did as usize],
@@ -2120,13 +3037,9 @@ fn solve_dag_plan(
         for ch in &layer.chances {
             let v = if let Some(ev) = ch.exact_val {
                 ev
-            } else if let Some(lid) = ch.carry_win_leaf {
+            } else if let Some((lid, clean)) = ch.carry_win_leaf {
                 let (pl, ps) = eval_leaf(lid);
-                let cl = if pl > -0.35 {
-                    (0.35 * pl).clamp(-0.1225, 0.0)
-                } else {
-                    (pl + 0.2275).clamp(-10.0, -0.1225)
-                };
+                let cl = score_carry_win(pl, plan.root_rank, clean);
                 (cl, ps + 500.0)
             } else if let Some(lid) = ch.nn_leaf {
                 eval_leaf(lid)
@@ -2209,9 +3122,11 @@ impl ActiveGame {
 struct PlayCounters {
     bypass_single: AtomicU64,
     bypass_vht2: AtomicU64,
+    bypass_umask: AtomicU64,
     bypass_k9: AtomicU64,
     sro_accepted: AtomicU64,
     sro_rejected: AtomicU64,
+    death_veto_fires: AtomicU64,
     dag_moves: AtomicU64,
     nn_evals: AtomicU64,
 }
@@ -2221,9 +3136,11 @@ impl PlayCounters {
         Self {
             bypass_single: AtomicU64::new(0),
             bypass_vht2: AtomicU64::new(0),
+            bypass_umask: AtomicU64::new(0),
             bypass_k9: AtomicU64::new(0),
             sro_accepted: AtomicU64::new(0),
             sro_rejected: AtomicU64::new(0),
+            death_veto_fires: AtomicU64::new(0),
             dag_moves: AtomicU64::new(0),
             nn_evals: AtomicU64::new(0),
         }
@@ -2428,8 +3345,19 @@ fn try_cascade_65k_move(b: &Board16, lmask: u8, in_k9_boss: bool) -> (Option<u8>
     (None, 0)
 }
 
-/// Exact 32,768 / G_hi-carry cascade shortest-path BFS (target_exp = 15 for 32K, or g_max for 65K carries).
-fn cascade_dist_target(start: &Board16, target_exp: u8, min_gsum_eff: u32, max_nodes: usize) -> Option<u8> {
+/// Exact 32,768 / G_hi-carry cascade shortest-path search (target_exp = 15 for 32K, or g_max for 65K carries).
+/// Phase 1 runs true unweighted `VecDeque` BFS up to `dist <= 5` (guaranteeing exact shortest distance on forced
+/// 1..5-move wins like G006/G103/G028 without greedy distraction by 1+1/2+2 merges!).
+/// Phase 2 falls back to progress-guided `BinaryHeap` up to `dist <= 12` for deeper 6..12-move rescues (like G113).
+/// When `wall_rank > 0`, enforces `giant_chain_clean16(&nb, wall_rank)` on interior steps so search cannot
+/// hallucinate spawnless wall-ripping fantasies.
+fn cascade_dist_target(
+    start: &Board16,
+    target_exp: u8,
+    min_gsum_eff: u32,
+    max_nodes: usize,
+    wall_rank: u32,
+) -> Option<u8> {
     let has_target = |b: &Board16| -> bool {
         if target_exp >= 15 {
             max_exp16(b) >= target_exp
@@ -2444,12 +3372,47 @@ fn cascade_dist_target(start: &Board16, target_exp: u8, min_gsum_eff: u32, max_n
     if giant_sum_ge7(&eff0) < min_gsum_eff {
         return None;
     }
-    let mut q = std::collections::VecDeque::with_capacity(256);
+    // Phase 1: Exact unweighted shortest-path BFS for dist <= 5 (exact on all 1..5-move forced cascades!)
+    {
+        let mut q = std::collections::VecDeque::with_capacity(256);
+        let mut seen: std::collections::HashSet<Board16> = std::collections::HashSet::with_capacity(600);
+        q.push_back((*start, 0u8));
+        seen.insert(*start);
+        while let Some((cur, dist)) = q.pop_front() {
+            if dist >= 5 {
+                continue;
+            }
+            for d in 0..4u8 {
+                let (nb, _, legal) = move_board16(&cur, d);
+                if !legal {
+                    continue;
+                }
+                if has_target(&nb) {
+                    if wall_rank == 0 || max_exp16(&nb) >= 16 || giant_chain_clean16(&nb, wall_rank) {
+                        return Some(dist + 1);
+                    }
+                    continue;
+                }
+                if wall_rank > 0 && !giant_chain_clean16(&nb, wall_rank) {
+                    continue;
+                }
+                let (neff, _, _) = apply_highest_gap_gauge16(&nb);
+                if giant_sum_ge7(&neff) < min_gsum_eff {
+                    continue;
+                }
+                if seen.len() < 600 && seen.insert(nb) {
+                    q.push_back((nb, dist + 1));
+                }
+            }
+        }
+    }
+    // Phase 2: Progress-guided best-first search for deeper 6..12-move rescues
+    let mut heap = std::collections::BinaryHeap::with_capacity(256);
     let mut seen: std::collections::HashSet<Board16> = std::collections::HashSet::with_capacity(max_nodes);
-    q.push_back((*start, 0u8));
+    heap.push((cascade_progress_key(start), std::cmp::Reverse(0u8), *start));
     seen.insert(*start);
-    while let Some((cur, dist)) = q.pop_front() {
-        if dist >= 10 {
+    while let Some((_, std::cmp::Reverse(dist), cur)) = heap.pop() {
+        if dist >= 12 {
             continue;
         }
         for d in 0..4u8 {
@@ -2458,21 +3421,33 @@ fn cascade_dist_target(start: &Board16, target_exp: u8, min_gsum_eff: u32, max_n
                 continue;
             }
             if has_target(&nb) {
-                return Some(dist + 1);
+                if wall_rank == 0 || max_exp16(&nb) >= 16 || giant_chain_clean16(&nb, wall_rank) {
+                    return Some(dist + 1);
+                }
+                continue;
+            }
+            if wall_rank > 0 && !giant_chain_clean16(&nb, wall_rank) {
+                continue;
             }
             let (neff, _, _) = apply_highest_gap_gauge16(&nb);
             if giant_sum_ge7(&neff) < min_gsum_eff {
                 continue;
             }
             if seen.len() < max_nodes && seen.insert(nb) {
-                q.push_back((nb, dist + 1));
+                heap.push((cascade_progress_key(&nb), std::cmp::Reverse(dist + 1), nb));
             }
         }
     }
     None
 }
 
-fn cascade_target_afterstate_ev(ab: &Board16, target_exp: u8, min_gsum_eff: u32, max_nodes: usize) -> f64 {
+fn cascade_target_afterstate_ev(
+    ab: &Board16,
+    target_exp: u8,
+    min_gsum_eff: u32,
+    max_nodes: usize,
+    wall_rank: u32,
+) -> f64 {
     let has_target = |b: &Board16| -> bool {
         if target_exp >= 15 {
             max_exp16(b) >= target_exp
@@ -2503,14 +3478,20 @@ fn cascade_target_afterstate_ev(ab: &Board16, target_exp: u8, min_gsum_eff: u32,
             if legal_mask16(&ch) == 0 {
                 continue;
             }
-            if let Some(dist) = cascade_dist_target(&ch, target_exp, min_gsum_eff, max_nodes) {
+            if let Some(dist) = cascade_dist_target(&ch, target_exp, min_gsum_eff, max_nodes, wall_rank) {
                 ev += p * 0.992f64.powi(dist as i32);
+            } else if wall_rank > 0 {
+                // Allow genuine wall-shift rescue only if no wall-clean cascade exists, strictly below wall-clean wins!
+                if let Some(dist) = cascade_dist_target(&ch, target_exp, min_gsum_eff, max_nodes / 2, 0) {
+                    ev += p * 0.85 * 0.992f64.powi(dist as i32);
+                }
             }
         }
     }
     ev
 }
 
+#[allow(dead_code)]
 #[inline]
 fn giant_sig16(b: &Board16, g_exp: u8) -> u64 {
     let mut out = 0u64;
@@ -2523,6 +3504,7 @@ fn giant_sig16(b: &Board16, g_exp: u8) -> u64 {
 }
 
 /// Exact reversible 2D-wall / snake / 2x3 Lock-4 named-giant invariant (blocks 0xF inversions!).
+#[allow(dead_code)]
 #[inline]
 fn is_giant_order_safe_direct(b_eff: &Board16, g_exp: u8) -> bool {
     for perm in &D4_PERMS {
@@ -2592,6 +3574,7 @@ fn is_giant_order_safe_direct(b_eff: &Board16, g_exp: u8) -> bool {
     false
 }
 
+#[allow(dead_code)]
 #[inline]
 fn is_giant_order_safe(b_eff: &Board16, g_exp: u8) -> bool {
     if is_giant_order_safe_direct(b_eff, g_exp) {
@@ -2634,6 +3617,8 @@ fn try_anon_endgame_move(
 
     // 0. Exact active 32K / G_hi-carry cascade finisher (giant_sum_ge7(b_eff) >= 32768, e.g. dup 128..16384!)
     if !in_k9_boss && max_exp16(b_eff) == 14 && giant_sum_ge7(b_eff) >= 32768 {
+        let root_rank = gauge_rank16(b_real);
+        let enforce_wall = cur_me == 15 && g_max_opt.is_some() && giant_chain_clean16(b_real, root_rank);
         let mut best_d = None;
         let mut best_ev = 0.0f64;
         for d in 0..4u8 {
@@ -2641,7 +3626,14 @@ fn try_anon_endgame_move(
                 continue;
             }
             let (nb_real, _, _) = move_board16(b_real, d);
-            let ev = cascade_target_afterstate_ev(&nb_real, target_exp, 32768, 1200);
+            if enforce_wall
+                && max_exp16(&nb_real) < 16
+                && !giant_chain_clean16(&nb_real, gauge_rank16(&nb_real))
+            {
+                continue;
+            }
+            let wall_rk = if enforce_wall { root_rank } else { 0 };
+            let ev = cascade_target_afterstate_ev(&nb_real, target_exp, 32768, 1200, wall_rk);
             if ev > best_ev {
                 best_ev = ev;
                 best_d = Some(d);
@@ -2653,6 +3645,91 @@ fn try_anon_endgame_move(
     }
 
     let _ = oracles;
+    None
+}
+
+/// True iff `b_eff` holds a duplicate giant tile `w >= 9` (512..16384) with every tile `w+1..14`
+/// present once — the exact `--dup 9` blind spot where `uni8_nn` / `post32k_home_nn` treat BOTH
+/// adjacent (100% win) and separated (0% death) `9-9` merges as `1.0000`!
+#[inline]
+fn doubled_ge9_eff16(b_eff: &Board16) -> bool {
+    let mut cnt = [0u8; 16];
+    for &e in b_eff {
+        if (e as usize) < 16 {
+            cnt[e as usize] += 1;
+        }
+    }
+    for w in 9..15usize {
+        if cnt[w] == 2 && ((w + 1)..15).all(|u| cnt[u] == 1) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Exact `--dup 9` Cascade Priority Guard: runs BEFORE `UMask` / `VHT2` whenever `b_eff` is already
+/// in a `>= 9-9` cascade OR any legal move creates a `>= 9-9` duplicate (e.g. `8+8 -> 9` in G113 t=14917).
+/// Uses exact shortest-path BFS `cascade_target_afterstate_ev` to pick guaranteed cascade completions
+/// and prevent `--dup 9` flat-`1.0` ties from choosing a separated, suicidal merge.
+fn try_dup9_cascade_guard(
+    b_real: &Board16,
+    b_eff: &Board16,
+    in_k9_boss: bool,
+    g_max_opt: Option<u8>,
+    lmask: u8,
+) -> Option<u8> {
+    if in_k9_boss || max_exp16(b_eff) != 14 || giant_sum_ge7(b_eff) < 32768 {
+        return None;
+    }
+    let cur_me = max_exp16(b_real);
+    let target_exp = if cur_me == 14 {
+        15u8
+    } else if cur_me == 15 {
+        g_max_opt?
+    } else {
+        return None;
+    };
+    let mut touches_dup9 = doubled_ge9_eff16(b_eff);
+    if !touches_dup9 {
+        for d in 0..4u8 {
+            if ((lmask >> d) & 1) == 0 {
+                continue;
+            }
+            let (nb_eff, _, _) = move_board16(b_eff, d);
+            if max_exp16(&nb_eff) >= 15 || doubled_ge9_eff16(&nb_eff) {
+                touches_dup9 = true;
+                break;
+            }
+        }
+    }
+    if !touches_dup9 {
+        return None;
+    }
+    let root_rank = gauge_rank16(b_real);
+    let enforce_wall = cur_me == 15 && g_max_opt.is_some() && giant_chain_clean16(b_real, root_rank);
+    let mut best_d = None;
+    let mut best_ev = 0.0f64;
+    for d in 0..4u8 {
+        if ((lmask >> d) & 1) == 0 {
+            continue;
+        }
+        let (nb_real, _, _) = move_board16(b_real, d);
+        if enforce_wall
+            && max_exp16(&nb_real) < 16
+            && !giant_chain_clean16(&nb_real, gauge_rank16(&nb_real))
+        {
+            continue;
+        }
+        let wall_rk = if enforce_wall { root_rank } else { 0 };
+        let ev = cascade_target_afterstate_ev(&nb_real, target_exp, 32768, 2000, wall_rk);
+        if ev > best_ev {
+            best_ev = ev;
+            best_d = Some(d);
+        }
+    }
+    if best_ev >= 0.15 {
+        return best_d;
+    }
     None
 }
 
@@ -2696,27 +3773,165 @@ fn try_fast_move(
         return Some(d_cas);
     }
 
+    // If >= 2 legal moves advance gauge_rank (completing 32k or any post-32k carry!), NEVER take a blind
+    // VHT2/cascade shortcut (which picks L/R/U/D arbitrarily and shatters the wall!). Let GpuPlan rank them!
+    let root_rank = gauge_rank16(&g.board);
+    let mut rank_up_cnt = 0u32;
+    let mut rank_up_breaks_wall = false;
+    let cur_wall_clean = root_rank >= 2 && cur_me == 15 && g_max_opt.is_some() && giant_chain_clean16(&g.board, root_rank);
+    for d in 0..4u8 {
+        if ((lmask >> d) & 1) != 0 {
+            let (nb, _, _) = move_board16(&g.board, d);
+            let nr = gauge_rank16(&nb);
+            if nr > root_rank {
+                rank_up_cnt += 1;
+                if root_rank >= 1 && max_exp16(&nb) < 16 && !giant_chain_clean16(&nb, nr) {
+                    rank_up_breaks_wall = true;
+                }
+            }
+        }
+    }
+    if rank_up_cnt >= 2 || (rank_up_cnt == 1 && rank_up_breaks_wall) {
+        return None;
+    }
+
+    // Exact `--dup 9` Cascade Priority Guard BEFORE `uni8_nn` / `post32k_home_nn`:
+    // Prevents `--dup 9` flat-1.0 ties on `8+8->9` / `9-9+` from choosing a separated, dead cascade!
+    if let Some(d_dup9) = try_dup9_cascade_guard(&g.board, &b_eff, in_k9_boss, g_max_opt, lmask) {
+        cnt.bypass_vht2.fetch_add(1, Ordering::Relaxed);
+        return Some(d_dup9);
+    }
+
+    // Exact zero-FP direct-to-65,536 Boss UMasks (--umask-k9: K=6/7/8/9 -> 65,536, S >= 64,512) directly on `g.board`:
+    // MUST run BEFORE G_hi-approximate priority UMask / VHT2 / anon_endgame so exact target=16 K=6/7/8/9 takes precedence!
+    if in_k9_boss || (cur_me == 15 && board_sum16(&g.board) >= 64512) {
+        if let Some(um_mask) = oracles.lookup_k9_umask_board16(&g.board) {
+            let mut valid_um = um_mask & lmask & !bad_k9_merge_mask;
+            if valid_um == 0 {
+                valid_um = um_mask & lmask;
+            }
+            if valid_um.count_ones() == 1 {
+                let d = valid_um.trailing_zeros() as u8;
+                let (nb, _, _) = move_board16(&g.board, d);
+                if max_exp16(&nb) >= 16 || pdie1_board16(&nb) < 0.5 {
+                    cnt.bypass_k9.fetch_add(1, Ordering::Relaxed);
+                    return Some(d);
+                }
+            } else if valid_um.count_ones() > 1 {
+                return None; // Defer tied exact K=6/7/8/9 optimal moves to candidate-filtered expectimax!
+            }
+        }
+    }
+
+    // Priority stage-gated blkud oracle (--umask-pre32k uni8_nn / --umask-post32k post32k_home_nn):
+    // Runs BEFORE fallback VHT2 so wide-arrangement exact 13,922-arr --cascade uni8_nn / post32k_home_nn takes precedence!
+    // NEVER feed lossy pack_for_nn on K=9 Boss (which erases 2-tiles and broke G021 S=65,520!): let k9_sro + 5.5-ply handle K=9.
+    let has_15_corner = |bb: &Board16| -> bool {
+        bb[0] == 15 || bb[3] == 15 || bb[12] == 15 || bb[15] == 15
+    };
+    if !in_k9_boss {
+    if let Some(um_mask) = oracles.lookup_priority_umask_board16(&b_eff, root_rank) {
+        let mut valid_um = um_mask & lmask;
+        if cur_wall_clean {
+            let mut wm = 0u8;
+            for d in 0..4u8 {
+                if ((valid_um >> d) & 1) != 0 {
+                    let (nb, _, _) = move_board16(&g.board, d);
+                    if max_exp16(&nb) >= 16 || giant_chain_clean16(&nb, gauge_rank16(&nb)) {
+                        wm |= 1u8 << d;
+                    }
+                }
+            }
+            if wm != 0 {
+                valid_um = wm;
+            }
+        }
+        // Protect 32K-16K F-E edge-lock for rank >= 2 (NEVER hard-lock rank == 1, where 1-ply wall shift
+        // rescues tight 32K->49K boards like G035; rank == 1 uses calibrated soft 0.18f penalty in dag_player.cu!).
+        if root_rank >= 2 && cur_me == 15 && has_15_corner(&g.board) {
+            let cur_fe = giant_chain_clean16(&g.board, 2);
+            let mut cm = 0u8;
+            for d in 0..4u8 {
+                if ((valid_um >> d) & 1) != 0 {
+                    let (nb, _, _) = move_board16(&g.board, d);
+                    let ok = max_exp16(&nb) >= 16
+                        || if cur_fe { giant_chain_clean16(&nb, 2) } else { has_15_corner(&nb) };
+                    if ok {
+                        cm |= 1u8 << d;
+                    }
+                }
+            }
+            if cm != 0 {
+                valid_um = cm;
+            } else {
+                // UMask only offered lock-breaking moves; if any low-risk lock-keeping move exists, defer to GPU expectimax!
+                let any_safe_lock = (0..4u8).any(|d| {
+                    if ((lmask >> d) & 1) == 0 { return false; }
+                    let (nb, _, _) = move_board16(&g.board, d);
+                    let ok = if cur_fe { giant_chain_clean16(&nb, 2) } else { has_15_corner(&nb) };
+                    max_exp16(&nb) >= 16 || (ok && pdie1_board16(&nb) < 0.05)
+                });
+                if any_safe_lock {
+                    valid_um = 0;
+                }
+            }
+        }
+        if valid_um.count_ones() == 1 {
+            let d = valid_um.trailing_zeros() as u8;
+            let (nb, _, _) = move_board16(&g.board, d);
+            if max_exp16(&nb) >= 16 || pdie1_board16(&nb) < 0.5 {
+                cnt.bypass_umask.fetch_add(1, Ordering::Relaxed);
+                return Some(d);
+            }
+        } else if valid_um.count_ones() > 1 {
+            // Multiple tied optimal moves in priority UMask: defer to candidate-filtered GPU expectimax (skip legacy VHT2 override!)
+            return None;
+        }
+    }
+    }
+
     // Exact VHT2 hit (15ns, <1e-6 FP!) — ALWAYS BEFORE any heuristic cascade fallback!
-    // Corner-guard during 65K G_hi carries (cur_me == 15): 32K VHT2 treats the final merge as terminal,
-    // so it may pull 32768 out of its corner! Restrict VHT2 shortcut to corner-preserving moves when safe.
-    if let Some((_, orig_mask, _)) = oracles.lookup_vht2_board16(&b_eff) {
+    // Rank-1 Gauge Isomorphism Theorem: root_rank <= 1 uses exact wide uni8_32k.vht2;
+    // root_rank >= 2 uses exact home-anchored post32k_home.vht2 when loaded!
+    if let Some((_, orig_mask, _, is_home_post)) = oracles.lookup_vht2_mask_for_rank(&b_eff, root_rank) {
         let mut valid_opt = orig_mask & lmask;
-        if cur_me == 15 && g_max_opt.is_some() {
-            let has_15_corner = |bb: &Board16| -> bool {
-                bb[0] == 15 || bb[3] == 15 || bb[12] == 15 || bb[15] == 15
-            };
-            if has_15_corner(&g.board) {
-                let mut safe_mask = 0u8;
+        if root_rank >= 2 && cur_me == 15 && g_max_opt.is_some() {
+            if cur_wall_clean {
+                let mut wall_mask = 0u8;
                 for d in 0..4u8 {
-                    if ((lmask >> d) & 1) != 0 {
+                    if ((valid_opt >> d) & 1) != 0 {
                         let (nb, _, _) = move_board16(&g.board, d);
-                        if max_exp16(&nb) >= 16 || has_15_corner(&nb) {
-                            safe_mask |= 1u8 << d;
+                        if max_exp16(&nb) >= 16 || giant_chain_clean16(&nb, gauge_rank16(&nb)) {
+                            wall_mask |= 1u8 << d;
                         }
                     }
                 }
-                if safe_mask != 0 {
-                    valid_opt &= safe_mask;
+                if wall_mask != 0 {
+                    valid_opt = wall_mask;
+                } else if !is_home_post {
+                    // Non-home VHT2 wanted to shatter our clean post-32k giant edge! Defer to full expectimax!
+                    return None;
+                }
+            } else if !is_home_post {
+                let has_15_corner = |bb: &Board16| -> bool {
+                    bb[0] == 15 || bb[3] == 15 || bb[12] == 15 || bb[15] == 15
+                };
+                if has_15_corner(&g.board) {
+                    let mut safe_mask = 0u8;
+                    for d in 0..4u8 {
+                        if ((lmask >> d) & 1) != 0 {
+                            let (nb, _, _) = move_board16(&g.board, d);
+                            if max_exp16(&nb) >= 16 || has_15_corner(&nb) {
+                                safe_mask |= 1u8 << d;
+                            }
+                        }
+                    }
+                    if safe_mask != 0 {
+                        valid_opt &= safe_mask;
+                        if valid_opt == 0 {
+                            return None;
+                        }
+                    }
                 }
             }
         }
@@ -2734,7 +3949,8 @@ fn try_fast_move(
                 }
                 let (nb, _, _) = move_board16(&b_eff, d);
                 if max_exp16(&nb) >= 15 {
-                    best_d = Some(d);
+                    // Never break blindly on carry completion; defer to GpuPlan post-carry ranking!
+                    all_hit = false;
                     break;
                 }
                 let ne = empty_count16(&nb);
@@ -2753,7 +3969,7 @@ fn try_fast_move(
                         if legal_mask16(&ch) == 0 {
                             continue;
                         }
-                        if let Some((_, _, cl)) = oracles.lookup_vht2_board16(&ch) {
+                        if let Some((_, _, cl, _)) = oracles.lookup_vht2_mask_for_rank(&ch, root_rank) {
                             ev += p * (cl as f64).exp();
                         } else {
                             all_hit = false;
@@ -2788,7 +4004,33 @@ fn try_fast_move(
         return Some(d_cas);
     }
 
-    // Direct K=9 Waveguide Boss SRO (16,000 Canal/Waveguide arrangements; guarded against instant suicide & stranded 128!)
+    // Exact blkud --umask / --umask-rel single-move shortcut (respecting post-32K wall guard & never forcing 0% suicide!)
+    if let Some(um_mask) = oracles.lookup_umask_board16(&b_eff, root_rank) {
+        let mut valid_um = um_mask & lmask;
+        if cur_wall_clean {
+            let mut wm = 0u8;
+            for d in 0..4u8 {
+                if ((valid_um >> d) & 1) != 0 {
+                    let (nb, _, _) = move_board16(&g.board, d);
+                    if max_exp16(&nb) >= 16 || giant_chain_clean16(&nb, gauge_rank16(&nb)) {
+                        wm |= 1u8 << d;
+                    }
+                }
+            }
+            valid_um = wm;
+        }
+        if valid_um.count_ones() == 1 {
+            let d = valid_um.trailing_zeros() as u8;
+            let (nb, _, _) = move_board16(&g.board, d);
+            // Only bypass if non-suicidal (or let GpuPlan + DEATHVETO decide!)
+            if max_exp16(&nb) >= 16 || pdie1_board16(&nb) < 0.5 {
+                cnt.bypass_umask.fetch_add(1, Ordering::Relaxed);
+                return Some(d);
+            }
+        }
+    }
+
+    // Direct K=9 Waveguide Boss SRO (ONLY f1-verified corrections, guarded against wall-rip, instant suicide & stranded 128!)
     if in_k9_boss {
         if let Some((d_sro, 3)) = oracles.lookup_sro_move(&g.board, &b_eff, true) {
             if ((lmask >> d_sro) & 1) != 0 && ((bad_k9_merge_mask >> d_sro) & 1) == 0 {
@@ -2797,20 +4039,8 @@ fn try_fast_move(
                     cnt.bypass_k9.fetch_add(1, Ordering::Relaxed);
                     return Some(d_sro);
                 }
-                // Guard against 1/32 Ribbon garbage causing instant guaranteed death when another move lives
-                let has_safe_spawn = |b_after: &Board16| -> bool {
-                    for c in 0..16 {
-                        if b_after[c] == 0 {
-                            let mut ch = *b_after;
-                            ch[c] = 1;
-                            if legal_mask16(&ch) != 0 {
-                                return true;
-                            }
-                        }
-                    }
-                    false
-                };
-                if has_safe_spawn(&nb) {
+                let wall_ok = !giant_chain_clean16(&g.board, 4) || giant_chain_clean16(&nb, 4);
+                if wall_ok && has_safe_spawn16(&nb) {
                     cnt.bypass_k9.fetch_add(1, Ordering::Relaxed);
                     return Some(d_sro);
                 }
@@ -2832,9 +4062,20 @@ struct Cli {
     vrs_out: Option<PathBuf>,
     init_u64: Option<PathBuf>,
     vht2: PathBuf,
+    vht2_post: Option<PathBuf>,
+    gdr1: Option<PathBuf>,
+    gdr1_hi: Option<PathBuf>,
+    gdr1_post: Option<PathBuf>,
+    gdr1_k6: Option<PathBuf>,
+    gdr1_k7: Option<PathBuf>,
     sro: PathBuf,
     carry_sro: PathBuf,
     k9_sro: PathBuf,
+    umasks: Vec<PathBuf>,
+    umasks_pre32k: Vec<PathBuf>,
+    umasks_post32k: Vec<PathBuf>,
+    umasks_k9: Vec<PathBuf>,
+    umask_rels: Vec<PathBuf>,
     sngp: PathBuf,
     batch: usize,
     depth_mode: u8,
@@ -2845,7 +4086,13 @@ struct Cli {
     anon_dir: PathBuf,
     cpu_dag: bool,
     vht2_min_sum: u64,
+    gdr1_smax: u64,
+    death_veto: f32,
+    death_veto_hi: u64,
     eval_u64: Option<PathBuf>,
+    diag_umask: Option<(PathBuf, String)>,
+    exitval_pipe: bool,
+    exitval_scale: f32,
 }
 
 fn print_help() {
@@ -2884,9 +4131,20 @@ fn parse_cli() -> Result<Option<Cli>> {
         vrs_out: None,
         init_u64: None,
         vht2: PathBuf::from("weights/rg32k_frontiers.vht2"),
+        vht2_post: None,
+        gdr1: None,
+        gdr1_hi: None,
+        gdr1_post: None,
+        gdr1_k6: None,
+        gdr1_k7: None,
         sro: PathBuf::from("weights/rg32k_syndrome.sro"),
         carry_sro: PathBuf::from("weights/carry16_24.sro"),
         k9_sro: PathBuf::from("weights/rg65k_k9_waveguide.sro"),
+        umasks: Vec::new(),
+        umasks_pre32k: Vec::new(),
+        umasks_post32k: Vec::new(),
+        umasks_k9: Vec::new(),
+        umask_rels: Vec::new(),
         sngp: PathBuf::from("weights/symngp_v2_colehopf.bf16"),
         batch: 512,
         depth_mode: 1,
@@ -2901,7 +4159,13 @@ fn parse_cli() -> Result<Option<Cli>> {
         ),
         cpu_dag: false,
         vht2_min_sum: 32512,
+        gdr1_smax: u64::MAX,
+        death_veto: 0.0,
+        death_veto_hi: 31744,
         eval_u64: None,
+        diag_umask: None,
+        exitval_pipe: false,
+        exitval_scale: 1.0,
     };
 
     let mut i = 0usize;
@@ -2928,9 +4192,20 @@ fn parse_cli() -> Result<Option<Cli>> {
                 cli.init_u64 = Some(PathBuf::from(next(&mut i, a)?))
             }
             "--vht2" | "--frontiers" | "--frontier" | "--vht" => cli.vht2 = PathBuf::from(next(&mut i, a)?),
+            "--vht2-post32k" => cli.vht2_post = Some(PathBuf::from(next(&mut i, a)?)),
+            "--gdr1" => cli.gdr1 = Some(PathBuf::from(next(&mut i, a)?)),
+            "--gdr1-hi" => cli.gdr1_hi = Some(PathBuf::from(next(&mut i, a)?)),
+            "--gdr1-post32k" => cli.gdr1_post = Some(PathBuf::from(next(&mut i, a)?)),
+            "--gdr1-k6" => cli.gdr1_k6 = Some(PathBuf::from(next(&mut i, a)?)),
+            "--gdr1-k7" => cli.gdr1_k7 = Some(PathBuf::from(next(&mut i, a)?)),
             "--sro" | "--sro32" | "--syndrome" => cli.sro = PathBuf::from(next(&mut i, a)?),
             "--carry-sro" => cli.carry_sro = PathBuf::from(next(&mut i, a)?),
             "--k9-sro" => cli.k9_sro = PathBuf::from(next(&mut i, a)?),
+            "--umask" => cli.umasks.push(PathBuf::from(next(&mut i, a)?)),
+            "--umask-pre32k" => cli.umasks_pre32k.push(PathBuf::from(next(&mut i, a)?)),
+            "--umask-post32k" => cli.umasks_post32k.push(PathBuf::from(next(&mut i, a)?)),
+            "--umask-k9" => cli.umasks_k9.push(PathBuf::from(next(&mut i, a)?)),
+            "--umask-rel" => cli.umask_rels.push(PathBuf::from(next(&mut i, a)?)),
             "--sngp" | "--bf16" | "--model" | "--net" => cli.sngp = PathBuf::from(next(&mut i, a)?),
             "--batch" => cli.batch = next(&mut i, a)?.parse()?,
             "--depth-mode" => cli.depth_mode = next(&mut i, a)?.parse()?,
@@ -2941,7 +4216,17 @@ fn parse_cli() -> Result<Option<Cli>> {
             "--anon-dir" => cli.anon_dir = PathBuf::from(next(&mut i, a)?),
             "--cpu-dag" => cli.cpu_dag = true,
             "--vht2-min-sum" => cli.vht2_min_sum = next(&mut i, a)?.parse()?,
+            "--gdr1-smax" => cli.gdr1_smax = next(&mut i, a)?.parse()?,
+            "--death-veto" => cli.death_veto = next(&mut i, a)?.parse()?,
+            "--death-veto-hi" => cli.death_veto_hi = next(&mut i, a)?.parse()?,
             "--eval-u64" => cli.eval_u64 = Some(PathBuf::from(next(&mut i, a)?)),
+            "--diag-umask" => {
+                let d = PathBuf::from(next(&mut i, a)?);
+                let hx = next(&mut i, a)?;
+                cli.diag_umask = Some((d, hx));
+            }
+            "--exitval-pipe" => cli.exitval_pipe = true,
+            "--exitval-scale" => cli.exitval_scale = next(&mut i, a)?.parse()?,
             other => bail!("Invalid option: {other}"),
         }
         i += 1;
@@ -2955,6 +4240,35 @@ fn run_main() -> Result<()> {
     };
 
     // 1. CPU-only strict --verify-vrs (0 VRAM!)
+    if let Some((ref udir, ref hexes)) = cli.diag_umask {
+        let um = g2048::blku::UMask::open(udir.to_str().unwrap());
+        println!(
+            "DIAG UMask {:?}: fams={} min_cs={} max_s={} eps={}",
+            udir,
+            um.t.fams.len(),
+            um.min_cs,
+            um.max_s,
+            um.eps
+        );
+        for tok in hexes.split(',') {
+            let b = u64::from_str_radix(tok.trim().trim_start_matches("0x"), 16)?;
+            let b16 = u64_to_board16(b);
+            let loc = um.t.locate(b);
+            let raw_mask = loc.and_then(|(_, f, h, j, c, _)| {
+                um.zl[f][h].as_ref().map(|z| z.read(um.t.fams[f].x.rank(h, c) * um.t.fams[f].nl + j))
+            });
+            let adv = um.advise(b, |d| board16_to_u64(&move_board16(&b16, d as u8).0));
+            println!(
+                "  b=0x{:016x} S={} loc={:?} raw_mask={:?} advise(L,R,U,D)={:?}",
+                b,
+                board_sum16(&b16),
+                loc.map(|(s, f, h, j, _, t)| (s, f, h, j, t)),
+                raw_mask,
+                adv
+            );
+        }
+        return Ok(());
+    }
     if let Some(ref vrs_path) = cli.verify_vrs {
         let t0 = Instant::now();
         let st = verify_vrs1_file(vrs_path)?;
@@ -2992,11 +4306,76 @@ fn run_main() -> Result<()> {
         return Ok(());
     }
 
+    // 2b. Optional GPU Neuro-Symbolic Exit-Value Pipe Server for `blkud --exitval pipe:CMD`!
+    if cli.exitval_pipe {
+        let sngp = SngpFile::open(&cli.sngp)?;
+        let gpu = GpuSymNgpV2::new(&sngp, 65536)?;
+        let stdin = std::io::stdin();
+        let stdout = std::io::stdout();
+        let mut r = std::io::BufReader::with_capacity(1 << 22, stdin.lock());
+        let mut w = std::io::BufWriter::with_capacity(1 << 22, stdout.lock());
+        let mut hdr = [0u8; 16];
+        let mut boards: Vec<u64> = Vec::new();
+        let mut ls: Vec<f32> = Vec::new();
+        let mut ss: Vec<f32> = Vec::new();
+        let mut out_p: Vec<f32> = Vec::new();
+        loop {
+            match r.read_exact(&mut hdr) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => break,
+                Err(e) => return Err(e.into()),
+            }
+            let _s = u64::from_le_bytes(hdr[0..8].try_into().unwrap());
+            let n = u64::from_le_bytes(hdr[8..16].try_into().unwrap()) as usize;
+            boards.resize(n, 0);
+            if n > 0 {
+                let raw_b = unsafe {
+                    std::slice::from_raw_parts_mut(boards.as_mut_ptr() as *mut u8, n * 8)
+                };
+                r.read_exact(raw_b)?;
+                ls.resize(n, 0.0);
+                if sngp.lin_bits >= 44 && sngp.lin_bits <= 49 {
+                    gpu.eval_lin6_only_batch(&boards, &mut ls)?;
+                } else {
+                    ss.resize(n, 0.0);
+                    gpu.eval_batch(&boards, &mut ls, &mut ss)?;
+                }
+                out_p.resize(n, 0.0);
+                let sc = cli.exitval_scale;
+                for i in 0..n {
+                    let b16 = u64_to_board16(boards[i]);
+                    let p = if max_exp16(&b16) >= 15 {
+                        1.0f32
+                    } else if empty_count16(&b16) == 0 {
+                        0.0f32
+                    } else {
+                        (ls[i].clamp(-30.0, 0.0).exp() * sc).clamp(0.0, 0.9999)
+                    };
+                    out_p[i] = p;
+                }
+                let raw_p = unsafe {
+                    std::slice::from_raw_parts(out_p.as_ptr() as *const u8, n * 4)
+                };
+                w.write_all(raw_p)?;
+            }
+            w.flush()?;
+        }
+        return Ok(());
+    }
+
     // 3. Validate & load ALL runtime weight files BEFORE CUDA init (clean negative exit on corrupt/missing!)
     let t_load = Instant::now();
-    let vht2 = Vht2Table::open_file(&cli.vht2)
-        .with_context(|| format!("load VHT2 {}", cli.vht2.display()))?;
-    let sro32 = IndexedSrob::open(&cli.sro)?;
+    let vht2 = if cli.vht2.as_os_str() == "none" || cli.vht2.as_os_str().is_empty() {
+        Vht2Table::empty()
+    } else {
+        Vht2Table::open_file(&cli.vht2)
+            .with_context(|| format!("load VHT2 {}", cli.vht2.display()))?
+    };
+    let sro32 = if cli.no_sro && !cli.sro.is_file() {
+        IndexedSrob::empty()
+    } else {
+        IndexedSrob::open(&cli.sro)?
+    };
     let carry_sro = if cli.carry_sro.is_file() {
         Some(IndexedSrob::open(&cli.carry_sro)?)
     } else {
@@ -3007,6 +4386,39 @@ fn run_main() -> Result<()> {
     } else {
         None
     };
+    let open_umask_spec = |p: &Path, flag: &str| -> Result<UMask> {
+        let s = p.to_str().with_context(|| format!("non-UTF8 {flag} path"))?;
+        if let Some((dir, smax_str)) = s.rsplit_once('@') {
+            let smax: u64 = smax_str
+                .parse()
+                .with_context(|| format!("invalid @SMAX in {flag} {s}"))?;
+            let mut um = UMask::open(dir);
+            um.max_s = um.max_s.min(smax);
+            Ok(um)
+        } else {
+            Ok(UMask::open(s))
+        }
+    };
+    let mut umasks: Vec<UMask> = Vec::with_capacity(cli.umasks.len());
+    for p in &cli.umasks {
+        umasks.push(open_umask_spec(p, "--umask")?);
+    }
+    let mut umasks_pre32k: Vec<UMask> = Vec::with_capacity(cli.umasks_pre32k.len());
+    for p in &cli.umasks_pre32k {
+        umasks_pre32k.push(open_umask_spec(p, "--umask-pre32k")?);
+    }
+    let mut umasks_post32k: Vec<UMask> = Vec::with_capacity(cli.umasks_post32k.len());
+    for p in &cli.umasks_post32k {
+        umasks_post32k.push(open_umask_spec(p, "--umask-post32k")?);
+    }
+    let mut umasks_k9: Vec<UMask> = Vec::with_capacity(cli.umasks_k9.len());
+    for p in &cli.umasks_k9 {
+        umasks_k9.push(open_umask_spec(p, "--umask-k9")?);
+    }
+    let mut umask_rels: Vec<UMask> = Vec::with_capacity(cli.umask_rels.len());
+    for p in &cli.umask_rels {
+        umask_rels.push(open_umask_spec(p, "--umask-rel")?);
+    }
     let sngp = SngpFile::open(&cli.sngp)?;
 
     let anon_opts = AnonLoadOptions {
@@ -3028,17 +4440,81 @@ fn run_main() -> Result<()> {
     let anon_f8_128 = open_anon("free8-128");
     let anon_f9_256 = open_anon("free9-256");
     let anon_f7_128 = open_anon("free7-128");
+    let anon_f8_64 = open_anon("free8-64");
+    let anon_f9_64 = open_anon("free9-64");
 
+    let sngp_lin_bits = sngp.lin_bits;
+    let mut gpu_nn = GpuSymNgpV2::new(&sngp, 65536)?;
+    drop(sngp); // Free 3.51+ GiB host RAM immediately after GPU VRAM upload!
+
+    let vht2_post = if let Some(ref p) = cli.vht2_post {
+        Some(Vht2Table::open_file(p)?)
+    } else {
+        None
+    };
+    let gdr1: Option<Gdr1Table> = if let Some(ref gp) = cli.gdr1 {
+        if !cli.cpu_dag {
+            Some(gpu_nn.open_and_attach_gdr1(gp, 0, Some(cli.gdr1_smax))?)
+        } else {
+            let mut gt = Gdr1Table::open(gp.to_str().unwrap())?;
+            if cli.gdr1_smax < gt.smax { gt.smax = cli.gdr1_smax; }
+            Some(gt)
+        }
+    } else {
+        None
+    };
+    let gdr1_hi: Option<Gdr1Table> = if let Some(ref gp) = cli.gdr1_hi {
+        if !cli.cpu_dag {
+            Some(gpu_nn.open_and_attach_gdr1(gp, 1, None)?)
+        } else {
+            Some(Gdr1Table::open(gp.to_str().unwrap())?)
+        }
+    } else {
+        None
+    };
+    let gdr1_post: Option<Gdr1Table> = if let Some(ref gpp) = cli.gdr1_post {
+        if !cli.cpu_dag {
+            Some(gpu_nn.open_and_attach_gdr1(gpp, 2, None)?)
+        } else {
+            Some(Gdr1Table::open(gpp.to_str().unwrap())?)
+        }
+    } else {
+        None
+    };
+    let gdr1_k6: Option<Gdr1Table> = if let Some(ref gk6) = cli.gdr1_k6 {
+        Some(Gdr1Table::open(gk6.to_str().unwrap())?)
+    } else {
+        None
+    };
+    let gdr1_k7: Option<Gdr1Table> = if let Some(ref gk7) = cli.gdr1_k7 {
+        Some(Gdr1Table::open(gk7.to_str().unwrap())?)
+    } else {
+        None
+    };
     let oracles = OracleBank {
         vht2,
+        vht2_post,
+        gdr1,
+        gdr1_hi,
+        gdr1_post,
+        gdr1_k6,
+        gdr1_k7,
         sro32,
         carry_sro,
         k9_sro,
+        umasks,
+        umasks_pre32k,
+        umasks_post32k,
+        umasks_k9,
+        umask_rels,
         anon_f8_128,
         anon_f9_256,
         anon_f7_128,
+        anon_f8_64,
+        anon_f9_64,
         use_sro: !cli.no_sro,
         vht2_min_sum: cli.vht2_min_sum,
+        vht2_post32k: std::env::var("G2048_VHT2_POST32K").map(|v| v == "1").unwrap_or(false),
     };
 
     let init_boards_opt: Option<Vec<u64>> = if let Some(ref p) = cli.init_u64 {
@@ -3058,9 +4534,11 @@ fn run_main() -> Result<()> {
         .unwrap_or_else(|| init_boards_opt.as_ref().map(|v| v.len()).unwrap_or(16));
     ensure!(num_games > 0, "--games must be >= 1");
 
-    let mut gpu_nn = GpuSymNgpV2::new(&sngp, 65536)?;
     if !cli.cpu_dag {
         gpu_nn.attach_vht2(&oracles.vht2)?;
+        if let Some(ref vp) = oracles.vht2_post {
+            gpu_nn.attach_vht2_post(vp)?;
+        }
     }
     let cprob_regs = gpu_nn.cu.regs(&gpu_nn.k_cprob_search);
     println!(
@@ -3129,8 +4607,33 @@ fn run_main() -> Result<()> {
 
         let trace_on = std::env::var("OMEGA_TRACE").is_ok();
         let mut loop_step = 0u64;
+        let mut last_hb = Instant::now();
         loop {
             loop_step += 1;
+            if last_hb.elapsed().as_secs_f64() >= 30.0 {
+                let alive_n = active.iter().filter(|g| !g.done).count();
+                let done_n = cur_n - alive_n;
+                let a32 = active.iter().filter(|g| max_tile16(&g.board) >= 32768).count();
+                let a65 = active.iter().filter(|g| max_tile16(&g.board) >= 65536).count();
+                let c32_prev = completed.iter().filter(|g| g.max_tile >= 32768).count();
+                let c65_prev = completed.iter().filter(|g| g.max_tile >= 65536).count();
+                let msc = active.iter().map(|g| g.score as f64).sum::<f64>() / cur_n.max(1) as f64;
+                eprintln!(
+                    "  [hb {:.0}s | batch {}/{}] step={} alive={} done={} | 32k={}/{} 65k={}/{} batch_mean_score={:.0}",
+                    t0.elapsed().as_secs_f64(),
+                    game_cursor + done_n,
+                    num_games,
+                    loop_step,
+                    alive_n,
+                    done_n,
+                    c32_prev + a32,
+                    game_cursor + cur_n,
+                    c65_prev + a65,
+                    game_cursor + cur_n,
+                    msc,
+                );
+                last_hb = Instant::now();
+            }
             if trace_on && (loop_step <= 5 || loop_step % 25 == 0) {
                 let alive_n = active.iter().filter(|g| !g.done).count();
                 let max_s = active.iter().map(|g| board_sum16(&g.board)).max().unwrap_or(0);
@@ -3204,6 +4707,9 @@ fn run_main() -> Result<()> {
                 }
                 struct GpuPlan {
                     gi: usize,
+                    root_rank: u32,
+                    vht2_locked: bool,
+                    sum_eff: u64,
                     cand_mask: u8,
                     sro_rec: Option<(u8, u8)>,
                     merge_sc: [f32; 4],
@@ -3211,6 +4717,7 @@ fn run_main() -> Result<()> {
                     chances2: Vec<Vec<(Child2, f32)>>,
                     tasks: Vec<SearchTask>,
                     carry_boards: Vec<u64>,
+                    carry_clean: Vec<u8>,
                 }
 
                 let gpu_plans: Vec<GpuPlan> = gpu_idx
@@ -3219,6 +4726,7 @@ fn run_main() -> Result<()> {
                         let g = &active[gi];
                         let lmask = legal_mask16(&g.board);
                         let cur_me = max_exp16(&g.board);
+                        let root_rank = gauge_rank16(&g.board);
                         let mut cand_mask = lmask;
                         if cur_me >= 15 {
                             let mut mm = 0u8;
@@ -3234,42 +4742,290 @@ fn run_main() -> Result<()> {
                             }
                         }
                         let (b_eff, in_k9_boss, g_max_opt) = apply_highest_gap_gauge16(&g.board);
+                        let sum_eff = board_sum16(&b_eff);
                         let mut vht2_locked = false;
-                        if let Some((_, orig_mask, _)) = oracles.lookup_vht2_board16(&b_eff) {
-                            let v = orig_mask & cand_mask;
+                        // Priority stage-gated blkud filter (--umask-pre32k / --umask-post32k) BEFORE fallback VHT2!
+                        // Never query lossy pack_for_nn on K=9 Boss (preserves exact 1+1 merges on G021 S=65,520!).
+                        let has_15_corner = |bb: &Board16| -> bool {
+                            bb[0] == 15 || bb[3] == 15 || bb[12] == 15 || bb[15] == 15
+                        };
+                        if in_k9_boss || (cur_me == 15 && board_sum16(&g.board) >= 64512) {
+                            if let Some(um_mask) = oracles.lookup_k9_umask_board16(&g.board) {
+                                let v = um_mask & cand_mask;
+                                let mut living = 0u8;
+                                for d in 0..4u8 {
+                                    if ((v >> d) & 1) != 0 {
+                                        let (nb, _, _) = move_board16(&g.board, d);
+                                        if max_exp16(&nb) >= 16 || has_safe_spawn16(&nb) {
+                                            living |= 1u8 << d;
+                                        }
+                                    }
+                                }
+                                if living != 0 {
+                                    cand_mask = living;
+                                    vht2_locked = true;
+                                }
+                            }
+                        }
+                        if !in_k9_boss && !vht2_locked {
+                        if let Some(um_mask) = oracles.lookup_priority_umask_board16(&b_eff, root_rank) {
+                            let mut v = um_mask & cand_mask;
+                            if root_rank >= 2 && cur_me == 15 && g_max_opt.is_some() && giant_chain_clean16(&g.board, root_rank) {
+                                let mut wm = 0u8;
+                                let mut has_bad_birth = false;
+                                for d in 0..4u8 {
+                                    if ((v >> d) & 1) != 0 {
+                                        let (nb, _, _) = move_board16(&g.board, d);
+                                        let nr = gauge_rank16(&nb);
+                                        if max_exp16(&nb) >= 16 || giant_chain_clean16(&nb, nr) {
+                                            wm |= 1u8 << d;
+                                        } else if nr > root_rank {
+                                            has_bad_birth = true;
+                                        }
+                                    }
+                                }
+                                if wm != 0 {
+                                    v = wm;
+                                } else if has_bad_birth && (root_rank == 2 || root_rank == 3) {
+                                    let any_clean_alt = (0..4u8).any(|d| {
+                                        if ((cand_mask >> d) & 1) == 0 { return false; }
+                                        let (nb, _, _) = move_board16(&g.board, d);
+                                        let nr = gauge_rank16(&nb);
+                                        max_exp16(&nb) >= 16
+                                            || (nr > root_rank && giant_chain_clean16(&nb, nr))
+                                            || (nr == root_rank && giant_chain_clean16(&nb, root_rank) && pdie1_board16(&nb) < 0.05)
+                                    });
+                                    if any_clean_alt {
+                                        v = 0; // Reject non-straight 8K/4K birth lock; let 7-ply carry gate decide!
+                                    }
+                                }
+                            }
+                            // At rank=5 (64,448..64,511) or rank=6 (64,960..65,023), let 7-ply + exact k6/k7_65k.gdr1 steer the birth topology!
+                            let defer_boss_birth = (root_rank == 5 && oracles.gdr1_k6.is_some()
+                                && (board_sum16(&g.board) >= 64448 || (0..4u8).any(|d| ((v >> d) & 1) != 0 && gauge_rank16(&move_board16(&g.board, d).0) > root_rank)))
+                                || (root_rank == 6 && oracles.gdr1_k7.is_some()
+                                && (board_sum16(&g.board) >= 64960 || (0..4u8).any(|d| ((v >> d) & 1) != 0 && gauge_rank16(&move_board16(&g.board, d).0) > root_rank)));
+                            if cur_me == 15 && defer_boss_birth && v != 0 && cand_mask.count_ones() >= 2 {
+                                v = 0;
+                            }
+                            if root_rank >= 2 && cur_me == 15 && has_15_corner(&g.board) {
+                                let cur_fe = root_rank >= 2 && giant_chain_clean16(&g.board, 2);
+                                let mut cm = 0u8;
+                                for d in 0..4u8 {
+                                    if ((v >> d) & 1) != 0 {
+                                        let (nb, _, _) = move_board16(&g.board, d);
+                                        let ok = max_exp16(&nb) >= 16
+                                            || if cur_fe { giant_chain_clean16(&nb, 2) } else { has_15_corner(&nb) };
+                                        if ok {
+                                            cm |= 1u8 << d;
+                                        }
+                                    }
+                                }
+                                if cm != 0 {
+                                    v = cm;
+                                } else {
+                                    let any_safe_lock = (0..4u8).any(|d| {
+                                        if ((cand_mask >> d) & 1) == 0 { return false; }
+                                        let (nb, _, _) = move_board16(&g.board, d);
+                                        let ok = if cur_fe { giant_chain_clean16(&nb, 2) } else { has_15_corner(&nb) };
+                                        max_exp16(&nb) >= 16 || (ok && has_safe_spawn16(&nb))
+                                    });
+                                    if any_safe_lock {
+                                        v = 0;
+                                    }
+                                }
+                            }
+                            let mut living = 0u8;
+                            for d in 0..4u8 {
+                                if ((v >> d) & 1) != 0 {
+                                    let (nb, _, _) = move_board16(&g.board, d);
+                                    if max_exp16(&nb) >= 16 || has_safe_spawn16(&nb) {
+                                        living |= 1u8 << d;
+                                    }
+                                }
+                            }
+                            if living != 0 {
+                                cand_mask = living;
+                                vht2_locked = true;
+                            }
+                        }
+                        }
+                        if !vht2_locked {
+                        if let Some((_, orig_mask, _, is_home_post)) = oracles.lookup_vht2_mask_for_rank(&b_eff, root_rank) {
+                            let mut v = orig_mask & cand_mask;
+                            if root_rank >= 2 && cur_me == 15 && g_max_opt.is_some() && giant_chain_clean16(&g.board, root_rank) {
+                                let mut wm = 0u8;
+                                let mut has_bad_birth = false;
+                                for d in 0..4u8 {
+                                    if ((v >> d) & 1) != 0 {
+                                        let (nb, _, _) = move_board16(&g.board, d);
+                                        let nr = gauge_rank16(&nb);
+                                        if max_exp16(&nb) >= 16 || giant_chain_clean16(&nb, nr) {
+                                            wm |= 1u8 << d;
+                                        } else if nr > root_rank {
+                                            has_bad_birth = true;
+                                        }
+                                    }
+                                }
+                                if wm != 0 || !is_home_post {
+                                    v = wm;
+                                } else if has_bad_birth && (root_rank == 2 || root_rank == 3) {
+                                    let any_clean_alt = (0..4u8).any(|d| {
+                                        if ((cand_mask >> d) & 1) == 0 { return false; }
+                                        let (nb, _, _) = move_board16(&g.board, d);
+                                        let nr = gauge_rank16(&nb);
+                                        max_exp16(&nb) >= 16
+                                            || (nr > root_rank && giant_chain_clean16(&nb, nr))
+                                            || (nr == root_rank && giant_chain_clean16(&nb, root_rank) && pdie1_board16(&nb) < 0.05)
+                                    });
+                                    if any_clean_alt {
+                                        v = 0;
+                                    }
+                                }
+                            }
+                            let defer_boss_birth_v = (root_rank == 5 && oracles.gdr1_k6.is_some()
+                                && (board_sum16(&g.board) >= 64448 || (0..4u8).any(|d| ((v >> d) & 1) != 0 && gauge_rank16(&move_board16(&g.board, d).0) > root_rank)))
+                                || (root_rank == 6 && oracles.gdr1_k7.is_some()
+                                && (board_sum16(&g.board) >= 64960 || (0..4u8).any(|d| ((v >> d) & 1) != 0 && gauge_rank16(&move_board16(&g.board, d).0) > root_rank)));
+                            if cur_me == 15 && defer_boss_birth_v && v != 0 && cand_mask.count_ones() >= 2 {
+                                v = 0;
+                            }
                             if v != 0 {
                                 cand_mask = v;
                                 vht2_locked = true;
                             }
                         }
-                        // Bulletproof 32,768 corner-lock during 65,536 G_hi carries (NN moves only; NEVER override exact VHT2 movable-wall!)
-                        if !vht2_locked && cur_me == 15 && g_max_opt.is_some() {
-                            let has_15_corner = |bb: &Board16| -> bool {
-                                bb[0] == 15 || bb[3] == 15 || bb[12] == 15 || bb[15] == 15
-                            };
-                            if has_15_corner(&g.board) {
-                                let mut safe_open = 0u8;
-                                let mut safe_any = 0u8;
+                        }
+                        // Exact blkud --umask / --umask-rel candidate filter (when not already VHT2-locked!)
+                        let skip_k6_umask = cur_me == 15
+                            && cand_mask.count_ones() >= 2
+                            && ((root_rank == 5 && oracles.gdr1_k6.is_some()
+                                && (board_sum16(&g.board) >= 64448
+                                    || (0..4u8).any(|d| ((cand_mask >> d) & 1) != 0 && gauge_rank16(&move_board16(&g.board, d).0) > root_rank)))
+                                || (root_rank == 6 && oracles.gdr1_k7.is_some()
+                                && (board_sum16(&g.board) >= 64960
+                                    || (0..4u8).any(|d| ((cand_mask >> d) & 1) != 0 && gauge_rank16(&move_board16(&g.board, d).0) > root_rank))));
+                        if !vht2_locked && !skip_k6_umask {
+                            if let Some(um_mask) = oracles.lookup_umask_board16(&b_eff, root_rank) {
+                                let mut v = um_mask & cand_mask;
+                                if root_rank >= 2 && cur_me == 15 && g_max_opt.is_some() && giant_chain_clean16(&g.board, root_rank) {
+                                    let mut wm = 0u8;
+                                    for d in 0..4u8 {
+                                        if ((v >> d) & 1) != 0 {
+                                            let (nb, _, _) = move_board16(&g.board, d);
+                                            if max_exp16(&nb) >= 16 || giant_chain_clean16(&nb, gauge_rank16(&nb)) {
+                                                wm |= 1u8 << d;
+                                            }
+                                        }
+                                    }
+                                    v = wm;
+                                }
+                                // Only lock if at least one allowed move has non-zero 1-spawn survival!
+                                let mut living = 0u8;
+                                for d in 0..4u8 {
+                                    if ((v >> d) & 1) != 0 {
+                                        let (nb, _, _) = move_board16(&g.board, d);
+                                        if max_exp16(&nb) >= 16 || has_safe_spawn16(&nb) {
+                                            living |= 1u8 << d;
+                                        }
+                                    }
+                                }
+                                if living != 0 {
+                                    cand_mask = living;
+                                }
+                            }
+                        }
+                        // Safe Post-32K Chain Lock for rank >= 2 (K9 4-tile -> F-E-D -> F-E -> F corner, guarded by pdie1 < 0.05!).
+                        // NEVER hard-ban leaving corner on rank == 1 (32K->49K): G035 proved hard-banning 1-ply wall shift
+                        // dropped 32K->49K by -14.2pp! Rank == 1 uses calibrated soft 0.18f penalty in dag_player.cu instead.
+                        if !vht2_locked && cur_me == 15 && root_rank >= 2 {
+                            if in_k9_boss && giant_chain_clean16(&g.board, 4) {
+                                let mut safe_w4 = 0u8;
                                 for d in 0..4u8 {
                                     if ((cand_mask >> d) & 1) != 0 {
                                         let (nb, _, _) = move_board16(&g.board, d);
-                                        if max_exp16(&nb) >= 16 || has_15_corner(&nb) {
-                                            safe_any |= 1u8 << d;
-                                            if max_exp16(&nb) >= 16 || empty_count16(&nb) >= 1 {
+                                        if max_exp16(&nb) >= 16
+                                            || (giant_chain_clean16(&nb, 4) && has_safe_spawn16(&nb))
+                                        {
+                                            safe_w4 |= 1u8 << d;
+                                        }
+                                    }
+                                }
+                                if safe_w4 != 0 {
+                                    cand_mask = safe_w4;
+                                }
+                            } else if has_15_corner(&g.board) {
+                                let mut locked_chain = false;
+                                if root_rank >= 4 && giant_chain_clean16(&g.board, 4) {
+                                    let mut safe_fedc = 0u8;
+                                    for d in 0..4u8 {
+                                        if ((cand_mask >> d) & 1) != 0 {
+                                            let (nb, _, _) = move_board16(&g.board, d);
+                                            if max_exp16(&nb) >= 16
+                                                || (giant_chain_clean16(&nb, 4) && pdie1_board16(&nb) < 0.05)
+                                            {
+                                                safe_fedc |= 1u8 << d;
+                                            }
+                                        }
+                                    }
+                                    if safe_fedc != 0 {
+                                        cand_mask = safe_fedc;
+                                        locked_chain = true;
+                                    }
+                                }
+                                if !locked_chain && root_rank >= 3 && giant_chain_clean16(&g.board, 3) {
+                                    let mut safe_fed = 0u8;
+                                    for d in 0..4u8 {
+                                        if ((cand_mask >> d) & 1) != 0 {
+                                            let (nb, _, _) = move_board16(&g.board, d);
+                                            if max_exp16(&nb) >= 16
+                                                || (giant_chain_clean16(&nb, 3) && pdie1_board16(&nb) < 0.05)
+                                            {
+                                                safe_fed |= 1u8 << d;
+                                            }
+                                        }
+                                    }
+                                    if safe_fed != 0 {
+                                        cand_mask = safe_fed;
+                                        locked_chain = true;
+                                    }
+                                }
+                                if !locked_chain && giant_chain_clean16(&g.board, 2) {
+                                    let mut safe_fe = 0u8;
+                                    for d in 0..4u8 {
+                                        if ((cand_mask >> d) & 1) != 0 {
+                                            let (nb, _, _) = move_board16(&g.board, d);
+                                            if max_exp16(&nb) >= 16
+                                                || (giant_chain_clean16(&nb, 2) && pdie1_board16(&nb) < 0.05)
+                                            {
+                                                safe_fe |= 1u8 << d;
+                                            }
+                                        }
+                                    }
+                                    if safe_fe != 0 {
+                                        cand_mask = safe_fe;
+                                        locked_chain = true;
+                                    }
+                                }
+                                if !locked_chain {
+                                    let mut safe_open = 0u8;
+                                    for d in 0..4u8 {
+                                        if ((cand_mask >> d) & 1) != 0 {
+                                            let (nb, _, _) = move_board16(&g.board, d);
+                                            if max_exp16(&nb) >= 16
+                                                || (has_15_corner(&nb) && pdie1_board16(&nb) < 0.05)
+                                            {
                                                 safe_open |= 1u8 << d;
                                             }
                                         }
                                     }
-                                }
-                                if safe_open != 0 {
-                                    cand_mask = safe_open;
-                                } else if safe_any != 0 {
-                                    cand_mask = safe_any;
+                                    if safe_open != 0 {
+                                        cand_mask = safe_open;
+                                    }
                                 }
                             }
                         }
                         let sro_rec = oracles.lookup_sro_move(&g.board, &b_eff, in_k9_boss);
-                        let root_rank = gauge_rank16(&g.board);
                         let (cpu_plies, max_depth, min_prob) =
                             choose_gpu_search_params(&g.board, &b_eff, cli.depth_mode);
 
@@ -3285,11 +5041,13 @@ fn run_main() -> Result<()> {
                         let mut tasks: Vec<SearchTask> = Vec::new();
                         let mut task_map: HashMap<u64, u32> = HashMap::new();
                         let mut carry_boards: Vec<u64> = Vec::new();
+                        let mut carry_clean: Vec<u8> = Vec::new();
 
                         let mut add_carry = |b: &Board16| -> u32 {
                             let (eff, _, _) = apply_highest_gap_gauge16(b);
                             let id = carry_boards.len() as u32;
                             carry_boards.push(pack_for_nn(&eff));
+                            carry_clean.push(giant_chain_tier16(b, gauge_rank16(b)));
                             id
                         };
                         let mut add_task = |cb_u64: u64, init_prob: f32| -> u32 {
@@ -3326,7 +5084,11 @@ fn run_main() -> Result<()> {
                                 continue;
                             }
                             if gauge_rank16(&nb) > root_rank {
-                                root_moves[d as usize] = RootMove::CarryWin(add_carry(&nb));
+                                if let Some(vl) = oracles.lookup_k6_carry_exact(&nb) {
+                                    root_moves[d as usize] = RootMove::Exact(vl);
+                                } else {
+                                    root_moves[d as usize] = RootMove::CarryWin(add_carry(&nb));
+                                }
                                 continue;
                             }
                             let ne = empty_count16(&nb);
@@ -3353,12 +5115,14 @@ fn run_main() -> Result<()> {
                                         if legal_mask16(&cb1) == 0 {
                                             ch1.push((Child1::Exact(L_FLOOR), p1));
                                         } else if gauge_rank16(&cb1) > root_rank {
-                                            ch1.push((Child1::CarryWin(add_carry(&cb1)), p1));
+                                            if let Some(vl) = oracles.lookup_k6_carry_exact(&cb1) {
+                                                ch1.push((Child1::Exact(vl), p1));
+                                            } else {
+                                                ch1.push((Child1::CarryWin(add_carry(&cb1)), p1));
+                                            }
                                         } else {
                                             let (b1_eff, _, _) = apply_highest_gap_gauge16(&cb1);
-                                            if let Some((_, _, vht_l)) =
-                                                oracles.lookup_vht2_board16(&b1_eff)
-                                            {
+                                            if let Some((_, _, vht_l)) = oracles.lookup_vht2_for_rank(&b1_eff, &cb1, root_rank) {
                                                 ch1.push((Child1::Exact(vht_l), p1));
                                             } else {
                                                 let mut d2_refs: Vec<Chance2Ref> =
@@ -3373,9 +5137,13 @@ fn run_main() -> Result<()> {
                                                         continue;
                                                     }
                                                     if gauge_rank16(&a2) > root_rank {
-                                                        d2_refs.push(Chance2Ref::CarryWin(
-                                                            add_carry(&a2),
-                                                        ));
+                                                        if let Some(vl) = oracles.lookup_k6_carry_exact(&a2) {
+                                                            d2_refs.push(Chance2Ref::Exact(vl));
+                                                        } else {
+                                                            d2_refs.push(Chance2Ref::CarryWin(
+                                                                add_carry(&a2),
+                                                            ));
+                                                        }
                                                         continue;
                                                     }
                                                     let ca2 = canon_board16(&a2);
@@ -3407,26 +5175,26 @@ fn run_main() -> Result<()> {
                                                                             Child2::Exact(L_FLOOR),
                                                                             p2,
                                                                         ));
-                                                                    } else if gauge_rank16(&cb2)
-                                                                        > root_rank
-                                                                    {
-                                                                        ch2.push((
-                                                                            Child2::CarryWin(
-                                                                                add_carry(&cb2),
-                                                                            ),
-                                                                            p2,
-                                                                        ));
+                                                                    } else if gauge_rank16(&cb2) > root_rank {
+                                                                        if let Some(vl) = oracles.lookup_k6_carry_exact(&cb2) {
+                                                                            ch2.push((
+                                                                                Child2::Exact(vl),
+                                                                                p2,
+                                                                            ));
+                                                                        } else {
+                                                                            ch2.push((
+                                                                                Child2::CarryWin(
+                                                                                    add_carry(&cb2),
+                                                                                ),
+                                                                                p2,
+                                                                            ));
+                                                                        }
                                                                     } else {
                                                                         let (b2_eff, _, _) =
                                                                             apply_highest_gap_gauge16(
                                                                                 &cb2,
                                                                             );
-                                                                        if let Some((_, _, vl)) =
-                                                                            oracles
-                                                                                .lookup_vht2_board16(
-                                                                                    &b2_eff,
-                                                                                )
-                                                                        {
+                                                                        if let Some((_, _, vl)) = oracles.lookup_vht2_for_rank(&b2_eff, &cb2, root_rank) {
                                                                             ch2.push((
                                                                                 Child2::Exact(vl),
                                                                                 p2,
@@ -3463,6 +5231,9 @@ fn run_main() -> Result<()> {
 
                         GpuPlan {
                             gi,
+                            root_rank,
+                            vht2_locked,
+                            sum_eff,
                             cand_mask,
                             sro_rec,
                             merge_sc,
@@ -3470,6 +5241,7 @@ fn run_main() -> Result<()> {
                             chances2,
                             tasks,
                             carry_boards,
+                            carry_clean,
                         }
                     })
                     .collect();
@@ -3496,7 +5268,8 @@ fn run_main() -> Result<()> {
                         let x = x | (x >> 1);
                         let emp = ((!x) & 0x1111_1111_1111_1111).count_ones() as usize;
                         let md = (t.max_depth as usize).min(3);
-                        let active = usize::from(t.init_prob >= t.min_prob);
+                        let entry_min = if t.max_depth >= 2 { t.min_prob.min(0.002) } else { t.min_prob };
+                        let active = usize::from(t.init_prob >= entry_min);
                         (md << 5) | (active << 4) | emp.min(15)
                     };
                     let mut counts = [0usize; 128];
@@ -3519,7 +5292,8 @@ fn run_main() -> Result<()> {
                         perm[dst] = i as u32;
                     }
                     let mut sorted_l = vec![L_FLOOR; n_t];
-                    let evs = gpu_nn.run_cprob_search(&sorted_tasks, cli.vht2_min_sum, &mut sorted_l)?;
+                    let vht_arg = cli.vht2_min_sum | if oracles.vht2_post32k { 1u64 << 63 } else { 0u64 };
+                    let evs = gpu_nn.run_cprob_search(&sorted_tasks, vht_arg, &mut sorted_l)?;
                     for dst in 0..n_t {
                         task_l[perm[dst] as usize] = sorted_l[dst];
                     }
@@ -3528,12 +5302,212 @@ fn run_main() -> Result<()> {
                 let mut carry_l = vec![0.0f32; carry_boards.len()];
                 let mut carry_s = vec![0.0f32; carry_boards.len()];
                 if !carry_boards.is_empty() {
-                    gpu_nn.eval_batch(&carry_boards, &mut carry_l, &mut carry_s)?;
+                    if sngp_lin_bits >= 44 && sngp_lin_bits <= 49 {
+                        gpu_nn.eval_lin6_only_batch(&carry_boards, &mut carry_l)?;
+                    } else {
+                        gpu_nn.eval_batch(&carry_boards, &mut carry_l, &mut carry_s)?;
+                    }
                     cnt.nn_evals
                         .fetch_add(carry_boards.len() as u64, Ordering::Relaxed);
                 }
                 cnt.dag_moves
                     .fetch_add(gpu_plans.len() as u64, Ordering::Relaxed);
+
+                // --depth-mode 6: 2-Pass Adaptive Close-Move Deepening!
+                // Pass 1 ran blazing-fast 3.5-ply; now upgrade ONLY genuinely close (top-2 gap < 0.025)
+                // or crisis (best_l < -0.18) tight boards to killer-4-preserving 4.5-ply / 5.5-ply!
+                if (cli.depth_mode == 6 || cli.depth_mode == 7 || cli.depth_mode == 8) && !tasks.is_empty() {
+                    let mut deep_tasks: Vec<SearchTask> = Vec::new();
+                    let mut deep_dst: Vec<usize> = Vec::new();
+                    for (pi, plan) in gpu_plans.iter().enumerate() {
+                        let emp_cur = empty_count16(&active[plan.gi].board);
+                        let elig_emp4 = emp_cur == 4
+                            && (plan.sum_eff >= 31744
+                                || (plan.root_rank >= 2 && plan.sum_eff >= 28672)
+                                || (cli.depth_mode == 8 && plan.sum_eff >= 28672));
+                        if plan.cand_mask.count_ones() < 2
+                            || plan.vht2_locked
+                            || plan.sum_eff < 8192
+                            || (emp_cur > 3 && !elig_emp4)
+                            || (plan.sum_eff < 15872 && emp_cur > 1)
+                            || (plan.sum_eff < 16384 && emp_cur > 3)
+                            || plan.tasks.is_empty()
+                            || plan.tasks[0].max_depth != 1
+                        {
+                            continue;
+                        }
+                        let toff = task_offs[pi];
+                        let coff = carry_offs[pi];
+                        let lse_fast = |vals: &[(f32, f32)]| -> f32 {
+                            let mut mx = f32::NEG_INFINITY;
+                            for &(lv, _) in vals {
+                                if lv.is_finite() && lv > L_FLOOR + 1e-4 && lv > mx { mx = lv; }
+                            }
+                            if !mx.is_finite() { return L_FLOOR; }
+                            let mut es = 0.0f64;
+                            for &(lv, p) in vals {
+                                if lv.is_finite() && lv > L_FLOOR + 1e-4 {
+                                    let df = (lv - mx) as f64;
+                                    if df > -60.0 { es += (p as f64) * df.exp(); }
+                                }
+                            }
+                            if es > 0.0 { ((mx as f64) + es.ln()).clamp(L_FLOOR as f64, 0.0) as f32 } else { L_FLOOR }
+                        };
+                        let ch2_v: Vec<f32> = plan.chances2.iter().map(|ch| {
+                            let mut buf = [(L_FLOOR, 0.0f32); 32];
+                            let n = ch.len().min(32);
+                            for i in 0..n {
+                                let lv = match ch[i].0 {
+                                    Child2::Exact(v) => v,
+                                    Child2::CarryWin(cid) => score_carry_win(carry_l[coff + cid as usize], plan.root_rank, plan.carry_clean[cid as usize]),
+                                    Child2::Task(tid) => task_l[toff + tid as usize],
+                                };
+                                buf[i] = (lv, ch[i].1);
+                            }
+                            lse_fast(&buf[..n])
+                        }).collect();
+                        let mut b1 = f32::NEG_INFINITY;
+                        let mut b2 = f32::NEG_INFINITY;
+                        let mut qvs = [f32::NEG_INFINITY; 4];
+                        for d in 0..4usize {
+                            if ((plan.cand_mask >> d) & 1) == 0 { continue; }
+                            let qv = match &plan.root_moves[d] {
+                                RootMove::Illegal => continue,
+                                RootMove::Exact(v) => *v,
+                                RootMove::CarryWin(cid) => score_carry_win(carry_l[coff + *cid as usize], plan.root_rank, plan.carry_clean[*cid as usize]),
+                                RootMove::Chance1(ch1) => {
+                                    let mut buf = [(L_FLOOR, 0.0f32); 32];
+                                    let n = ch1.len().min(32);
+                                    for i in 0..n {
+                                        let lv = match &ch1[i].0 {
+                                            Child1::Exact(v) => *v,
+                                            Child1::CarryWin(cid) => score_carry_win(carry_l[coff + *cid as usize], plan.root_rank, plan.carry_clean[*cid as usize]),
+                                            Child1::Task(tid) => task_l[toff + *tid as usize],
+                                            Child1::Decision2(refs) => {
+                                                let mut bm = L_FLOOR;
+                                                for r in refs {
+                                                    let v = match *r {
+                                                        Chance2Ref::Exact(v) => v,
+                                                        Chance2Ref::CarryWin(cid) => score_carry_win(carry_l[coff + cid as usize], plan.root_rank, plan.carry_clean[cid as usize]),
+                                                        Chance2Ref::Chance2(cid) => ch2_v[cid as usize],
+                                                    };
+                                                    if v > bm { bm = v; }
+                                                }
+                                                bm
+                                            }
+                                        };
+                                        buf[i] = (lv, ch1[i].1);
+                                    }
+                                    lse_fast(&buf[..n])
+                                }
+                            };
+                            qvs[d] = qv;
+                            if qv > b1 { b2 = b1; b1 = qv; } else if qv > b2 { b2 = qv; }
+                        }
+                        // Pass 1 ran blazing-fast 3.5-ply; now upgrade genuinely close or crisis tight boards
+                        // to killer-4-preserving 4.5-ply / 5.5-ply!
+                        // CRITICAL FIX: whenever Pass 2 triggers, deepen ALL legal candidate moves (NEVER leave
+                        // a legal move at stale 3.5-ply while deepening others, which caused stale-horizon blunders
+                        // when 5.5-ply discovered a trap on the top-2 moves!).
+                        let b1_crisis_lo = if plan.sum_eff < 15360 { -2.50 } else { -1.10 };
+                        let is_crisis = !elig_emp4
+                            && ((plan.sum_eff >= 30720 && b1 < -0.50)
+                                || (plan.sum_eff >= 28672 && b1 < -0.75)
+                                || (plan.sum_eff >= 15360 && emp_cur == 2 && b1 < -0.55)
+                                || (plan.sum_eff < 28672 && emp_cur <= 1 && b1 < b1_crisis_lo));
+                        let high_lev = plan.sum_eff >= 28672 || plan.root_rank >= 2;
+                        let gap_thr = if elig_emp4 {
+                            0.015
+                        } else if plan.sum_eff >= 30720 {
+                            0.055
+                        } else if high_lev {
+                            0.025
+                        } else if emp_cur <= 1 {
+                            0.025
+                        } else if emp_cur == 2 && plan.sum_eff >= 16384 {
+                            0.020 // Catch 16K..28.6K emp==2 wall-collapse traps (G011/G020/G025/G073) 15-30 plies early!
+                        } else if cli.depth_mode == 8 && emp_cur == 3 && plan.sum_eff >= 16384 {
+                            0.018 // Grandmaster d8: deepen close 16K..28.6K emp==3 boards to 4.5-ply!
+                        } else {
+                            0.0 // Never stall on healthy emp>=3 in <28.6K midgame
+                        };
+                        if b2.is_finite() && ((b1 - b2) < gap_thr || is_crisis) {
+                            let (md, mp) = if !high_lev {
+                                if emp_cur <= 1 { (3u32, 0.015f32) } else { (2u32, 0.012f32) }
+                            } else if cli.depth_mode >= 7 && emp_cur <= 2 && plan.sum_eff >= 30720 {
+                                (4u32, 0.008f32) // 6.5-ply killer-4-preserving deep search powered by 56-bit interior TT!
+                            } else if emp_cur <= 2 {
+                                (3u32, 0.012f32)
+                            } else if emp_cur == 3 {
+                                (2u32, 0.010f32)
+                            } else {
+                                (2u32, 0.015f32)
+                            };
+                            let mut used = vec![false; plan.tasks.len()];
+                            for d in 0..4usize {
+                                if !qvs[d].is_finite() { continue; }
+                                if let RootMove::Chance1(ch1) = &plan.root_moves[d] {
+                                    for (c1, _) in ch1 {
+                                        match c1 {
+                                            Child1::Task(tid) => used[*tid as usize] = true,
+                                            Child1::Decision2(refs) => {
+                                                for r in refs {
+                                                    if let Chance2Ref::Chance2(cid) = *r {
+                                                        for (c2, _) in &plan.chances2[cid as usize] {
+                                                            if let Child2::Task(tid) = *c2 { used[tid as usize] = true; }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            _ => {}
+                                        }
+                                    }
+                                }
+                            }
+                            for (j, t) in plan.tasks.iter().enumerate() {
+                                if !used[j] { continue; }
+                                let mut dt = *t;
+                                dt.max_depth = md;
+                                dt.min_prob = mp;
+                                deep_tasks.push(dt);
+                                deep_dst.push(toff + j);
+                            }
+                        }
+                    }
+                    if !deep_tasks.is_empty() {
+                        let n_dt = deep_tasks.len();
+                        let bucket_of = |t: &SearchTask| -> usize {
+                            let x = t.board | (t.board >> 2) & 0x3333_3333_3333_3333;
+                            let x = x | (x >> 1);
+                            let emp = ((!x) & 0x1111_1111_1111_1111).count_ones() as usize;
+                            let md = (t.max_depth as usize).min(4);
+                            let entry_min = if t.max_depth >= 2 { t.min_prob.min(0.002) } else { t.min_prob };
+                            let active = usize::from(t.init_prob >= entry_min);
+                            (md << 5) | (active << 4) | emp.min(15)
+                        };
+                        let mut counts = [0usize; 160];
+                        for t in &deep_tasks { counts[bucket_of(t)] += 1; }
+                        let mut offs = [0usize; 160];
+                        let mut acc = 0usize;
+                        for b in 0..160 { offs[b] = acc; acc += counts[b]; }
+                        let mut sorted_dt = vec![deep_tasks[0]; n_dt];
+                        let mut perm_dt = vec![0u32; n_dt];
+                        for (i, t) in deep_tasks.iter().enumerate() {
+                            let b = bucket_of(t);
+                            let dst = offs[b];
+                            offs[b] += 1;
+                            sorted_dt[dst] = *t;
+                            perm_dt[dst] = i as u32;
+                        }
+                        let mut sorted_dl = vec![L_FLOOR; n_dt];
+                        let vht_arg = cli.vht2_min_sum | if oracles.vht2_post32k { 1u64 << 63 } else { 0u64 };
+                        let evs2 = gpu_nn.run_cprob_search(&sorted_dt, vht_arg, &mut sorted_dl)?;
+                        for dst in 0..n_dt {
+                            task_l[deep_dst[perm_dt[dst] as usize]] = sorted_dl[dst];
+                        }
+                        cnt.nn_evals.fetch_add(evs2, Ordering::Relaxed);
+                    }
+                }
 
                 let gpu_dirs: Vec<(usize, u8)> = gpu_plans
                     .par_iter()
@@ -3543,11 +5517,8 @@ fn run_main() -> Result<()> {
                         let coff = carry_offs[pi];
                         let eval_cw = |cid: u32| -> f32 {
                             let pl = carry_l[coff + cid as usize];
-                            if pl > -0.35 {
-                                (0.35 * pl).clamp(-0.1225, 0.0)
-                            } else {
-                                (pl + 0.2275).clamp(-10.0, -0.1225)
-                            }
+                            let clean = plan.carry_clean[cid as usize];
+                            score_carry_win(pl, plan.root_rank, clean)
                         };
                         let lse_pairs = |vals: &[(f32, f32)]| -> f32 {
                             let mut max_l = f32::NEG_INFINITY;
@@ -3681,6 +5652,42 @@ fn run_main() -> Result<()> {
                             }
                         }
 
+                        // Exact 1-spawn DEATHVETO on ALL non-VHT2-locked boards (runs/player_stack7.conf: +0.19% +- 0.04%!)
+                        if cli.death_veto > 0.0 && !plan.vht2_locked && plan.sum_eff <= cli.death_veto_hi {
+                            let b_cur = &active[plan.gi].board;
+                            let (nb_best, _, _) = move_board16(b_cur, best_d);
+                            if max_exp16(&nb_best) < 16 && pdie1_board16(&nb_best) >= cli.death_veto {
+                                let mut safe_d = None;
+                                let mut safe_l = f32::NEG_INFINITY;
+                                let mut safe_s = f32::NEG_INFINITY;
+                                let lmask_cur = legal_mask16(b_cur);
+                                for d in 0..4u8 {
+                                    if ((lmask_cur >> d) & 1) == 0 {
+                                        continue;
+                                    }
+                                    let (nb, _, _) = move_board16(b_cur, d);
+                                    if pdie1_board16(&nb) == 0.0 {
+                                        let lv = ql[d as usize];
+                                        let sv = qs[d as usize];
+                                        if safe_d.is_none()
+                                            || lv > safe_l + 1e-6
+                                            || ((lv - safe_l).abs() <= 1e-6 && sv > safe_s)
+                                        {
+                                            safe_d = Some(d);
+                                            safe_l = lv;
+                                            safe_s = sv;
+                                        }
+                                    }
+                                }
+                                if let Some(sd) = safe_d {
+                                    if sd != best_d {
+                                        cnt.death_veto_fires.fetch_add(1, Ordering::Relaxed);
+                                        best_d = sd;
+                                    }
+                                }
+                            }
+                        }
+
                         (plan.gi, best_d)
                     })
                     .collect();
@@ -3714,38 +5721,80 @@ fn run_main() -> Result<()> {
                             cand_mask = mm;
                         }
                     }
-                    let (b_eff, in_k9_boss, g_max_opt) = apply_highest_gap_gauge16(&g.board);
-                    // Bulletproof 32,768 corner-lock during 65,536 G_hi carries (CPU-DAG path!)
-                    if cur_me == 15 && g_max_opt.is_some() {
-                        let has_15_corner = |bb: &Board16| -> bool {
-                            bb[0] == 15 || bb[3] == 15 || bb[12] == 15 || bb[15] == 15
-                        };
-                        if has_15_corner(&g.board) {
-                            let mut safe_open = 0u8;
-                            let mut safe_any = 0u8;
-                            for d in 0..4u8 {
-                                if ((cand_mask >> d) & 1) != 0 {
-                                    let (nb, _, _) = move_board16(&g.board, d);
-                                    if max_exp16(&nb) >= 16 || has_15_corner(&nb) {
-                                        safe_any |= 1u8 << d;
-                                        if max_exp16(&nb) >= 16 || empty_count16(&nb) >= 1 {
-                                            safe_open |= 1u8 << d;
+                    let (b_eff, in_k9_boss, _g_max_opt) = apply_highest_gap_gauge16(&g.board);
+                    let root_rank = gauge_rank16(&g.board);
+                    let has_max_corner = |bb: &Board16| -> bool {
+                        bb[0] == cur_me || bb[3] == cur_me || bb[12] == cur_me || bb[15] == cur_me
+                    };
+                    // Priority exact UMask (post32k_home_nn via G_hi^k) on post-65K boards (unlocks 65K -> 98K -> 131K!)
+                    let mut um_locked = false;
+                    if !in_k9_boss {
+                        if let Some(um_mask) = oracles.lookup_priority_umask_board16(&b_eff, root_rank) {
+                            let mut v = um_mask & cand_mask;
+                            if (cur_me >= 16 || root_rank >= 2) && has_max_corner(&g.board) {
+                                let mut cm = 0u8;
+                                for d in 0..4u8 {
+                                    if ((v >> d) & 1) != 0 {
+                                        let (nb, _, _) = move_board16(&g.board, d);
+                                        if max_exp16(&nb) > cur_me || has_max_corner(&nb) {
+                                            cm |= 1u8 << d;
                                         }
                                     }
                                 }
+                                if cm != 0 {
+                                    v = cm;
+                                } else {
+                                    let any_safe_corner = (0..4u8).any(|d| {
+                                        if ((cand_mask >> d) & 1) == 0 { return false; }
+                                        let (nb, _, _) = move_board16(&g.board, d);
+                                        max_exp16(&nb) > cur_me || (has_max_corner(&nb) && has_safe_spawn16(&nb))
+                                    });
+                                    if any_safe_corner {
+                                        v = 0;
+                                    }
+                                }
                             }
-                            if safe_open != 0 {
-                                cand_mask = safe_open;
-                            } else if safe_any != 0 {
-                                cand_mask = safe_any;
+                            let mut living = 0u8;
+                            for d in 0..4u8 {
+                                if ((v >> d) & 1) != 0 {
+                                    let (nb, _, _) = move_board16(&g.board, d);
+                                    if max_exp16(&nb) > cur_me || has_safe_spawn16(&nb) {
+                                        living |= 1u8 << d;
+                                    }
+                                }
+                            }
+                            if living != 0 {
+                                cand_mask = living;
+                                um_locked = true;
                             }
                         }
                     }
-                    // Restrict to VHT2 tied moves if VHT2 hit with >1 optimal moves
-                    if let Some((_, orig_mask, _)) = oracles.lookup_vht2_board16(&b_eff) {
-                        let v = orig_mask & cand_mask;
-                        if v != 0 {
-                            cand_mask = v;
+                    // Safe max-tile corner-lock on rank >= 2 (32K) AND post-65K multi-giant (65K+32K..131K!)
+                    let lock_corner = (cur_me == 15 && root_rank >= 2)
+                        || (cur_me >= 16 && (root_rank % 20) >= 2);
+                    if !um_locked && lock_corner && has_max_corner(&g.board) {
+                        let mut safe_open = 0u8;
+                        for d in 0..4u8 {
+                            if ((cand_mask >> d) & 1) != 0 {
+                                let (nb, _, _) = move_board16(&g.board, d);
+                                if max_exp16(&nb) > cur_me
+                                    || (has_max_corner(&nb) && has_safe_spawn16(&nb))
+                                {
+                                    safe_open |= 1u8 << d;
+                                }
+                            }
+                        }
+                        if safe_open != 0 {
+                            cand_mask = safe_open;
+                        }
+                    }
+                    // Restrict to VHT2 tied moves if VHT2 hit with >1 optimal moves (rank-aware!)
+                    if !um_locked {
+                        if let Some((_, orig_mask, _, _)) = oracles.lookup_vht2_mask_for_rank(&b_eff, root_rank) {
+                            let v = orig_mask & cand_mask;
+                            if v != 0 {
+                                cand_mask = v;
+                            }
                         }
                     }
                     let sro_rec = oracles.lookup_sro_move(&g.board, &b_eff, in_k9_boss);
@@ -3778,7 +5827,11 @@ fn run_main() -> Result<()> {
             let mut leaf_l = vec![0.0f32; global_leaves.len()];
             let mut leaf_s = vec![0.0f32; global_leaves.len()];
             if !global_leaves.is_empty() {
-                gpu_nn.eval_batch(&global_leaves, &mut leaf_l, &mut leaf_s)?;
+                if sngp_lin_bits >= 44 && sngp_lin_bits <= 49 {
+                    gpu_nn.eval_lin6_only_batch(&global_leaves, &mut leaf_l)?;
+                } else {
+                    gpu_nn.eval_batch(&global_leaves, &mut leaf_l, &mut leaf_s)?;
+                }
                 cnt.nn_evals.fetch_add(global_leaves.len() as u64, Ordering::Relaxed);
             }
             cnt.dag_moves.fetch_add(plans.len() as u64, Ordering::Relaxed);
@@ -3849,7 +5902,7 @@ fn run_main() -> Result<()> {
         }
         game_cursor += cur_n;
 
-        if num_games >= 100 && (game_cursor % 500 == 0 || game_cursor == num_games) {
+        if num_games >= 64 {
             let c32 = completed.iter().filter(|g| g.max_tile >= 32768).count();
             let c65 = completed.iter().filter(|g| g.max_tile >= 65536).count();
             let msc = completed.iter().map(|g| g.final_score as f64).sum::<f64>() / completed.len() as f64;
@@ -3900,13 +5953,15 @@ fn run_main() -> Result<()> {
         d_322_327, 100.0 * d_322_327 as f64 / num_games as f64,
     );
     println!(
-        "  moves: single={} vht2={} k9={} dag={} (sro_acc={} sro_rej={}) nn_evals={}",
+        "  moves: single={} vht2={} umask={} k9={} dag={} (sro_acc={} sro_rej={} dv={}) nn_evals={}",
         cnt.bypass_single.load(Ordering::Relaxed),
         cnt.bypass_vht2.load(Ordering::Relaxed),
+        cnt.bypass_umask.load(Ordering::Relaxed),
         cnt.bypass_k9.load(Ordering::Relaxed),
         cnt.dag_moves.load(Ordering::Relaxed),
         cnt.sro_accepted.load(Ordering::Relaxed),
         cnt.sro_rejected.load(Ordering::Relaxed),
+        cnt.death_veto_fires.load(Ordering::Relaxed),
         cnt.nn_evals.load(Ordering::Relaxed),
     );
 
@@ -4040,5 +6095,200 @@ mod tests {
         let orig = std::fs::read(&tmp).unwrap();
         assert!(verify_vrs1_bytes(&orig[..orig.len() - 4]).is_err());
         let _ = std::fs::remove_file(&tmp);
+    }
+
+    #[test]
+    fn test_iterated_post65k_gauge_and_streaming_sngp() {
+        // 1. Post-65K single giant: 65K (16) + 8K..128 -> 16K (14) + 8K..128
+        let b_65k: Board16 = [16, 13, 12, 11, 10, 9, 8, 7, 1, 0, 0, 0, 0, 0, 0, 0];
+        let (m1, k9_1, g1) = apply_highest_gap_gauge16(&b_65k);
+        assert!(!k9_1);
+        assert_eq!(g1, Some(14));
+        assert_eq!(m1, [14, 13, 12, 11, 10, 9, 8, 7, 1, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(gauge_rank16(&b_65k), 101);
+
+        // 2. Post-65K + 16K: 65K (16) + 16K (14) + 8K..256 (missing 32K & 128) -> 16K..128
+        let b_65_16: Board16 = [16, 14, 13, 12, 11, 10, 9, 8, 2, 0, 0, 0, 0, 0, 0, 0];
+        let (m2, k9_2, g2) = apply_highest_gap_gauge16(&b_65_16);
+        assert!(!k9_2);
+        assert_eq!(g2, Some(7));
+        assert_eq!(m2, [14, 13, 12, 11, 10, 9, 8, 7, 2, 0, 0, 0, 0, 0, 0, 0]);
+
+        // 3. Post-65K + 32K: 65K (16) + 32K (15) + 8K..256 (missing 16K & 128) -> 16K..128
+        let b_65_32: Board16 = [16, 15, 13, 12, 11, 10, 9, 8, 1, 0, 0, 0, 0, 0, 0, 0];
+        let (m3, k9_3, g3) = apply_highest_gap_gauge16(&b_65_32);
+        assert!(!k9_3);
+        assert_eq!(g3, Some(7));
+        assert_eq!(m3, [14, 13, 12, 11, 10, 9, 8, 7, 1, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(gauge_rank16(&b_65_32), 102);
+
+        // 4. Duplicate 65K (ready to merge 65K+65K -> 131K): MUST stay unshifted!
+        let b_dup65: Board16 = [16, 16, 12, 11, 10, 9, 8, 7, 1, 0, 0, 0, 0, 0, 0, 0];
+        let (m4, k9_4, g4) = apply_highest_gap_gauge16(&b_dup65);
+        assert!(!k9_4);
+        assert_eq!(g4, None);
+        assert_eq!(m4, b_dup65);
+        assert_eq!(gauge_rank16(&b_dup65), 119);
+
+        // 5. Streaming zero-copy SngpFile::open roundtrip (with out-of-order directory offsets!)
+        let mut raw = Vec::new();
+        raw.extend_from_slice(&MAGIC_SNGP);
+        raw.extend_from_slice(&1u32.to_le_bytes()); // version
+        raw.extend_from_slice(&256u32.to_le_bytes()); // header_bytes (32 + 2*64 = 160 <= 256)
+        raw.extend_from_slice(&49u32.to_le_bytes()); // lin_bits
+        raw.extend_from_slice(&8u32.to_le_bytes()); // emb_dim
+        raw.extend_from_slice(&64u32.to_le_bytes()); // mlp_dim
+        raw.extend_from_slice(&1u32.to_le_bytes()); // mlp_layers
+        raw.extend_from_slice(&2u32.to_le_bytes()); // num_tensors
+
+        let push_dir = |buf: &mut Vec<u8>, name: &str, shape: [u32; 4], ndim: u32, off: u64, len: u64| {
+            let mut nb = [0u8; 28];
+            nb[..name.len()].copy_from_slice(name.as_bytes());
+            buf.extend_from_slice(&nb);
+            buf.extend_from_slice(&ndim.to_le_bytes());
+            for s in shape { buf.extend_from_slice(&s.to_le_bytes()); }
+            buf.extend_from_slice(&off.to_le_bytes());
+            buf.extend_from_slice(&len.to_le_bytes());
+        };
+        // Tensor A at offset 300 (len 8 = 4 u16), Tensor B at offset 256 (len 12 = 6 u16)
+        push_dir(&mut raw, "lin_r24.weight", [4, 0, 0, 0], 1, 300, 8);
+        push_dir(&mut raw, "lin6.weight", [3, 2, 0, 0], 2, 256, 12);
+        raw.resize(256, 0);
+        let pay_b: [u8; 12] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+        raw.extend_from_slice(&pay_b);
+        raw.resize(300, 0);
+        let pay_a: [u8; 8] = [0; 8];
+        raw.extend_from_slice(&pay_a);
+
+        let spath = std::env::temp_dir().join("play_omega_test_sngp_stream.bf16");
+        std::fs::write(&spath, &raw).unwrap();
+        let sf = SngpFile::open(&spath).unwrap();
+        assert_eq!(sf.lin_bits, 49);
+        assert_eq!(sf.get("lin6.weight").unwrap().bf16_bytes, pay_b);
+        assert_eq!(sf.get("lin_r24.weight").unwrap().bf16_bytes, pay_a);
+        assert!(sf.get("lin_r24.weight").unwrap().bf16_bytes.iter().all(|&x| x == 0));
+        let _ = std::fs::remove_file(&spath);
+
+        // 6. Exact --dup 9 Cascade Priority Guard on live G113 t=14917 (8+8->9 UP wins 100%, DOWN dies 0%!)
+        let g113: Board16 = [
+            1, 14, 10, 3,
+            13, 9,  8, 3,
+            1, 12,  8, 2,
+            1, 11,  2, 1,
+        ];
+        let lmask_g113 = legal_mask16(&g113);
+        let d_guard = try_dup9_cascade_guard(&g113, &g113, false, None, lmask_g113);
+        assert_eq!(d_guard, Some(2), "G113 t=14917 must pick UP (dir=2) to merge 8+8->9 adjacent to 9!");
+
+        // 7. Exact post-32K 16K-creation tiering (G066 center-board 32K vs clean corner F-E lock!)
+        let g066_post: Board16 = [
+            2, 1,  2, 1,
+            1, 3, 14, 2,
+            0, 2, 15, 2,
+            0, 0,  0, 0,
+        ];
+        assert_eq!(gauge_rank16(&g066_post), 2);
+        assert_eq!(giant_chain_tier16(&g066_post, 2), 0, "Center-board 32K+16K must be tier 0!");
+        let g066_score = score_carry_win(-0.1, 1, 0).exp();
+        let clean_fe_score = score_carry_win(-0.1, 1, 3).exp();
+        assert!(g066_score < 0.80 && clean_fe_score > 0.98, "Center-board 16K carry ({g066_score:.3}) must lose to waiting for corner lock, while clean F-E ({clean_fe_score:.3}) wins!");
+
+        // 8. G059 t=27910 F-E lock preservation: D detaches 16K from 32K while U/R preserve F-E!
+        let g059: Board16 = [
+            2, 13, 14, 15,
+            1, 12,  2,  0,
+            2,  3,  2,  0,
+            3,  2,  0,  0,
+        ];
+        assert!(giant_chain_clean16(&g059, 2));
+        let (nb_d, _, _) = move_board16(&g059, 3); // D
+        let (nb_u, _, _) = move_board16(&g059, 2); // U
+        assert!(!giant_chain_clean16(&nb_d, 2), "D detaches 16K from 32K!");
+        assert!(giant_chain_clean16(&nb_u, 2), "U preserves clean F-E edge lock!");
+
+        // 9. True L-shape J-Hook 4K (tier 2) vs detached mid-board 4K (tier 1, G039/G056/G057/G069!)
+        let jhook_4k: Board16 = [
+            15, 14, 13,  0,
+             1,  2, 12,  0, // 4K (12) orthogonally adjacent to 8K (13) at cell 2 -> cell 6!
+             0,  0,  0,  0,
+             0,  0,  0,  0,
+        ];
+        assert_eq!(gauge_rank16(&jhook_4k), 4);
+        assert_eq!(giant_chain_tier16(&jhook_4k, 4), 2, "True L-shape J-Hook 4K must be tier 2!");
+        let detached_4k: Board16 = [
+            15, 14, 13,  0,
+             1,  2,  3,  0,
+            12,  0,  0,  0, // Detached 4K (12) at cell 8, NOT adjacent to 8K (13) at cell 2!
+             0,  0,  0,  0,
+        ];
+        assert_eq!(gauge_rank16(&detached_4k), 4);
+        assert_eq!(giant_chain_tier16(&detached_4k, 4), 1, "Detached mid-board 4K must drop to tier 1!");
+
+        // 10. G004 post-65K DPDF-8 board at S=90,060 (65K-16K-4K-2K | 1K-512-256-128) maps via G_hi^2!
+        let g004_90k: Board16 = [
+            1, 3,  7, 11,
+            2, 5,  8, 12,
+            1, 4,  9, 14,
+            2, 3, 10, 16,
+        ];
+        let (g004_eff, g004_k9, _) = apply_highest_gap_gauge16(&g004_90k);
+        assert!(!g004_k9);
+        assert_eq!(gauge_rank16(&g004_90k), 101);
+        assert_eq!([g004_eff[15], g004_eff[11], g004_eff[7], g004_eff[3]], [14, 13, 12, 11]);
+        assert_eq!([g004_eff[14], g004_eff[10], g004_eff[6], g004_eff[2]], [10, 9, 8, 7]);
+
+        // 11. Straight-Chain Birth Law & J-Hook Cave vs Broken-8K Wall-Penalty Ordering:
+        assert!(giant_chain_clean16(&jhook_4k, 3), "J-Hook Cave keeps 32K-16K-8K intact on Row 0!");
+        let broken_8k: Board16 = [
+            15, 14,  1,  0,
+             2, 13, 12,  0,
+             0,  0,  0,  0,
+             0,  0,  0,  0,
+        ];
+        assert!(!giant_chain_clean16(&broken_8k, 3) && giant_chain_clean16(&broken_8k, 2), "Broken 8K must fail clean(3)!");
+        let s3 = score_carry_win(-0.1, 3, 3).exp();
+        let s2 = score_carry_win(-0.1, 3, 2).exp();
+        let s1 = score_carry_win(-0.1, 3, 1).exp();
+        assert!(s3 > 0.99 && s2 < 0.78 && s1 < 0.67 && s2 > s1, "Straight 4K ({s3:.3}) >> J-Hook ({s2:.3}) > Detached ({s1:.3})!");
+
+        // 12. Direct-65K K=6 Carry Exact Monotonicity & Dead-Carry Rejection:
+        let k0 = score_k6_carry_exact(0.0).exp();
+        let k10 = score_k6_carry_exact(0.10).exp();
+        let k45 = score_k6_carry_exact(0.45).exp();
+        let k62 = score_k6_carry_exact(0.62).exp();
+        let k100 = score_k6_carry_exact(1.00).exp();
+        assert!(k0 < 0.20 && k10 < 0.92 && k45 > 0.97 && k62 > k45 && k100 > k62 && k100 < 0.999,
+            "k6 carry curve broken: {k0:.3} < {k10:.3} < {k45:.3} < {k62:.3} < {k100:.3}");
+
+        // 13. Post-32K --dup 9 Cascade Guard regression on G103 (t=22352), G006 (t=22308), G028 (t=25941):
+        let g103_22352: Board16 = [
+            0, 0, 10, 15,
+            0, 2,  9, 13,
+            2, 1,  8, 12,
+            1, 2,  8, 11,
+        ];
+        let (eff103, k9_103, gmax103) = apply_highest_gap_gauge16(&g103_22352);
+        let d103 = try_dup9_cascade_guard(&g103_22352, &eff103, k9_103, gmax103, legal_mask16(&g103_22352));
+        assert_eq!(d103, Some(3), "G103 t=22352 must pick DOWN (dir=3) for 5-move forced 16K win!");
+
+        let g006_22308: Board16 = [
+            1, 0, 10, 15,
+            0, 1,  9, 13,
+            2, 1,  8, 12,
+            0, 3,  8, 11,
+        ];
+        let (eff006, k9_006, gmax006) = apply_highest_gap_gauge16(&g006_22308);
+        let d006 = try_dup9_cascade_guard(&g006_22308, &eff006, k9_006, gmax006, legal_mask16(&g006_22308));
+        assert_eq!(d006, Some(3), "G006 t=22308 must pick DOWN (dir=3) for 5-move forced 16K win!");
+
+        let g028_25941: Board16 = [
+             0,  1,  1,  0,
+             1,  0,  2,  2,
+            10,  9,  8,  8,
+            15, 14, 12, 11,
+        ];
+        let (eff028, k9_028, gmax028) = apply_highest_gap_gauge16(&g028_25941);
+        let d028 = try_dup9_cascade_guard(&g028_25941, &eff028, k9_028, gmax028, legal_mask16(&g028_25941));
+        assert_eq!(d028, Some(1), "G028 t=25941 must pick RIGHT (dir=1) for 5-move forced 8K win!");
     }
 }

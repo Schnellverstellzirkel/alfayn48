@@ -883,17 +883,18 @@ fn run_vht2_only(cfg: &CliConfig, entries: &[ManifestEntry], seed_cbs: &HashSet<
     let mut ordered: Vec<&ManifestEntry> = Vec::new();
     // 1. rung_255 (32,640)
     ordered.extend(entries.iter().filter(|e| e.kind == 0 && e.id == 255));
-    // 2. zip_255_14..7 (32,768 cascade, highest exponent first!)
+    // 2. rung_254 (32,512)
+    ordered.extend(entries.iter().filter(|e| e.kind == 0 && e.id == 254));
+    // 3. rung_253 (32,384) — prioritized ahead of trivial forced-merge zip_255_8..14!
+    ordered.extend(entries.iter().filter(|e| e.kind == 0 && e.id == 253));
+    // 4. zip_255_14..7 (32,768 cascade, highest exponent first!)
     let mut z255: Vec<&ManifestEntry> = entries
         .iter()
         .filter(|e| e.kind == 1 && (e.id >> 8) == 255)
         .collect();
     z255.sort_by_key(|e| std::cmp::Reverse(e.id));
     ordered.extend(z255);
-    // 3. rung_254 (32,512)
-    ordered.extend(entries.iter().filter(|e| e.kind == 0 && e.id == 254));
-    // 4. rung_253 (32,384) + zip_253_*
-    ordered.extend(entries.iter().filter(|e| e.kind == 0 && e.id == 253));
+    // 5. zip_253_* + rung_252 (32,256)
     ordered.extend(entries.iter().filter(|e| e.kind == 1 && (e.id >> 8) == 253));
     // 5. rung_252 (32,256)
     ordered.extend(entries.iter().filter(|e| e.kind == 0 && e.id == 252));
@@ -905,6 +906,16 @@ fn run_vht2_only(cfg: &CliConfig, entries: &[ManifestEntry], seed_cbs: &HashSet<
     ordered.extend(entries.iter().filter(|e| e.kind == 0 && e.id == 249));
     ordered.extend(entries.iter().filter(|e| e.kind == 1 && (e.id >> 8) == 249));
     ordered.extend(entries.iter().filter(|e| e.kind == 0 && e.id == 248));
+    // 8. Optional lower rungs (m=247 down to m=224, i.e., 31,616 down to 28,672!)
+    for m in (224u32..=247u32).rev() {
+        ordered.extend(entries.iter().filter(|e| e.kind == 0 && e.id == m));
+        let mut zm: Vec<&ManifestEntry> = entries
+            .iter()
+            .filter(|e| e.kind == 1 && (e.id >> 8) == m)
+            .collect();
+        zm.sort_by_key(|e| std::cmp::Reverse(e.id));
+        ordered.extend(zm);
+    }
 
     for ent in ordered {
         stream_insert(&cfg.rungs_dir, ent, None, &mut builder, &mut inserted, &mut dropped)?;
